@@ -1,4 +1,4 @@
-app-crm-drawer { --crm-drawer-width: 48rem; }
+app-crm-drawer { --crm-drawer-width: var(--crm-width-drawer-wide); }
 .onboarding-body { display: grid; gap: var(--crm-space-5); padding-bottom: var(--crm-space-4); }
 .notice, .conflict, .result, .field-group { margin: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); line-height: 1.45; }
 .notice { background: var(--crm-surface-muted); }

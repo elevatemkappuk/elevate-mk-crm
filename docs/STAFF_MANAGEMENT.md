@@ -312,3 +312,14 @@ Future CRM coverage must include:
 
 Permanent onboarding frontend tests have been created but not executed.
 Runtime and full regression verification remain pending final hardening.
+
+## Shared audit timeline
+
+Staff Activity and People History use the shared `AuditTimelineComponent` for
+read-only chronological presentation. Each domain retains ownership of its API
+request, authorization, pagination and event mapping; the shared component
+provides date grouping, semantic markers, actors, reasons, field changes and
+loading, empty and error states. Actor names are shown only when projected by
+the authorized API, with `System` used for system-generated events. Historical
+values are displayed as received and known enum values are humanized without
+changing the underlying audit evidence.

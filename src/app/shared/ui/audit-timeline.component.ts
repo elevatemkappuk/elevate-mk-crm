@@ -1,0 +1,61 @@
+import { CommonModule } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { StateMessageComponent } from './state-message.component';
+
+export interface AuditTimelineChange {
+  label: string;
+  from?: string;
+  to?: string;
+}
+
+export interface AuditTimelineEvent {
+  id: number | string;
+  event_type: string;
+  title: string;
+  occurred_at: string;
+  actor: string;
+  reason?: string | null;
+  outcome?: string | null;
+  changes?: readonly AuditTimelineChange[];
+  icon_path?: string;
+  tone?: 'success' | 'warning' | 'danger' | 'info';
+}
+
+@Component({
+  selector: 'app-audit-timeline',
+  imports: [CommonModule, StateMessageComponent],
+  templateUrl: './audit-timeline.component.html',
+  styleUrl: './audit-timeline.component.css',
+})
+export class AuditTimelineComponent {
+  readonly events = input<readonly AuditTimelineEvent[]>([]);
+  readonly loading = input(false);
+  readonly loaded = input(false);
+  readonly errorMessage = input<string | null>(null);
+  readonly emptyMessage = input('No audit history recorded.');
+  readonly loadingTitle = input('Loading audit history');
+  readonly loadingMessage = input('Retrieving recorded audit history.');
+  readonly refreshingMessage = input('Refreshing audit history.');
+  readonly hasNextPage = input(false);
+  readonly hasPreviousPage = input(false);
+  readonly retryRequested = output<void>();
+  readonly nextPageRequested = output<void>();
+  readonly previousPageRequested = output<void>();
+  readonly eventSelected = output<AuditTimelineEvent>();
+  readonly selectable = input(false);
+
+  groups(): Array<{ date: string; label: string; events: readonly AuditTimelineEvent[] }> {
+    const groups = new Map<string, AuditTimelineEvent[]>();
+    for (const event of this.events()) {
+      const date = new Date(event.occurred_at);
+      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      const entries = groups.get(key) ?? [];
+      entries.push(event);
+      groups.set(key, entries);
+    }
+    return Array.from(groups, ([date, events]) => ({ date, label: this.dateLabel(events[0].occurred_at), events }));
+  }
+
+  dateTime(value: string): string { return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
+  dateLabel(value: string): string { return new Intl.DateTimeFormat(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(value)); }
+}

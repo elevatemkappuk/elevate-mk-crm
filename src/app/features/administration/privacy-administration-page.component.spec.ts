@@ -231,6 +231,11 @@ describe('PrivacyAdministrationPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.historyItems()).toHaveLength(1);
+    const timeline = component.governanceHistoryTimelineEvents();
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0].title).toBe('Enable by default');
+    expect(timeline[0].outcome).toContain('CRM Viewer');
+    expect(timeline[0].outcome).toContain('View contact information');
     expect(fixture.nativeElement.textContent).toContain('Enabled by default');
     expect(fixture.nativeElement.textContent).toContain('Enable by default');
     expect(fixture.nativeElement.textContent).toContain('Proposed change');

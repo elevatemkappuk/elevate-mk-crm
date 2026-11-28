@@ -456,7 +456,11 @@ human-readable operation and capability, target, actor, timestamp, outcome,
 reason, proposal/decision status, and before/resulting state where supplied by
 the API. Direct audited superuser operations are visibly marked. The CRM does
 not consume unrestricted AuditEvent metadata and does not calculate authority
-locally.
+locally. Its read-only entries use the shared `AuditTimelineComponent`, while
+the Privacy Administration page retains ownership of governance API calls,
+authorization state, de-duplication, pagination inputs and decision-detail
+navigation. Timeline selection opens the existing governance decision detail;
+it does not create a second review implementation.
 
 The API records applicable governance authorization denials with safe opaque
 references, safe reason codes, and route-specific operation labels. The CRM

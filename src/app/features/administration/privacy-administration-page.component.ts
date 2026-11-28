@@ -13,6 +13,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { PrivacyStaffPermissionsComponent } from './privacy-staff-permissions.component';
 import { PrivacyRoleDefaultsComponent } from './privacy-role-defaults.component';
 import { PrivacyGovernanceViewsComponent } from './privacy-governance-views.component';
+import { AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 
 type PrivacyAdministrationTab = 'staff-permissions' | 'role-defaults' | 'approval-requests' | 'governance-history';
 
@@ -586,6 +587,35 @@ export class PrivacyAdministrationPageComponent {
         const rightTimestamp = Date.parse(right.timestamp || right.created_at || '');
         return rightTimestamp - leftTimestamp;
       });
+  }
+
+  governanceHistoryTimelineEvents(): AuditTimelineEvent[] {
+    return this.historyItems().map(proposal => ({
+      id: proposal.public_id,
+      event_type: proposal.operation,
+      title: this.actionLabel(proposal.operation),
+      occurred_at: this.historyDate(proposal),
+      actor: this.historyActorLabel(proposal),
+      reason: proposal.decision?.reason || proposal.reason || null,
+      outcome: `${this.historyTargetLabel(proposal)} · ${this.capabilityName(proposal.capability)} · ${this.historyOutcome(proposal)}`,
+      changes: proposal.proposed_state || proposal.resulting_state
+        ? [{ label: 'Permission change', from: proposal.proposed_state ? this.proposalStateLabel(proposal.proposed_state) : undefined, to: proposal.resulting_state ? this.proposalStateLabel(proposal.resulting_state) : undefined }]
+        : [],
+      icon_path: this.actionIconPath(proposal.operation),
+      tone: this.historyTimelineTone(proposal),
+    }));
+  }
+
+  selectGovernanceTimelineEvent(event: AuditTimelineEvent): void {
+    const proposal = this.historyItems().find(item => item.public_id === String(event.id));
+    if (proposal) this.selectHistoryItem(proposal);
+  }
+
+  private historyTimelineTone(proposal: GovernanceProposal): 'success' | 'warning' | 'danger' | 'info' {
+    if (proposal.history_entry_type === 'audit' || proposal.status === 'APPROVED') return 'success';
+    if (proposal.status === 'REJECTED' || proposal.status === 'CANCELLED') return 'danger';
+    if (proposal.status === 'EXPIRED' || proposal.status === 'INVALIDATED') return 'warning';
+    return 'info';
   }
 
   selectHistoryItem(proposal: GovernanceProposal): void {

@@ -37,6 +37,17 @@ export interface StaffRolePrivacyPreview {
   suspended_grants: readonly string[];
 }
 
+export interface StaffActivityEvent {
+  id: number;
+  event_type: string;
+  occurred_at: string;
+  actor: { id: number; email: string; display_name?: string | null } | null;
+  outcome: string | null;
+  reason: string | null;
+  previous_role: string | null;
+  new_role: string | null;
+}
+
 export interface StaffDirectoryRow {
   user_id: number | null;
   person_id: number | null;
@@ -97,15 +108,6 @@ export interface StaffDetail extends StaffDirectoryRow {
   can_change_login_email: boolean;
   email_change_requests: Array<{ request_id: number; requested_email: string; status: string; created_at: string; expires_at: string; created_by_id: number; can_cancel: boolean }>;
   privacy_summary: StaffPrivacySummary;
-}
-
-export interface StaffActivityEvent {
-  id: number;
-  event_type: string;
-  occurred_at: string;
-  actor: { id: number; email: string } | null;
-  outcome: string | null;
-  reason: string | null;
 }
 
 export interface StaffActivityResponse {

@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, of, switchMap, tap } from 'rxjs';
@@ -15,10 +15,12 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
+import { ToastService } from '../../shared/ui/toast.service';
+import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 
 @Component({
   selector: 'app-staff-detail-page',
-  imports: [CommonModule, RouterLink, DetailListComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, ConfirmationDialogComponent, CrmDrawerComponent],
+  imports: [CommonModule, RouterLink, DetailListComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, ConfirmationDialogComponent, CrmDrawerComponent, AuditTimelineComponent],
   templateUrl: './staff-detail-page.component.html',
   styleUrl: './staff-detail-page.component.css',
 })
@@ -26,9 +28,13 @@ export class StaffDetailPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(StaffManagementService);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   readonly detail = signal<StaffDetail | null>(null);
   readonly activity = signal<StaffActivityEvent[]>([]);
+  readonly activityLoading = signal(true);
+  readonly activityError = signal<string | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly action = signal<{ kind: 'resend' | 'cancel'; id: string } | { kind: 'cancel-email-change'; id: number } | { kind: 'promote' | 'role' | 'deactivate' | 'reactivate' | 'disable-account' | 'enable-account' | 'password-reset'; id: number } | null>(null);
@@ -50,7 +56,7 @@ export class StaffDetailPageComponent {
           tap(detail => {
             this.detail.set(detail);
             this.loading.set(false);
-            this.service.activity(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(response => this.activity.set(response.results));
+            this.loadActivity(id);
           }),
           catchError(() => { this.error.set('Staff details could not be loaded.'); this.loading.set(false); return of(null); }),
         );
@@ -61,24 +67,25 @@ export class StaffDetailPageComponent {
     });
   }
 
-  openInvitationAction(kind: 'resend' | 'cancel', id: string): void { this.reason.set(''); this.action.set({ kind, id }); }
+  openInvitationAction(kind: 'resend' | 'cancel', id: string): void { this.closeActionsMenu(); this.reason.set(''); this.action.set({ kind, id }); }
   openPromotionAction(userId: number | null): void {
     if (userId === null) return;
-    this.reason.set(''); this.action.set({ kind: 'promote', id: userId });
+    this.closeActionsMenu(); this.reason.set(''); this.action.set({ kind: 'promote', id: userId });
   }
   openRoleAction(userId: number | null, currentRole: StaffDetail['crm_role']): void {
-    if (userId === null) return;
-    this.reason.set(''); this.selectedRole.set(currentRole === 'CRM_MANAGER' ? 'CRM_VIEWER' : 'CRM_MANAGER'); this.action.set({ kind: 'role', id: userId }); this.loadRolePreview(userId, this.selectedRole());
+    if (userId === null || currentRole === null) return;
+    const replacement = currentRole === 'CRM_MANAGER' ? 'CRM_VIEWER' : 'CRM_MANAGER';
+    this.closeActionsMenu(); this.reason.set(''); this.selectedRole.set(replacement); this.action.set({ kind: 'role', id: userId }); this.loadRolePreview(userId, replacement);
   }
   openLifecycleAction(kind: 'deactivate' | 'reactivate', userId: number | null): void {
     if (userId === null) return;
-    this.reason.set(''); this.selectedRole.set(kind === 'reactivate' ? 'CRM_VIEWER' : 'CRM_MANAGER'); this.action.set({ kind, id: userId });
+    this.closeActionsMenu(); this.reason.set(''); this.selectedRole.set(kind === 'reactivate' ? 'CRM_VIEWER' : 'CRM_MANAGER'); this.action.set({ kind, id: userId });
   }
   openAccountAction(kind: 'disable-account' | 'enable-account' | 'password-reset', userId: number | null): void {
     if (userId === null) return;
-    this.reason.set(''); this.action.set({ kind, id: userId });
+    this.closeActionsMenu(); this.reason.set(''); this.action.set({ kind, id: userId });
   }
-  openEmailChange(): void { this.requestedEmail.set(''); this.reason.set(''); this.emailChangeOpen.set(true); }
+  openEmailChange(): void { this.closeActionsMenu(); this.requestedEmail.set(''); this.reason.set(''); this.emailChangeOpen.set(true); }
   closeEmailChange(): void { if (!this.actionBusy()) this.emailChangeOpen.set(false); }
   confirmEmailChange(): void {
     const staff = this.detail();
@@ -100,6 +107,7 @@ export class StaffDetailPageComponent {
   closeRoleAction(): void { if (!this.actionBusy()) { this.rolePreviewEpoch += 1; this.rolePreview.set(null); this.rolePreviewState.set('idle'); this.action.set(null); } }
   selectRole(value: string): void {
     if (value !== 'CRM_ADMIN' && value !== 'CRM_MANAGER' && value !== 'CRM_VIEWER') return;
+    if (value === this.detail()?.crm_role || value === 'CRM_ADMIN') return;
     this.selectedRole.set(value);
     const pending = this.action();
     if (pending?.kind === 'role') this.loadRolePreview(pending.id, value);
@@ -107,6 +115,7 @@ export class StaffDetailPageComponent {
   loadRolePreview(userId: number, roleCode: string): void {
     const requestEpoch = ++this.rolePreviewEpoch;
     this.rolePreview.set(null);
+    if (roleCode === this.detail()?.crm_role) { this.rolePreviewState.set('idle'); return; }
     if (!this.auth.hasPrivacyAdministration()) { this.rolePreviewState.set('unauthorized'); return; }
     this.rolePreviewState.set('loading');
     this.service.previewStaffRole(userId, roleCode, 'Role-change privacy preview').pipe(
@@ -163,13 +172,42 @@ export class StaffDetailPageComponent {
   accountStateTone(state: string | null): 'success' | 'warning' | 'error' | 'neutral' { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
   privacySources(capability: StaffPrivacyCapability): string { return capability.sources.map(source => this.privacySourceLabel(source)).join(', ') || 'None'; }
   effectiveCapabilityCodes(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.code).join(', ') || 'None'; }
+  previewCapabilityNames(codes: readonly string[] | undefined, capabilities: readonly StaffPrivacyCapability[] | undefined): string { const names = new Map((capabilities ?? []).map(capability => [capability.code, capability.name])); return (codes ?? []).map(code => names.get(code) ?? this.humanizePrivacyState(code)).join(', ') || 'None'; }
+  rolePreviewCapabilityNames(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.name).join(', ') || 'None'; }
   proposalOperationLabel(operation: string): string { return ({ ONBOARD: 'Administrator onboarding', PROMOTE_EXISTING: 'Administrator promotion', REACTIVATE: 'Administrator reactivation' } as Record<string, string>)[operation] ?? operation; }
   proposalStatusLabel(status: string): string { return ({ PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired', INVALIDATED: 'Invalidated', EFFECTED: 'Completed' } as Record<string, string>)[status] ?? status; }
   activityLabel(eventType: string): string {
-    return ({ STAFF_ROLE_ASSIGNED: 'Staff role assigned', STAFF_ROLE_REVOKED: 'Staff role revoked', ACCOUNT_REENABLED: 'Account enabled', ACCOUNT_DISABLED: 'Account disabled', CAPABILITY_PERMISSION_MUTATED: 'Privacy capability updated', STAFF_ACCESS_DEACTIVATED: 'Staff access deactivated', STAFF_INVITATION_CANCELLED_LIFECYCLE: 'Staff invitation cancelled', STAFF_INVITATION_RESENT: 'Staff invitation resent', STAFF_ADMIN_PROPOSAL_CREATED: 'Administrator proposal created', STAFF_ADMIN_PROPOSAL_APPROVED: 'Administrator proposal approved', STAFF_ADMIN_PROPOSAL_REJECTED: 'Administrator proposal rejected', STAFF_ADMIN_PROMOTION_EFFECTED: 'Administrator promotion completed' } as Record<string, string>)[eventType] ?? eventType.replaceAll('_', ' ').toLowerCase().replace(/^\w/, value => value.toUpperCase());
+    return ({ STAFF_ROLE_ASSIGNED: 'Staff role assigned', STAFF_ROLE_REACTIVATED: 'Staff role reactivated', STAFF_ROLE_REVOKED: 'Staff role revoked', ACCOUNT_REENABLED: 'Account enabled', ACCOUNT_DISABLED: 'Account disabled', PASSWORD_RESET: 'Password reset requested', CREDENTIALS_REVOKED: 'Credentials revoked', CAPABILITY_PERMISSION_MUTATED: 'Privacy permission changed', STAFF_ACCESS_DEACTIVATED: 'Staff access deactivated', STAFF_INVITATION_CANCELLED_LIFECYCLE: 'Staff invitation cancelled', STAFF_INVITATION_RESENT: 'Staff invitation resent', STAFF_REACTIVATION_INVITATION_ISSUED: 'Staff reactivation invitation issued', STAFF_ADMIN_INVITATION_ISSUED: 'Administrator invitation issued', STAFF_ADMIN_PROPOSAL_CREATED: 'Administrator proposal created', STAFF_ADMIN_PROPOSAL_APPROVED: 'Administrator proposal approved', STAFF_ADMIN_PROPOSAL_REJECTED: 'Administrator proposal rejected', STAFF_ADMIN_PROPOSAL_CANCELLED: 'Administrator proposal cancelled', STAFF_ADMIN_PROPOSAL_INVALIDATED: 'Administrator proposal invalidated', STAFF_ADMIN_PROMOTION_EFFECTED: 'Administrator promotion completed', STAFF_ADMIN_PROPOSAL_EFFECTED: 'Administrator proposal completed', STAFF_EMAIL_CHANGE_REQUESTED: 'Login email change requested', STAFF_EMAIL_CHANGE_CANCELLED: 'Login email change cancelled', STAFF_EMAIL_CHANGED: 'Login email changed', ADMINISTRATIVE_PASSWORD_RESET_REQUESTED: 'Password reset requested' } as Record<string, string>)[eventType] ?? eventType.replace(/^STAFF_/, '').replaceAll('_', ' ').toLowerCase().replace(/^\w/, value => value.toUpperCase());
   }
+  activityGroups(): Array<{ date: string; label: string; events: StaffActivityEvent[] }> {
+    const groups = new Map<string, StaffActivityEvent[]>();
+    for (const event of this.activity()) {
+      const date = new Date(event.occurred_at);
+      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      const events = groups.get(key) ?? [];
+      events.push(event);
+      groups.set(key, events);
+    }
+    return Array.from(groups, ([date, events]) => ({ date, label: this.activityDateLabel(events[0].occurred_at), events }));
+  }
+  activityDateLabel(value: string): string { return new Date(value).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); }
+  activityActor(event: StaffActivityEvent): string { return event.actor?.display_name || event.actor?.email || 'System'; }
+  activityIconPath(eventType: string): string {
+    if (eventType.includes('REVOKED') || eventType.includes('DEACTIV') || eventType.includes('CANCEL')) return 'M5 12h14';
+    if (eventType.includes('ROLE') || eventType.includes('PROMOTION')) return 'M12 3v18M3 12h18';
+    if (eventType.includes('INVITATION')) return 'M4 6h16v12H4zM4 7l8 6 8-6';
+    if (eventType.includes('PASSWORD') || eventType.includes('CREDENTIAL')) return 'M5 10h14v10H5zM8 10V7a4 4 0 0 1 8 0v3';
+    if (eventType.includes('EMAIL')) return 'M4 6h16v12H4zM4 7l8 6 8-6';
+    if (eventType.includes('PRIVACY') || eventType.includes('CAPABILITY')) return 'M12 3 5 6v5c0 4.6 2.9 8.4 7 10 4.1-1.6 7-5.4 7-10V6l-7-3Z';
+    return 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2';
+  }
+  activityTone(eventType: string): 'success' | 'warning' | 'danger' | 'info' { if (eventType.includes('REVOKED') || eventType.includes('CANCEL') || eventType.includes('DISABLE') || eventType.includes('DEACTIV')) return 'danger'; if (eventType.includes('PROPOSAL') || eventType.includes('INVITATION')) return 'warning'; if (eventType.includes('ASSIGNED') || eventType.includes('REACTIV') || eventType.includes('ENABLE')) return 'success'; return 'info'; }
+  auditTimelineEvents(): AuditTimelineEvent[] { return this.activity().map(event => ({ id: event.id, event_type: event.event_type, title: this.activityLabel(event.event_type), occurred_at: event.occurred_at, actor: this.activityActor(event), reason: this.activityReason(event), outcome: event.outcome, changes: (event.previous_role || event.new_role) ? [{ label: 'Role', from: this.roleLabel(event.previous_role), to: this.roleLabel(event.new_role) }] : [], icon_path: this.activityIconPath(event.event_type), tone: this.activityTone(event.event_type) })); }
+  activityReason(event: StaffActivityEvent): string | null { const known = ({ account_reactivated: 'Account reactivated', STAFF_ACCESS_DEACTIVATED: 'Staff access deactivated' } as Record<string, string>)[event.reason ?? '']; return known ?? event.reason; }
+  retryActivity(): void { const userId = this.detail()?.user_id; if (userId) this.loadActivity(userId); }
   deliveryLabel(status: string | null): string { return status ? status.replaceAll('_', ' ').toLowerCase().replace(/^\w/, value => value.toUpperCase()) : 'Not queued'; }
   hasInvitationActions(invitations: StaffDetail['invitations']): boolean { return invitations.some(invitation => invitation.can_resend || invitation.can_cancel); }
+  private closeActionsMenu(): void { this.document.querySelectorAll<HTMLDetailsElement>('details.actions-menu[open]').forEach(menu => menu.removeAttribute('open')); }
   actionTitle(kind: string): string { return ({ 'password-reset': 'Send Password Reset Email?', 'cancel-email-change': 'Cancel login-email change?', 'disable-account': 'Disable global account?', 'enable-account': 'Enable global account?', promote: 'Propose Administrator?', role: 'Change CRM role?', deactivate: 'Deactivate staff access?', reactivate: 'Reactivate staff access?', resend: 'Resend invitation?', cancel: 'Cancel invitation?' } as Record<string, string>)[kind] ?? 'Confirm action'; }
   actionConfirmLabel(kind: string): string { return this.actionTitle(kind).replace(/\?$/, ''); }
   actionVariant(kind: string): 'destructive' | 'caution' { return kind === 'disable-account' || kind === 'deactivate' || kind === 'cancel' || kind === 'cancel-email-change' ? 'destructive' : 'caution'; }
@@ -198,7 +236,7 @@ export class StaffDetailPageComponent {
               ? this.service.resendInvitation(String(action.id), this.reason().trim())
               : this.service.cancelInvitation(String(action.id), this.reason().trim());
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.actionBusy.set(false); this.rolePreviewEpoch += 1; this.rolePreview.set(null); this.action.set(null); this.reason.set(''); this.reload(); },
+      next: () => { this.actionBusy.set(false); this.rolePreviewEpoch += 1; this.rolePreview.set(null); this.action.set(null); this.reason.set(''); this.reload(); if (action.kind === 'role') this.toast.success('CRM role changed', 'The Staff role was replaced and existing CRM sessions were invalidated.'); },
       error: () => { this.actionBusy.set(false); this.error.set(action.kind === 'password-reset' ? 'The password-reset email could not be queued.' : action.kind === 'cancel-email-change' ? 'The login-email change could not be cancelled.' : action.kind === 'disable-account' ? 'The global account could not be disabled.' : action.kind === 'enable-account' ? 'The global account could not be enabled.' : action.kind === 'promote' ? 'The Administrator proposal could not be created.' : action.kind === 'role' ? 'The CRM role could not be changed.' : action.kind === 'deactivate' ? 'Staff access could not be deactivated.' : action.kind === 'reactivate' ? 'Staff reactivation could not be started.' : `Invitation ${action.kind} could not be completed.`); },
     });
   }
@@ -206,8 +244,15 @@ export class StaffDetailPageComponent {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.loading.set(true);
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: value => { this.detail.set(value); this.loading.set(false); },
+      next: value => { this.detail.set(value); this.loading.set(false); this.loadActivity(id); },
       error: () => { this.loading.set(false); this.error.set('Staff details could not be refreshed.'); },
+    });
+  }
+  loadActivity(id: number): void {
+    this.activityLoading.set(true); this.activityError.set(null);
+    this.service.activity(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => { this.activity.set(response.results); this.activityLoading.set(false); },
+      error: () => { this.activityLoading.set(false); this.activityError.set('Staff activity could not be loaded.'); },
     });
   }
 }

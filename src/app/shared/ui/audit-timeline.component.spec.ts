@@ -1,0 +1,35 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.component';
+
+@Component({
+  imports: [AuditTimelineComponent],
+  template: '<app-audit-timeline [events]="events" [loaded]="true" />',
+})
+class HostComponent {
+  events: AuditTimelineEvent[] = [
+    { id: 1, event_type: 'PERSON_CREATED', title: 'Person created', occurred_at: '2026-08-31T10:00:00Z', actor: 'System', tone: 'success' },
+    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
+  ];
+}
+
+describe('AuditTimelineComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+  });
+
+  it('groups events by date and renders actors, reasons, changes and semantic markers', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.audit-day').length).toBe(1);
+    expect(element.querySelectorAll('.audit-marker').length).toBe(2);
+    expect(element.textContent).toContain('Person created');
+    expect(element.textContent).toContain('System');
+    expect(element.textContent).toContain('Updated profile');
+    expect(element.textContent).toContain('Unknown');
+    expect(element.textContent).toContain('Active');
+  });
+});

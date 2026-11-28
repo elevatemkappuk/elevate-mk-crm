@@ -73,4 +73,22 @@ describe('StaffDetailPageComponent', () => {
     expect(fixture.componentInstance.capabilityStateLabel(summary.capabilities[0])).toBe('Denied — restricted');
     expect(fixture.componentInstance.capabilityDisplayName(summary.capabilities[0])).toBe('View');
   });
+
+  it('keeps the current role out of replacement selection', () => {
+    const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
+    TestBed.configureTestingModule({
+      imports: [StaffDetailPageComponent],
+      providers: [
+        { provide: StaffManagementService, useValue: service },
+        { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(StaffDetailPageComponent);
+    fixture.componentInstance.detail.set({ crm_role: 'CRM_MANAGER' } as never);
+    fixture.componentInstance.action.set({ kind: 'role', id: 1 });
+    fixture.componentInstance.selectedRole.set('CRM_VIEWER');
+    fixture.componentInstance.selectRole('CRM_MANAGER');
+    expect(fixture.componentInstance.selectedRole()).toBe('CRM_VIEWER');
+  });
 });
