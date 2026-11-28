@@ -425,7 +425,7 @@ export class PrivacyAdministrationPageComponent {
   }
 
   staffDisplayName(userId: number): string {
-    return this.staffDirectory().find(staff => staff.user_id === userId)?.display_name ?? `Staff user ${userId}`;
+    return this.staffDirectory().find(staff => staff.user_id === userId)?.display_name ?? 'Historical identity unavailable';
   }
 
   accessLabel(state: GovernanceTargetDetail['capabilities'][string]): string {
@@ -620,8 +620,9 @@ export class PrivacyAdministrationPageComponent {
       title: this.actionLabel(proposal.operation),
       occurred_at: this.historyDate(proposal),
       actor: this.historyActorLabel(proposal),
+      target: this.historyTargetLabel(proposal),
       reason: proposal.decision?.reason || proposal.reason || null,
-      outcome: `${this.historyTargetLabel(proposal)} · ${this.capabilityName(proposal.capability)} · ${this.historyOutcome(proposal)}`,
+      outcome: `${this.capabilityName(proposal.capability)} · ${this.historyOutcome(proposal)}`,
       changes: proposal.proposed_state || proposal.resulting_state
         ? [{ label: 'Permission change', from: proposal.proposed_state ? this.proposalStateLabel(proposal.proposed_state) : undefined, to: proposal.resulting_state ? this.proposalStateLabel(proposal.resulting_state) : undefined }]
         : [],
@@ -636,6 +637,8 @@ export class PrivacyAdministrationPageComponent {
   }
 
   private historyTimelineTone(proposal: GovernanceProposal): 'success' | 'warning' | 'danger' | 'info' {
+    if (proposal.operation.includes('RESTRICT') || proposal.operation.includes('REVOKE')) return 'danger';
+    if (proposal.operation.includes('SUSPEND')) return 'warning';
     if (proposal.history_entry_type === 'audit' || proposal.status === 'APPROVED') return 'success';
     if (proposal.status === 'REJECTED' || proposal.status === 'CANCELLED') return 'danger';
     if (proposal.status === 'EXPIRED' || proposal.status === 'INVALIDATED') return 'warning';
@@ -657,7 +660,7 @@ export class PrivacyAdministrationPageComponent {
   }
 
   historyOutcome(proposal: GovernanceProposal): string {
-    if (proposal.history_entry_type === 'audit') return proposal.superuser_operation ? 'Applied by superuser' : 'Applied';
+    if (this.isAppliedHistoryEntry(proposal)) return 'Applied';
     if (proposal.status === 'APPROVED') return 'Approved';
     if (proposal.status === 'REJECTED') return 'Rejected';
     if (proposal.status === 'CANCELLED') return 'Cancelled';
@@ -667,23 +670,26 @@ export class PrivacyAdministrationPageComponent {
   }
 
   historyOutcomeClass(proposal: GovernanceProposal): string {
-    if (proposal.status === 'APPROVED') return 'status-badge';
+    if (this.isAppliedHistoryEntry(proposal) || proposal.status === 'APPROVED') return 'status-badge';
     if (proposal.status === 'EXPIRED' || proposal.status === 'INVALIDATED') return 'status-badge status-badge--warning';
     return 'status-badge status-badge--muted';
   }
 
   historyTargetLabel(proposal: GovernanceProposal): string {
     if (!proposal.target_user_id && proposal.role_code) return this.roleName(proposal.role_code);
-    return proposal.target_label || (proposal.target_user_id ? this.staffDisplayName(proposal.target_user_id) : 'Historical target unavailable');
+    const projectedLabel = proposal.target_label?.trim();
+    if (projectedLabel && !/^User\s+\d+$/i.test(projectedLabel)) return projectedLabel;
+    return proposal.target_user_id ? this.staffDisplayName(proposal.target_user_id) : 'Historical target unavailable';
   }
 
   historyActorLabel(proposal: GovernanceProposal): string {
     const actorId = proposal.actor_user_id ?? proposal.decision?.decided_by_id ?? proposal.proposed_by_id;
-    return this.staffDisplayName(actorId);
+    const actor = this.staffDisplayName(actorId);
+    return proposal.superuser_operation && actor !== 'Historical identity unavailable' ? `${actor} (superuser)` : proposal.superuser_operation ? 'Superuser (identity unavailable)' : actor;
   }
 
   historyDecisionActorLabel(proposal: GovernanceProposal): string {
-    if (proposal.history_entry_type === 'audit') return `Applied by${proposal.superuser_operation ? ' superuser' : ''}`;
+    if (this.isAppliedHistoryEntry(proposal)) return `Applied by${proposal.superuser_operation ? ' superuser' : ''}`;
     if (proposal.status === 'APPROVED') return 'Approved by';
     if (proposal.status === 'REJECTED') return 'Rejected by';
     if (proposal.status === 'CANCELLED') return 'Cancelled by';
@@ -696,8 +702,14 @@ export class PrivacyAdministrationPageComponent {
 
   historyOutcomeDescription(proposal: GovernanceProposal): string {
     if (proposal.status === 'REJECTED' || proposal.status === 'CANCELLED') return 'No proposed permission change was applied.';
-    if (proposal.status === 'APPROVED' || proposal.history_entry_type === 'audit') return 'The recorded permission change was applied.';
+    if (proposal.status === 'APPROVED' || this.isAppliedHistoryEntry(proposal)) return 'The recorded permission change was applied.';
     return `The historical outcome was ${this.historyOutcome(proposal).toLowerCase()}.`;
+  }
+
+  private isAppliedHistoryEntry(proposal: GovernanceProposal): boolean {
+    return proposal.history_entry_type === 'audit'
+      || proposal.status === 'APPLIED'
+      || proposal.decision?.outcome === 'APPLIED';
   }
 
   historicalStateLabel(state: Record<string, unknown>): string {

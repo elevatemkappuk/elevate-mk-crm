@@ -241,6 +241,27 @@ describe('PrivacyAdministrationPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Proposed change');
   });
 
+  it('uses authorized names and neutral historical identity fallbacks', () => {
+    component.staffDirectory.set([{ user_id: 5, display_name: 'Target Staff' } as never]);
+    const proposal = { target_user_id: 5, target_label: 'User 5', actor_user_id: 5, proposed_by_id: 5, capability: 'PERSON_CONTACT_READ', operation: 'INDIVIDUAL_GRANT', status: 'APPLIED', history_entry_type: 'audit', superuser_operation: true } as never;
+    expect(component.historyTargetLabel(proposal)).toBe('Target Staff');
+    expect(component.historyActorLabel(proposal)).toBe('Target Staff (superuser)');
+    component.staffDirectory.set([]);
+    expect(component.historyTargetLabel(proposal)).toBe('Historical identity unavailable');
+    expect(component.historyActorLabel(proposal)).toBe('Superuser (identity unavailable)');
+    expect(component.historyOutcome(proposal)).toBe('Applied');
+
+    const appliedProposal = { ...proposal, history_entry_type: 'proposal', status: 'APPROVED', decision: { outcome: 'APPLIED' } } as never;
+    expect(component.historyOutcome(appliedProposal)).toBe('Applied');
+    expect(component.historyOutcome({ ...appliedProposal, decision: { outcome: 'APPROVED' } } as never)).toBe('Approved');
+
+    component.individualHistory.set([proposal]);
+    const timelineEvent = component.governanceHistoryTimelineEvents()[0];
+    expect(timelineEvent.actor).toBe('Superuser (identity unavailable)');
+    expect(timelineEvent.target).toBe('Historical identity unavailable');
+    expect(timelineEvent.outcome).not.toContain('Historical identity unavailable');
+  });
+
   it('opens Staff Permissions by default and isolates each tab panel', () => {
     http.expectOne(`${apiBaseUrl}/staff/governance/targets/`).flush({ count: 0, page: 1, page_size: 25, results: [] });
     flushOverviewRequests();

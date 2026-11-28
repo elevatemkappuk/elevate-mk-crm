@@ -189,7 +189,7 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 .crm-table tbody tr:focus-within { background: var(--crm-surface-subtle); }
 .staff-row-select { display: inline-flex; align-items: center; gap: var(--crm-space-3); min-width: 12rem; color: var(--crm-text-strong); text-align: left; }
 .staff-row-select small { display: block; margin-top: .2rem; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
-.staff-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; background: var(--crm-info-surface); color: var(--crm-text-strong); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-bold); }
+.staff-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-bold); }
 .crm-profile-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-shell-sidebar); font-size: 1.25rem; font-weight: 700; }
 .staff-row--interactive { cursor: pointer; }
 .staff-row--interactive:hover, .staff-row--interactive:focus-visible { background: var(--crm-info-surface); }

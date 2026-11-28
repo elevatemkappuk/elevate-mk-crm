@@ -16,6 +16,8 @@
 .audit-event--selectable { cursor: pointer; border-radius: var(--crm-radius-md); padding: var(--crm-space-2); margin: calc(var(--crm-space-2) * -1); }
 .audit-event--selectable:hover, .audit-event--selectable:focus-visible { background: var(--crm-surface-subtle); outline: none; }
 .audit-event__title { color: var(--crm-text-strong); }
+.audit-event__meta { display: flex; flex-wrap: wrap; gap: var(--crm-space-2) var(--crm-space-3); }
+.audit-event__meta-label { margin-right: var(--crm-space-1); color: var(--crm-text-secondary); font-weight: var(--crm-weight-medium); }
 .audit-event small, .audit-pagination p, .audit-changes dd { color: var(--crm-text-muted); }
 .audit-reason { margin-top: var(--crm-space-2) !important; padding: var(--crm-space-2) var(--crm-space-3); border-left: 2px solid var(--crm-border); color: var(--crm-text-secondary); }
 .audit-outcome { display: inline-block; margin-top: var(--crm-space-2); color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }

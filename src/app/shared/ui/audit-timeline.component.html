@@ -21,7 +21,11 @@
                   </span>
                   <div class="audit-event__body">
                     <p class="audit-event__title"><strong>{{ event.title }}</strong></p>
-                    <small>{{ dateTime(event.occurred_at) }} · {{ event.actor }}</small>
+                    <div class="audit-event__meta">
+                      <small>{{ dateTime(event.occurred_at) }}</small>
+                      <small><span class="audit-event__meta-label">Actor:</span> {{ event.actor }}</small>
+                      @if (event.target) { <small><span class="audit-event__meta-label">Target:</span> {{ event.target }}</small> }
+                    </div>
                     @if (event.reason) { <p class="audit-reason">{{ event.reason }}</p> }
                     @if (event.outcome) { <span class="audit-outcome">{{ event.outcome }}</span> }
                     @if (event.changes?.length) {

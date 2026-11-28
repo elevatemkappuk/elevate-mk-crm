@@ -9,7 +9,7 @@ import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.com
 class HostComponent {
   events: AuditTimelineEvent[] = [
     { id: 1, event_type: 'PERSON_CREATED', title: 'Person created', occurred_at: '2026-08-31T10:00:00Z', actor: 'System', tone: 'success' },
-    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
+    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', target: 'Target Person', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
   ];
 }
 
@@ -28,6 +28,8 @@ describe('AuditTimelineComponent', () => {
     expect(element.querySelectorAll('.audit-marker').length).toBe(2);
     expect(element.textContent).toContain('Person created');
     expect(element.textContent).toContain('System');
+    expect(element.textContent).toContain('Actor: Admin');
+    expect(element.textContent).toContain('Target: Target Person');
     expect(element.textContent).toContain('Updated profile');
     expect(element.textContent).toContain('Unknown');
     expect(element.textContent).toContain('Active');

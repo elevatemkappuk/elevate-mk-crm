@@ -14,6 +14,7 @@ export interface AuditTimelineEvent {
   title: string;
   occurred_at: string;
   actor: string;
+  target?: string | null;
   reason?: string | null;
   outcome?: string | null;
   changes?: readonly AuditTimelineChange[];
