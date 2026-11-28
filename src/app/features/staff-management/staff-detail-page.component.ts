@@ -145,8 +145,16 @@ export class StaffDetailPageComponent {
     return summary.eligible === false ? 'Privacy permissions are currently unavailable for this staff member.' : 'This staff member is eligible for privacy permissions.';
   }
   privacyEligibilityLabel(value: boolean | undefined, presentLabel = 'Eligible', absentLabel = 'Ineligible'): string { return value === true ? presentLabel : absentLabel; }
-  privacySuperuserAccessLabel(summary: StaffPrivacySummary): string { return summary.superuser_bypass_eligible === true ? 'Eligible' : 'Not applicable'; }
-  privacySuperuserAccessTone(summary: StaffPrivacySummary): 'success' | 'warning' | 'neutral' { return summary.superuser_bypass_eligible === true ? 'success' : 'neutral'; }
+  privacySuperuserAccessLabel(summary: StaffPrivacySummary): string {
+    if (summary.superuser_access_state === 'ELIGIBLE' || summary.superuser_bypass_eligible === true) return 'Eligible';
+    if (summary.superuser_access_state === 'INELIGIBLE') return 'Ineligible';
+    return 'Not applicable';
+  }
+  privacySuperuserAccessTone(summary: StaffPrivacySummary): 'success' | 'warning' | 'neutral' {
+    return summary.superuser_access_state === 'ELIGIBLE' || summary.superuser_bypass_eligible === true
+      ? 'success'
+      : summary.superuser_access_state === 'INELIGIBLE' ? 'warning' : 'neutral';
+  }
   privacyEligibilityTone(value: boolean | undefined): 'success' | 'warning' { return value === true ? 'success' : 'warning'; }
   privacyRoleLabel(role: string | null | undefined, active: boolean | undefined): string { return active === false ? 'Missing' : active === true && role ? this.roleLabel(role) : 'Not available'; }
   privacyRoleTone(active: boolean | undefined): 'success' | 'warning' | 'neutral' { return active === true ? 'success' : active === false ? 'warning' : 'neutral'; }

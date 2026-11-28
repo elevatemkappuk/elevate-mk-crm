@@ -93,6 +93,9 @@ describe('StaffDetailPageComponent', () => {
     expect(fixture.componentInstance.capabilityStateLabel(summary.capabilities[0])).toBe('Restricted');
     expect(fixture.componentInstance.capabilityDisplayName(summary.capabilities[0])).toBe('View contact information');
     expect(fixture.componentInstance.privacyCapabilities({ ...summary, capabilities: [{ ...summary.capabilities[0], code: 'PERSON_EXPORT' }, summary.capabilities[0]] }).map(capability => capability.code)).toEqual(['PERSON_CONTACT_READ', 'PERSON_EXPORT']);
+    expect(fixture.componentInstance.privacySuperuserAccessLabel({ ...summary, superuser_access_state: 'NOT_APPLICABLE' })).toBe('Not applicable');
+    expect(fixture.componentInstance.privacySuperuserAccessLabel({ ...summary, superuser_access_state: 'ELIGIBLE' })).toBe('Eligible');
+    expect(fixture.componentInstance.privacySuperuserAccessLabel({ ...summary, superuser_access_state: 'INELIGIBLE' })).toBe('Ineligible');
   });
 
   it('keeps the current role out of replacement selection', () => {

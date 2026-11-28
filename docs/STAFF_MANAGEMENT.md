@@ -85,7 +85,9 @@ Staff Detail also consumes the backend `privacy_summary` projection. When the
 operator has the existing governed privacy-read authority, the CRM presents
 capability names, effective state, backend-provided sources, role-default state,
 stored individual assignment state, restrictions, suspended grants and account
-or Staff eligibility. The CRM never calculates effective permissions locally.
+or Staff eligibility. It presents the API's `superuser_access_state` as Not
+applicable, Eligible or Ineligible without inferring technical-account status
+from role names. The CRM never calculates effective permissions locally.
 When the API returns `UNAVAILABLE`, no capability or assignment details are
 shown and the rest of Staff Detail remains usable. The available view links to
 Privacy Administration with the target Staff User selected; that interface

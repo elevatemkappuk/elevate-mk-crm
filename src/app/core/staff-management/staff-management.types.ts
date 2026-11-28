@@ -19,6 +19,7 @@ export interface StaffPrivacySummary {
   staff_eligible?: boolean;
   active_role?: boolean;
   superuser_bypass_eligible?: boolean;
+  superuser_access_state?: 'NOT_APPLICABLE' | 'ELIGIBLE' | 'INELIGIBLE';
   role_codes?: readonly string[];
   capabilities?: readonly StaffPrivacyCapability[];
   reason?: string;
