@@ -346,4 +346,9 @@ describe('PrivacyAdministrationPageComponent', () => {
     expect(component.proposalCurrentState(roleDefault)).toBe('Enabled by default');
     expect(component.proposalProposedChange(roleDefault)).toBe('Enable by default');
   });
+  it('presents only one active CRM role and fails closed for conflicting active roles', () => {
+    expect(component.roleNames(['CRM_MANAGER'])).toBe('Manager');
+    expect(component.roleNames([])).toBe('No active role');
+    expect(component.roleNames(['CRM_MANAGER', 'CRM_VIEWER'])).toBe('Role integrity issue');
+  });
 });

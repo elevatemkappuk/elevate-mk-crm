@@ -416,7 +416,9 @@ export class PrivacyAdministrationPageComponent {
   }
 
   roleNames(roleCodes: readonly string[]): string {
-    return roleCodes.length ? roleCodes.map(role => this.roleName(role)).join(', ') : 'No active CRM role';
+    if (!roleCodes.length) return 'No active role';
+    if (roleCodes.length > 1) return 'Role integrity issue';
+    return this.roleName(roleCodes[0]);
   }
 
   initials(displayName: string): string {
