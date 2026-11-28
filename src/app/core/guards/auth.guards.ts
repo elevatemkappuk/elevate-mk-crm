@@ -20,7 +20,7 @@ export const authGuard: CanActivateFn = () => {
   return user ? true : redirectTo('/login');
 };
 
-export const staffAccessGuard: CanActivateFn = () => {
+export const staffAccessGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const user = auth.currentUser();
 
@@ -33,6 +33,7 @@ export const staffAccessGuard: CanActivateFn = () => {
   }
 
   if (auth.hasStaffAccess()) return true;
+  if (state.url.startsWith('/staff-management') && hasStaffManagementAccess(user)) return true;
   return hasStaffManagementAccess(user) ? redirectTo('/staff-management') : redirectTo('/access-denied');
 };
 
