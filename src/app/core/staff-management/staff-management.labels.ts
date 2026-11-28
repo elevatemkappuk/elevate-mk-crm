@@ -7,6 +7,6 @@ export const STAFF_ROLE_LABELS: Record<StaffRoleCode, string> = {
 };
 
 export function staffRoleLabel(role: string | null | undefined): string {
-  if (!role) return 'No active CRM role';
+  if (!role) return 'No active role';
   return STAFF_ROLE_LABELS[role as StaffRoleCode] ?? role;
 }

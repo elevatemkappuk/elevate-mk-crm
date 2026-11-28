@@ -81,7 +81,7 @@ The CRM provides:
 - public new-account invitation acceptance;
 - existing-account authentication followed by invitation acceptance;
 - backend-authorized role changes between Manager and Viewer;
-- staff-access deactivation without global account disablement;
+- staff-access deactivation without account disablement;
 - Manager/Viewer reactivation invitations and Administrator reactivation proposals.
 
 Staff Detail is a tabbed management profile. Overview presents the Staff and
@@ -115,12 +115,12 @@ Privacy Administrator must explicitly restore a suspended grant through the
 existing governed process.
 
 The backend foundation now keeps staff-access deactivation separate from
-global account disablement. Deactivation preserves global authentication
+account disablement. Deactivation preserves global authentication
 eligibility while removing CRM access. Account disablement invalidates account
-credentials; enablement resumes retained active CRM roles and active privacy
+credentials; enablement resumes retained active roles and active privacy
 grants, but does not restore revoked roles, suspended grants, sessions, tokens,
 invitations or proposals. The CRM now exposes separate backend-authorized
-global account disablement and enablement actions from Staff Detail. Disabled
+account disablement and enablement actions from Staff Detail. Disabled
 accounts display retained roles as ineffective and require fresh
 authentication after enablement.
 
@@ -143,7 +143,7 @@ usable. Authorized users can open the existing Privacy Administration view for
 the selected Staff member. Privacy changes, approvals and restoration remain
 exclusive to that governed interface.
 
-When changing a CRM role, the dialog can show a clearly labelled hypothetical
+When changing a role, the dialog can show a clearly labelled hypothetical
 privacy impact preview. It reports current and proposed effective permissions,
 gained or lost capabilities, retained restrictions and suspended grants. The
 preview is informational only and does not approve or apply a role or privacy
@@ -166,7 +166,7 @@ invitation-backed.
 
 ## Current limitations
 
-- Global account actions require a mandatory reason; frontend visibility is not
+- Account actions require a mandatory reason; frontend visibility is not
   an authorization boundary.
 - Active Staff accounts may expose `Send Password Reset Email`; the email is
   queued only to the registered login address and the account owner completes

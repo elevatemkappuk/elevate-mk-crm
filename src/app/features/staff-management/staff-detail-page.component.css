@@ -19,6 +19,12 @@
 .actions-menu__panel button { display: flex; align-items: center; width: 100%; gap: var(--crm-space-3); padding: var(--crm-space-3); border: 0; border-radius: var(--crm-radius-sm); background: transparent; color: var(--crm-text-strong); font: inherit; text-align: left; cursor: pointer; }
 .actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-subtle); outline: 2px solid var(--crm-focus-ring); outline-offset: -2px; }
 .role-drawer { display: grid; gap: var(--crm-space-5); }
+.crm-readonly-field { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-sm); background: var(--crm-surface-subtle); color: var(--crm-text-secondary); }
+.crm-info-panel { display: grid; gap: var(--crm-space-2); padding: var(--crm-space-4); border: 1px solid var(--crm-info); border-radius: var(--crm-radius-md); background: var(--crm-info-surface); color: var(--crm-text-secondary); }
+.crm-info-panel h3 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-base); }
+.crm-info-panel__heading { display: flex; align-items: center; gap: var(--crm-space-2); }
+.crm-info-panel__heading svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--crm-info); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.crm-info-panel p { margin: 0; }
 .role-drawer__identity { display: flex; align-items: center; gap: var(--crm-space-3); }
 .role-drawer__identity h3 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-lg); }
 .role-drawer__identity p { margin: var(--crm-space-1) 0 0; color: var(--crm-text-secondary); }

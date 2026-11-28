@@ -109,7 +109,7 @@ export class StaffManagementService {
   requestLoginEmailChange(userId: number, requestedEmail: string, reason: string): Observable<Record<string, unknown>> { return this.http.post<Record<string, unknown>>(this.url('/staff/account/email-change/'), { user_id: userId, requested_email: requestedEmail, reason }); }
   cancelLoginEmailChange(requestId: number, reason: string): Observable<Record<string, unknown>> { return this.http.post<Record<string, unknown>>(this.url(`/staff/account/email-change/${requestId}/cancel/`), { reason }); }
   inspectLoginEmailChange(requestId: string, token: string): Observable<{ usable: boolean; expires_at: string; requested_email: string }> { return this.http.get<{ usable: boolean; expires_at: string; requested_email: string }>(this.url(`/staff/account/email-change/${requestId}/${encodeURIComponent(token)}/inspect/`)); }
-  confirmLoginEmailChange(requestId: string, token: string): Observable<Record<string, unknown>> { return this.http.post<Record<string, unknown>>(this.url(`/staff/account/email-change/${requestId}/confirm/`), { token }); }
+  confirmLoginEmailChange(requestId: string, token: string, currentPassword: string): Observable<Record<string, unknown>> { return this.http.post<Record<string, unknown>>(this.url(`/staff/account/email-change/${requestId}/confirm/`), { token, current_password: currentPassword }); }
 
   private params(query: StaffDirectoryQuery): HttpParams {
     let params = new HttpParams();

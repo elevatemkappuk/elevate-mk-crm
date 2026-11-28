@@ -21,11 +21,12 @@ let nextDialogId = 0;
           (keydown.escape)="cancel()"
           (keydown)="trapTab($event)"
         >
+          @if (iconPath() ?? (title() === 'Deactivate staff access?' ? 'M15 11h6M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8' : null); as path) { <div class="dialog-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
           <h2 [id]="titleId">{{ title() }}</h2>
           @if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
           <p [id]="messageId">{{ message() }}</p>
           @if (requireReason()) {
-            <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
+            <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
           <div class="crm-actions crm-actions--end">
             <button type="button" class="button-secondary crm-button crm-button--secondary" [disabled]="busy()" (click)="cancel()">{{ cancelLabel() }}</button>
@@ -43,7 +44,9 @@ let nextDialogId = 0;
     .dialog:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; }
     h2, p { margin: 0; overflow-wrap: anywhere; }
     h2 { color: var(--crm-text-strong); font-size: var(--crm-font-lg); line-height: var(--crm-leading-heading); }
-    p { color: var(--crm-text-secondary); line-height: var(--crm-leading); }
+    p { color: var(--crm-text-secondary); line-height: var(--crm-leading); white-space: pre-line; }
+    .dialog-heading-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--crm-radius-md); background: var(--crm-warning-surface); color: var(--crm-warning); }
+    .dialog-heading-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .context-summary { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .reason-field { display: grid; gap: var(--crm-space-2); }
     textarea { min-height: 6rem; box-sizing: border-box; resize: vertical; }
@@ -66,6 +69,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly open = input(false);
   readonly title = input.required<string>();
   readonly message = input.required<string>();
+  readonly iconPath = input<string | null>(null);
   readonly context = input<string | null>(null);
   readonly confirmLabel = input('Confirm');
   readonly cancelLabel = input('Cancel');

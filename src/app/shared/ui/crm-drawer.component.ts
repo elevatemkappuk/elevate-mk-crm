@@ -68,6 +68,7 @@ export class CrmDrawerComponent implements OnDestroy {
   constructor() {
     afterNextRender(() => {
       this.dialog().nativeElement.showModal();
+      this.dialog().nativeElement.querySelector<HTMLElement>('.body')?.scrollTo({ top: 0 });
       this.document.body.style.overflow = 'hidden';
       this.dialog().nativeElement.querySelector<HTMLElement>('h2')?.focus();
     });

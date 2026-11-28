@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -17,6 +18,7 @@ import { AuthPasswordVisibilityComponent } from './auth-password-visibility.comp
 })
 export class StaffEmailChangeVerificationPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   readonly auth = inject(AuthService);
   private readonly staffManagement = inject(StaffManagementService);
@@ -27,6 +29,7 @@ export class StaffEmailChangeVerificationPageComponent {
   readonly submitting = signal(false);
   readonly complete = signal(false);
   readonly error = signal<string | null>(null);
+  readonly submitted = signal(false);
 
   private readonly requestId = this.route.snapshot.paramMap.get('requestId') ?? '';
   private readonly token = this.route.snapshot.paramMap.get('token') ?? '';
@@ -41,28 +44,32 @@ export class StaffEmailChangeVerificationPageComponent {
       next: response => {
         this.requestedEmail.set(response.requested_email);
         this.loading.set(false);
-        if (this.auth.currentUser()) this.confirm();
       },
       error: () => { this.loading.set(false); this.error.set('This email-change link is invalid or expired.'); },
     });
   }
 
   signInAndConfirm(): void {
+    this.submitted.set(true);
     if (this.form.invalid || this.submitting()) { this.form.markAllAsTouched(); return; }
     this.submitting.set(true);
     this.error.set(null);
     this.auth.login(this.form.getRawValue()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.confirm(),
+      next: () => this.confirm(this.form.controls.password.value),
       error: () => { this.submitting.set(false); this.error.set('Sign-in failed. Use the existing login email and password for this staff account.'); },
     });
   }
 
-  private confirm(): void {
-    if (this.submitting() && !this.auth.currentUser()) return;
+  private confirm(currentPassword: string): void {
     this.submitting.set(true);
-    this.staffManagement.confirmLoginEmailChange(this.requestId, this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.staffManagement.confirmLoginEmailChange(this.requestId, this.token, currentPassword).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.auth.clearUserState(); this.complete.set(true); this.submitting.set(false); },
       error: () => { this.submitting.set(false); this.error.set('The signed-in account does not match this email-change request, or the link has expired.'); },
     });
+  }
+
+  returnToSignIn(): void {
+    this.auth.clearUserState();
+    void this.router.navigateByUrl('/login');
   }
 }
