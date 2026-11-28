@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService, StaffDirectoryQuery } from '../../core/staff-management/staff-management.service';
 import { StaffDirectoryRow } from '../../core/staff-management/staff-management.types';
+import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { StaffOnboardingDrawerComponent } from './staff-onboarding-drawer.component';
@@ -68,4 +69,8 @@ export class StaffDirectoryPageComponent {
     if (row.staff_access_state === 'ACTIVE' && row.account_state === 'DISABLED') return 'Unavailable — account disabled';
     return row.staff_access_state === 'ACTIVE' ? 'Active' : row.staff_access_state === 'PENDING' ? 'Pending' : row.staff_access_state === 'DISABLED' ? 'Disabled' : 'Former staff';
   }
+
+  roleLabel(role: string | null): string { return staffRoleLabel(role); }
+  accountLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
+  accountTone(state: string | null): StatusBadgeTone { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
 }

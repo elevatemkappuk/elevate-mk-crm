@@ -3,6 +3,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StaffManagementService } from '../../core/staff-management/staff-management.service';
+import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
@@ -27,9 +28,9 @@ export class AdministratorProposalsPageComponent {
   readonly saving = signal(false);
 
   constructor() { this.load(); }
-  load(): void { this.loading.set(true); this.service.administratorProposals(this.query() ? { q: this.query() } : {}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: response => { this.proposals.set(response.results); this.loading.set(false); }, error: () => { this.error.set('Administrator proposals could not be loaded.'); this.loading.set(false); } }); }
-  select(proposal: Record<string, any>): void { this.service.administratorProposal(String(proposal['public_id'])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => this.selected.set(value), error: () => this.error.set('Proposal details could not be loaded.') }); }
+  load(): void { this.loading.set(true); this.service.administratorProposals(this.query() ? { q: this.query() } : {}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: response => { this.proposals.set(response.results.map(proposal => ({ ...proposal, requested_role: staffRoleLabel(proposal['requested_role']) }))); this.loading.set(false); }, error: () => { this.error.set('Administrator proposals could not be loaded.'); this.loading.set(false); } }); }
+  select(proposal: Record<string, any>): void { this.service.administratorProposal(String(proposal['public_id'])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => this.selected.set({ ...value, requested_role: staffRoleLabel(value['requested_role']) }), error: () => this.error.set('Proposal details could not be loaded.') }); }
   begin(proposal: Record<string, any>, kind: 'approve' | 'reject' | 'cancel'): void { this.reason.set(''); this.action.set({ proposal, kind }); }
   close(): void { if (!this.saving()) this.action.set(null); }
-  confirm(): void { const pending = this.action(); if (!pending || (pending.kind !== 'approve' && !this.reason().trim())) return; this.saving.set(true); this.service.administratorProposalAction(String(pending.proposal['public_id']), pending.kind, this.reason().trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.saving.set(false); this.action.set(null); this.selected.set(value); this.load(); }, error: () => { this.saving.set(false); this.error.set('The proposal is no longer actionable or could not be updated.'); } }); }
+  confirm(): void { const pending = this.action(); if (!pending || (pending.kind !== 'approve' && !this.reason().trim())) return; this.saving.set(true); this.service.administratorProposalAction(String(pending.proposal['public_id']), pending.kind, this.reason().trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.saving.set(false); this.action.set(null); this.selected.set({ ...value, requested_role: staffRoleLabel(value['requested_role']) }); this.load(); }, error: () => { this.saving.set(false); this.error.set('The proposal is no longer actionable or could not be updated.'); } }); }
 }

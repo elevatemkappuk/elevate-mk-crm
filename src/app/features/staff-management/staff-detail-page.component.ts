@@ -7,6 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService } from '../../core/staff-management/staff-management.service';
 import { StaffActivityEvent, StaffDetail, StaffPrivacyCapability, StaffRolePrivacyPreview } from '../../core/staff-management/staff-management.types';
+import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { AuthService } from '../../core/auth/auth.service';
 import { DetailListComponent } from '../../shared/ui/detail-list.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
@@ -117,6 +118,9 @@ export class StaffDetailPageComponent {
   }
   capabilityStateLabel(capability: StaffPrivacyCapability): string { return capability.effective ? 'Effective' : capability.suspended_grant ? 'Suspended' : capability.individual_restriction_active ? 'Restricted' : 'Not effective'; }
   privacyReadAllowed(): boolean { return this.auth.hasPrivacyAdministration(); }
+  roleLabel(role: string | null | undefined): string { return staffRoleLabel(role); }
+  accountStateLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
+  accountStateTone(state: string | null): 'success' | 'warning' | 'error' | 'neutral' { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
   privacySources(capability: StaffPrivacyCapability): string { return capability.sources.map(source => this.privacySourceLabel(source)).join(', ') || 'None'; }
   effectiveCapabilityCodes(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.code).join(', ') || 'None'; }
   actionTitle(kind: string): string { return ({ 'password-reset': 'Send Password Reset Email?', 'cancel-email-change': 'Cancel login-email change?', 'disable-account': 'Disable global account?', 'enable-account': 'Enable global account?', promote: 'Propose Administrator?', role: 'Change CRM role?', deactivate: 'Deactivate staff access?', reactivate: 'Reactivate staff access?', resend: 'Resend invitation?', cancel: 'Cancel invitation?' } as Record<string, string>)[kind] ?? 'Confirm action'; }
