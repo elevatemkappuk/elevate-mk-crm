@@ -99,6 +99,21 @@ selection changes invalidate prior previews; stale responses cannot replace the
 current target or role. The preview does not authorize or apply the eventual
 role change, including Administrator approval workflows.
 
+### Staff profile workspace
+
+Staff Detail is presented as a compact management profile with URL-backed
+Overview, Privacy permissions, History and Activity tabs. The profile header
+shows initials, human-readable role, and separate Staff-access and global-account
+status badges. Administrative actions are grouped in one accessible Actions menu
+and rendered only from backend-provided eligibility flags.
+
+Overview separates login email from the linked Person contact email. Privacy is
+read-only and retains the distinction between effective permissions, role
+defaults, individual grants, restrictions and suspended grants. History uses
+independent sections for role assignments, invitations, Administrator approvals
+and login-email changes. Activity presents authorized audit events with
+human-readable labels while preserving timestamps, actors, reasons and outcomes.
+
 ## Approved experience
 
 The feature will support authorized CRM Administrators and eligible active

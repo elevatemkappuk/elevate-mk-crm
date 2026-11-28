@@ -27,7 +27,7 @@ describe('StaffDetailPageComponent', () => {
       providers: [
         { provide: StaffManagementService, useValue: service },
         { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })) } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
       ],
     });
     const fixture = TestBed.createComponent(StaffDetailPageComponent);
@@ -43,11 +43,27 @@ describe('StaffDetailPageComponent', () => {
       providers: [
         { provide: StaffManagementService, useValue: service },
         { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })) } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
       ],
     });
     const fixture = TestBed.createComponent(StaffDetailPageComponent);
     fixture.componentInstance.openAccountAction('password-reset', 1);
     expect(fixture.componentInstance.action()).toEqual({ kind: 'password-reset', id: 1 });
+  });
+
+  it('projects profile tabs, human-readable states and activity labels', () => {
+    const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
+    TestBed.configureTestingModule({
+      imports: [StaffDetailPageComponent],
+      providers: [
+        { provide: StaffManagementService, useValue: service },
+        { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of('activity') } },
+      ],
+    });
+    const fixture = TestBed.createComponent(StaffDetailPageComponent);
+    expect(fixture.componentInstance.selectedTab()).toBe('activity');
+    expect(fixture.componentInstance.staffStateLabel('PENDING_INVITATION')).toBe('Pending invitation');
+    expect(fixture.componentInstance.activityLabel('STAFF_ROLE_ASSIGNED')).toBe('Staff role assigned');
   });
 });

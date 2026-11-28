@@ -39,6 +39,7 @@ export class StaffDetailPageComponent {
   readonly requestedEmail = signal('');
   readonly rolePreview = signal<StaffRolePrivacyPreview | null>(null);
   readonly rolePreviewState = signal<'idle' | 'loading' | 'ready' | 'error' | 'unauthorized'>('idle');
+  readonly selectedTab = signal<'overview' | 'privacy' | 'history' | 'activity'>('overview');
   private rolePreviewEpoch = 0;
 
   constructor() {
@@ -55,6 +56,9 @@ export class StaffDetailPageComponent {
         );
       }), takeUntilDestroyed(this.destroyRef),
     ).subscribe();
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+      this.selectedTab.set(fragment === 'privacy' || fragment === 'history' || fragment === 'activity' ? fragment : 'overview');
+    });
   }
 
   openInvitationAction(kind: 'resend' | 'cancel', id: string): void { this.reason.set(''); this.action.set({ kind, id }); }
@@ -119,10 +123,27 @@ export class StaffDetailPageComponent {
   capabilityStateLabel(capability: StaffPrivacyCapability): string { return capability.effective ? 'Effective' : capability.suspended_grant ? 'Suspended' : capability.individual_restriction_active ? 'Restricted' : 'Not effective'; }
   privacyReadAllowed(): boolean { return this.auth.hasPrivacyAdministration(); }
   roleLabel(role: string | null | undefined): string { return staffRoleLabel(role); }
+  initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+  staffStateLabel(state: string): string {
+    return ({ ACTIVE: 'Active', AWAITING_APPROVAL: 'Awaiting approval', PENDING_INVITATION: 'Pending invitation', EXPIRED: 'Expired invitation', CANCELLED: 'Cancelled invitation', FORMER: 'Former staff', NO_ACCESS: 'No active access', DISABLED: 'Disabled' } as Record<string, string>)[state] ?? state;
+  }
+  staffStateTone(state: string): 'success' | 'warning' | 'error' | 'neutral' {
+    if (state === 'ACTIVE') return 'success';
+    if (state === 'EXPIRED' || state === 'CANCELLED' || state === 'DISABLED') return 'error';
+    if (state === 'AWAITING_APPROVAL' || state === 'PENDING_INVITATION') return 'warning';
+    return 'neutral';
+  }
   accountStateLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
   accountStateTone(state: string | null): 'success' | 'warning' | 'error' | 'neutral' { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
   privacySources(capability: StaffPrivacyCapability): string { return capability.sources.map(source => this.privacySourceLabel(source)).join(', ') || 'None'; }
   effectiveCapabilityCodes(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.code).join(', ') || 'None'; }
+  proposalOperationLabel(operation: string): string { return ({ ONBOARD: 'Administrator onboarding', PROMOTE_EXISTING: 'Administrator promotion', REACTIVATE: 'Administrator reactivation' } as Record<string, string>)[operation] ?? operation; }
+  proposalStatusLabel(status: string): string { return ({ PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired', INVALIDATED: 'Invalidated', EFFECTED: 'Completed' } as Record<string, string>)[status] ?? status; }
+  activityLabel(eventType: string): string {
+    return ({ STAFF_ROLE_ASSIGNED: 'Staff role assigned', STAFF_ROLE_REVOKED: 'Staff role revoked', ACCOUNT_REENABLED: 'Account enabled', ACCOUNT_DISABLED: 'Account disabled', CAPABILITY_PERMISSION_MUTATED: 'Privacy capability updated', STAFF_ACCESS_DEACTIVATED: 'Staff access deactivated', STAFF_INVITATION_CANCELLED_LIFECYCLE: 'Staff invitation cancelled', STAFF_INVITATION_RESENT: 'Staff invitation resent', STAFF_ADMIN_PROPOSAL_CREATED: 'Administrator proposal created', STAFF_ADMIN_PROPOSAL_APPROVED: 'Administrator proposal approved', STAFF_ADMIN_PROPOSAL_REJECTED: 'Administrator proposal rejected', STAFF_ADMIN_PROMOTION_EFFECTED: 'Administrator promotion completed' } as Record<string, string>)[eventType] ?? eventType.replaceAll('_', ' ').toLowerCase().replace(/^\w/, value => value.toUpperCase());
+  }
+  deliveryLabel(status: string | null): string { return status ? status.replaceAll('_', ' ').toLowerCase().replace(/^\w/, value => value.toUpperCase()) : 'Not queued'; }
+  hasInvitationActions(invitations: StaffDetail['invitations']): boolean { return invitations.some(invitation => invitation.can_resend || invitation.can_cancel); }
   actionTitle(kind: string): string { return ({ 'password-reset': 'Send Password Reset Email?', 'cancel-email-change': 'Cancel login-email change?', 'disable-account': 'Disable global account?', 'enable-account': 'Enable global account?', promote: 'Propose Administrator?', role: 'Change CRM role?', deactivate: 'Deactivate staff access?', reactivate: 'Reactivate staff access?', resend: 'Resend invitation?', cancel: 'Cancel invitation?' } as Record<string, string>)[kind] ?? 'Confirm action'; }
   actionConfirmLabel(kind: string): string { return this.actionTitle(kind).replace(/\?$/, ''); }
   actionVariant(kind: string): 'destructive' | 'caution' { return kind === 'disable-account' || kind === 'deactivate' || kind === 'cancel' || kind === 'cancel-email-change' ? 'destructive' : 'caution'; }

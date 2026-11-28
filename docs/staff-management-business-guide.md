@@ -84,6 +84,14 @@ The CRM provides:
 - staff-access deactivation without global account disablement;
 - Manager/Viewer reactivation invitations and Administrator reactivation proposals.
 
+Staff Detail is a tabbed management profile. Overview presents the Staff and
+linked Person identity while clearly separating login and contact email. Privacy
+permissions remain read-only and are shown only when the operator has the
+existing Privacy Administration read authority. History separates role,
+invitation, Administrator approval and login-email records, and Activity shows
+an authorized human-readable audit timeline. Available administrative actions
+are grouped in one menu and remain governed by backend eligibility.
+
 The following remain unavailable:
 - existing Person selection and account reuse during new onboarding;
 - invitation and delivery recovery controls;
