@@ -154,6 +154,16 @@ Exceptional recovery for a person who has lost both credentials and registered
 email remains a controlled technical procedure outside the normal Staff
 Management screens.
 
+## Former Staff reactivation
+
+Former Staff reactivation reuses an already activated eligible Staff identity.
+The operator selects Viewer, Manager or Administrator and supplies a reason.
+Viewer and Manager access is restored immediately without issuing an invitation;
+Administrator access remains subject to independent approval. Suspended privacy
+grants are not restored automatically, and the staff member must sign in again.
+This workflow is not a substitute for first-time Staff onboarding, which remains
+invitation-backed.
+
 ## Current limitations
 
 - Global account actions require a mandatory reason; frontend visibility is not

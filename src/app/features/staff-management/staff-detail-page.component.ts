@@ -6,7 +6,7 @@ import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService } from '../../core/staff-management/staff-management.service';
-import { StaffActivityEvent, StaffDetail, StaffPrivacyCapability, StaffPrivacySummary, StaffRolePrivacyPreview } from '../../core/staff-management/staff-management.types';
+import { StaffActivityEvent, StaffDetail, StaffPrivacyCapability, StaffPrivacySummary, StaffReactivationResponse, StaffRolePrivacyPreview } from '../../core/staff-management/staff-management.types';
 import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { AuthService } from '../../core/auth/auth.service';
 import { DetailListComponent } from '../../shared/ui/detail-list.component';
@@ -37,6 +37,7 @@ export class StaffDetailPageComponent {
   readonly activityError = signal<string | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly actionError = signal<string | null>(null);
   readonly action = signal<{ kind: 'resend' | 'cancel'; id: string } | { kind: 'cancel-email-change'; id: number } | { kind: 'promote' | 'role' | 'deactivate' | 'reactivate' | 'disable-account' | 'enable-account' | 'password-reset'; id: number } | null>(null);
   readonly reason = signal('');
   readonly selectedRole = signal<'CRM_ADMIN' | 'CRM_MANAGER' | 'CRM_VIEWER'>('CRM_VIEWER');
@@ -67,36 +68,36 @@ export class StaffDetailPageComponent {
     });
   }
 
-  openInvitationAction(kind: 'resend' | 'cancel', id: string): void { this.closeActionsMenu(); this.reason.set(''); this.action.set({ kind, id }); }
+  openInvitationAction(kind: 'resend' | 'cancel', id: string): void { this.closeActionsMenu(); this.reason.set(''); this.actionError.set(null); this.action.set({ kind, id }); }
   openPromotionAction(userId: number | null): void {
     if (userId === null) return;
-    this.closeActionsMenu(); this.reason.set(''); this.action.set({ kind: 'promote', id: userId });
+    this.closeActionsMenu(); this.reason.set(''); this.actionError.set(null); this.action.set({ kind: 'promote', id: userId });
   }
   openRoleAction(userId: number | null, currentRole: StaffDetail['crm_role']): void {
     if (userId === null || currentRole === null) return;
     const replacement = currentRole === 'CRM_MANAGER' ? 'CRM_VIEWER' : 'CRM_MANAGER';
-    this.closeActionsMenu(); this.reason.set(''); this.selectedRole.set(replacement); this.action.set({ kind: 'role', id: userId }); this.loadRolePreview(userId, replacement);
+    this.closeActionsMenu(); this.reason.set(''); this.actionError.set(null); this.selectedRole.set(replacement); this.action.set({ kind: 'role', id: userId }); this.loadRolePreview(userId, replacement);
   }
   openLifecycleAction(kind: 'deactivate' | 'reactivate', userId: number | null): void {
     if (userId === null) return;
-    this.closeActionsMenu(); this.reason.set(''); this.selectedRole.set(kind === 'reactivate' ? 'CRM_VIEWER' : 'CRM_MANAGER'); this.action.set({ kind, id: userId });
+    this.closeActionsMenu(); this.reason.set(''); this.actionError.set(null); this.selectedRole.set(kind === 'reactivate' ? 'CRM_VIEWER' : 'CRM_MANAGER'); this.action.set({ kind, id: userId });
   }
   openAccountAction(kind: 'disable-account' | 'enable-account' | 'password-reset', userId: number | null): void {
     if (userId === null) return;
-    this.closeActionsMenu(); this.reason.set(''); this.action.set({ kind, id: userId });
+    this.closeActionsMenu(); this.reason.set(''); this.actionError.set(null); this.action.set({ kind, id: userId });
   }
-  openEmailChange(): void { this.closeActionsMenu(); this.requestedEmail.set(''); this.reason.set(''); this.emailChangeOpen.set(true); }
+  openEmailChange(): void { this.closeActionsMenu(); this.requestedEmail.set(''); this.reason.set(''); this.actionError.set(null); this.emailChangeOpen.set(true); }
   closeEmailChange(): void { if (!this.actionBusy()) this.emailChangeOpen.set(false); }
   confirmEmailChange(): void {
     const staff = this.detail();
     if (!staff || !staff.user_id || !this.requestedEmail().trim() || !this.reason().trim() || this.actionBusy()) return;
-    this.actionBusy.set(true); this.error.set(null);
+    this.actionBusy.set(true); this.actionError.set(null);
     this.service.requestLoginEmailChange(staff.user_id, this.requestedEmail().trim(), this.reason().trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.actionBusy.set(false); this.emailChangeOpen.set(false); this.reason.set(''); this.requestedEmail.set(''); this.reload(); },
-      error: () => { this.actionBusy.set(false); this.error.set('The login-email change could not be queued.'); },
+      error: () => { this.actionBusy.set(false); this.actionError.set('The login-email change could not be queued.'); },
     });
   }
-  openEmailChangeCancellation(requestId: number): void { this.reason.set(''); this.action.set({ kind: 'cancel-email-change', id: requestId }); }
+  openEmailChangeCancellation(requestId: number): void { this.reason.set(''); this.actionError.set(null); this.action.set({ kind: 'cancel-email-change', id: requestId }); }
   invitationStatus(invitation: StaffDetail['invitations'][number]): string {
     if (invitation.accepted_at) return 'Accepted';
     if (invitation.revoked_at) return 'Cancelled';
@@ -211,12 +212,12 @@ export class StaffDetailPageComponent {
   actionTitle(kind: string): string { return ({ 'password-reset': 'Send Password Reset Email?', 'cancel-email-change': 'Cancel login-email change?', 'disable-account': 'Disable global account?', 'enable-account': 'Enable global account?', promote: 'Propose Administrator?', role: 'Change CRM role?', deactivate: 'Deactivate staff access?', reactivate: 'Reactivate staff access?', resend: 'Resend invitation?', cancel: 'Cancel invitation?' } as Record<string, string>)[kind] ?? 'Confirm action'; }
   actionConfirmLabel(kind: string): string { return this.actionTitle(kind).replace(/\?$/, ''); }
   actionVariant(kind: string): 'destructive' | 'caution' { return kind === 'disable-account' || kind === 'deactivate' || kind === 'cancel' || kind === 'cancel-email-change' ? 'destructive' : 'caution'; }
-  actionMessage(kind: string): string { return ({ 'cancel-email-change': 'The pending login-email change and its verification link will be cancelled. The current login email and Person email remain unchanged.', 'password-reset': 'A password-reset email will be queued for the registered login email. You cannot choose or view the password or reset link. Existing credentials remain unchanged until the account owner completes the secure reset.', 'disable-account': 'Authentication will be blocked across the Elevate MK ecosystem. Sessions and applicable credentials will be invalidated; Person, Membership, roles and privacy grants remain recorded, with retained roles and grants ineffective while disabled. This is different from staff deactivation.', 'enable-account': 'The account will become eligible for authentication, but fresh authentication is required. Retained valid roles and grants may become effective; revoked roles, suspended grants and invalidated credentials remain unchanged.', promote: 'This submits an independent proposal. The current CRM role remains unchanged until another Administrator approves it.', role: 'The current role remains until the backend confirms this atomic replacement. Existing CRM sessions will be invalidated.', deactivate: 'Operational CRM access will be revoked, CRM sessions invalidated and individual privacy grants suspended. Membership, Community access, identity and the global account remain unchanged.', reactivate: 'A new secure invitation is required. Previously suspended individual privacy grants will remain suspended.', resend: 'The current invitation will be superseded and a new email will be queued.', cancel: 'The invitation will become unusable. Person and account identity will remain unchanged.' } as Record<string, string>)[kind] ?? 'Confirm this action.'; }
+  actionMessage(kind: string): string { return ({ 'cancel-email-change': 'The pending login-email change and its verification link will be cancelled. The current login email and Person email remain unchanged.', 'password-reset': 'A password-reset email will be queued for the registered login email. You cannot choose or view the password or reset link. Existing credentials remain unchanged until the account owner completes the secure reset.', 'disable-account': 'Authentication will be blocked across the Elevate MK ecosystem. Sessions and applicable credentials will be invalidated; Person, Membership, roles and privacy grants remain recorded, with retained roles and grants ineffective while disabled. This is different from staff deactivation.', 'enable-account': 'The account will become eligible for authentication, but fresh authentication is required. Retained valid roles and grants may become effective; revoked roles, suspended grants and invalidated credentials remain unchanged.', promote: 'This submits an independent proposal. The current CRM role remains unchanged until another Administrator approves it.', role: 'The current role remains until the backend confirms this atomic replacement. Existing CRM sessions will be invalidated.', deactivate: 'Operational CRM access will be revoked, CRM sessions invalidated and individual privacy grants suspended. Membership, Community access, identity and the global account remain unchanged.', reactivate: 'The existing Staff identity and account will be reused. Suspended privacy grants remain suspended, and the staff member must sign in again after access is restored.', resend: 'The current invitation will be superseded and a new email will be queued.', cancel: 'The invitation will become unusable. Person and account identity will remain unchanged.' } as Record<string, string>)[kind] ?? 'Confirm this action.'; }
   confirmInvitationAction(): void {
     const action = this.action();
     if (!action || !this.reason().trim() || this.actionBusy()) return;
-    this.actionBusy.set(true); this.error.set(null);
-    const request: Observable<Record<string, unknown>> = action.kind === 'promote'
+    this.actionBusy.set(true); this.actionError.set(null);
+    const request: Observable<Record<string, unknown> | StaffReactivationResponse> = action.kind === 'promote'
       ? this.service.createAdministratorProposal('PROMOTE_EXISTING', action.id, this.reason().trim())
       : action.kind === 'role'
         ? this.service.changeStaffRole(action.id, this.selectedRole(), this.reason().trim())
@@ -236,8 +237,8 @@ export class StaffDetailPageComponent {
               ? this.service.resendInvitation(String(action.id), this.reason().trim())
               : this.service.cancelInvitation(String(action.id), this.reason().trim());
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.actionBusy.set(false); this.rolePreviewEpoch += 1; this.rolePreview.set(null); this.action.set(null); this.reason.set(''); this.reload(); if (action.kind === 'role') this.toast.success('CRM role changed', 'The Staff role was replaced and existing CRM sessions were invalidated.'); },
-      error: () => { this.actionBusy.set(false); this.error.set(action.kind === 'password-reset' ? 'The password-reset email could not be queued.' : action.kind === 'cancel-email-change' ? 'The login-email change could not be cancelled.' : action.kind === 'disable-account' ? 'The global account could not be disabled.' : action.kind === 'enable-account' ? 'The global account could not be enabled.' : action.kind === 'promote' ? 'The Administrator proposal could not be created.' : action.kind === 'role' ? 'The CRM role could not be changed.' : action.kind === 'deactivate' ? 'Staff access could not be deactivated.' : action.kind === 'reactivate' ? 'Staff reactivation could not be started.' : `Invitation ${action.kind} could not be completed.`); },
+      next: response => { const requestedRole = this.selectedRole(); const isPendingAdministrator = action.kind === 'reactivate' && requestedRole === 'CRM_ADMIN' && response['invitation_issued'] !== false && response['status'] !== 'EFFECTED'; this.actionBusy.set(false); this.rolePreviewEpoch += 1; this.rolePreview.set(null); this.action.set(null); this.reason.set(''); this.actionError.set(null); this.reload(); if (action.kind === 'role') this.toast.success('CRM role changed', 'The Staff role was replaced and existing CRM sessions were invalidated.'); if (action.kind === 'reactivate' && isPendingAdministrator) this.toast.success('Approval requested', 'The Administrator reactivation request was submitted for independent approval.'); if (action.kind === 'reactivate' && !isPendingAdministrator) this.toast.success('Staff access reactivated', 'Staff access was restored. Suspended privacy grants remain suspended and fresh sign-in is required.'); },
+      error: () => { this.actionBusy.set(false); this.actionError.set(action.kind === 'password-reset' ? 'The password-reset email could not be queued.' : action.kind === 'cancel-email-change' ? 'The login-email change could not be cancelled.' : action.kind === 'disable-account' ? 'The global account could not be disabled.' : action.kind === 'enable-account' ? 'The global account could not be enabled.' : action.kind === 'promote' ? 'The Administrator proposal could not be created.' : action.kind === 'role' ? 'The CRM role could not be changed.' : action.kind === 'deactivate' ? 'Staff access could not be deactivated.' : action.kind === 'reactivate' ? 'Staff reactivation could not be started.' : `Invitation ${action.kind} could not be completed.`); },
     });
   }
   private reload(): void {
@@ -245,7 +246,7 @@ export class StaffDetailPageComponent {
     this.loading.set(true);
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => { this.detail.set(value); this.loading.set(false); this.loadActivity(id); },
-      error: () => { this.loading.set(false); this.error.set('Staff details could not be refreshed.'); },
+      error: () => { this.loading.set(false); this.actionError.set('Staff details could not be refreshed.'); },
     });
   }
   loadActivity(id: number): void {

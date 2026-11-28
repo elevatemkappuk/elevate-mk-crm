@@ -133,3 +133,18 @@ export interface StaffOnboardingValidationResponse {
   unavailable_reason?: string;
   conflict?: { code: string; detail: string; matches?: Array<{ person_id: number; match_reasons: string[] }> };
 }
+
+export interface StaffReactivationResponse {
+  [key: string]: unknown;
+  detail?: string;
+  user_id?: number;
+  role_code?: StaffRoleCode;
+  invitation_issued?: boolean;
+  fresh_authentication_required?: boolean;
+  public_id?: string;
+  intended_email?: string;
+  expires_at?: string;
+  delivery?: string;
+  status?: string;
+  operation?: string;
+}

@@ -51,6 +51,22 @@ describe('StaffDetailPageComponent', () => {
     expect(fixture.componentInstance.action()).toEqual({ kind: 'password-reset', id: 1 });
   });
 
+  it('opens the immediate reactivation drawer with a Viewer default and preserved reason state', () => {
+    const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
+    TestBed.configureTestingModule({
+      imports: [StaffDetailPageComponent],
+      providers: [
+        { provide: StaffManagementService, useValue: service },
+        { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(StaffDetailPageComponent);
+    fixture.componentInstance.openLifecycleAction('reactivate', 1);
+    expect(fixture.componentInstance.action()).toEqual({ kind: 'reactivate', id: 1 });
+    expect(fixture.componentInstance.selectedRole()).toBe('CRM_VIEWER');
+  });
+
   it('projects profile tabs, human-readable states and activity labels', () => {
     const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
     TestBed.configureTestingModule({

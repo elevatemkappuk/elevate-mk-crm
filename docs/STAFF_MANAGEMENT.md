@@ -323,3 +323,14 @@ loading, empty and error states. Actor names are shown only when projected by
 the authorized API, with `System` used for system-generated events. Historical
 values are displayed as received and known enum values are humanized without
 changing the underlying audit evidence.
+
+## Former Staff reactivation
+
+Reactivation is distinct from inviting a new Staff member. For a former Staff
+identity with an already activated eligible account, the reactivation drawer
+collects a role and reason and restores Viewer or Manager access immediately.
+It reuses the existing identity and credentials, does not send an invitation,
+keeps suspended privacy grants suspended, and instructs the staff member to
+sign in again. Administrator reactivation displays `Request approval` and uses
+the existing independent approval governance. First-time onboarding continues
+to use invitations.
