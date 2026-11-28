@@ -2,9 +2,9 @@
 .back-link { color: var(--crm-text-secondary); font-weight: var(--crm-weight-medium); }
 .profile-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--crm-space-5); padding-bottom: var(--crm-space-4); border-bottom: 1px solid var(--crm-border); }
 .profile-heading { display: flex; align-items: center; gap: var(--crm-space-4); min-width: 0; }
+.profile-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-weight: 600; }
 .profile-heading h1 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-xl); }
 .profile-heading p { margin: var(--crm-space-1) 0 0; color: var(--crm-text-secondary); }
-.profile-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-weight: 600; }
 .profile-header__status { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--crm-space-2); }
 .actions-menu { position: relative; }
 .actions-menu summary { cursor: pointer; list-style: none; }

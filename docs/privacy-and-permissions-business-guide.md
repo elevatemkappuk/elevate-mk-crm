@@ -25,6 +25,22 @@ The API owns the authoritative backend contract. The CRM, Community, and Mobile
 repositories document their respective user experiences and client behavior.
 Where this guide summarizes a rule, the linked API document remains authoritative.
 
+### CRM permission terminology
+
+The CRM presents permissions using business-friendly terms while retaining the
+backend permission codes internally. User-facing labels are:
+
+- **Direct grant** — an individual permission assignment.
+- **Direct restriction** — an individual restriction that overrides grants and
+  role defaults.
+- **Role default** — permission inherited from the staff member's role.
+- **Suspended grant** — a stored individual grant that is currently inactive;
+  it is not effective access.
+- **Allowed**, **Restricted**, and **No access** — effective access states.
+
+The CRM uses **Permission** rather than Capability in headings and dialogs.
+Staff roles are presented as **Administrator**, **Manager**, and **Viewer**.
+
 ## 1. Product boundaries and audiences
 
 | Product or interface | Primary audience | Authentication boundary | Business authorization boundary |
@@ -59,10 +75,10 @@ prove marketing consent or staff authorization.
 
 The current operational CRM roles are:
 
-- **CRM Admin** — administrative People and governance operations permitted by
+- **Administrator** — administrative People and governance operations permitted by
   the backend.
-- **CRM Manager** — management workflows permitted by the backend.
-- **CRM Viewer** — read-oriented CRM access; no normal People writes and no
+- **Manager** — management workflows permitted by the backend.
+- **Viewer** — read-oriented CRM access; no normal People writes and no
   Internal Notes access.
 
 Roles are evaluated from active, unrevoked role assignments linked to active
@@ -100,7 +116,7 @@ Current privacy capabilities separately govern:
 
 The API may return masked or `Restricted` values. The CRM must not infer hidden
 values, persist protected values in browser storage, or treat a hidden field as
-permission to edit it. CRM Viewer access excludes Internal Notes and their
+permission to edit it. Viewer access excludes Internal Notes and their
 related operational audit rows.
 
 Staff Detail has a read-only privacy summary for operators who already have
@@ -141,8 +157,8 @@ Elevate CRM owns the provider-neutral EMAIL preference:
 - `OPTED_OUT` — marketing email must not be sent.
 
 Membership, an email address, a previous campaign, or a Brevo contact does not
-imply consent. CRM Admin and CRM Manager may record explicit preferences;
-CRM Viewer is read-only. Brevo provider state is separate from CRM consent.
+imply consent. Administrator and Manager may record explicit preferences;
+Viewer is read-only. Brevo provider state is separate from CRM consent.
 
 See [marketing consent](../../elevate-mk-api/docs/marketing-consent.md) and the
 [Brevo business guide](brevo-crm-business-guide.md).
@@ -306,12 +322,12 @@ Automatic disposal and anonymisation are not activated by this guide.
 
 ## 12. Practical scenarios
 
-- A CRM Viewer can use ordinary CRM functions but receives no privacy
-  capability by default.
-- A CRM Manager can view approved contact information but sees restricted
+- A Viewer can use ordinary CRM functions but receives no privacy
+  permission by default.
+- A Manager can view approved contact information but sees restricted
   demographics unless separately authorized.
 - A restriction overrides an otherwise active grant or role default.
-- A revoked capability takes effect on the next backend request without
+- A revoked permission takes effect on the next backend request without
   requiring ordinary session termination.
 - An ordinary administrator proposes a sensitive permission change and a
   distinct authorized administrator approves or rejects it.
@@ -334,7 +350,7 @@ Automatic disposal and anonymisation are not activated by this guide.
 
 ### Requesting a staff permission change
 
-1. Confirm that the target is eligible and that the requested capability is
+1. Confirm that the target is eligible and that the requested permission is
    necessary for the role.
 2. Submit the change with the required reason.
 3. Wait for the backend to show whether the change is immediate or pending
@@ -407,11 +423,11 @@ Sensitive role-default changes and certain administrator capabilities require a
 distinct authorized approver. Pending status means the change has not taken
 effect.
 
-### Can a CRM Viewer receive a privacy capability?
+### Can a Viewer receive a privacy permission?
 
 An individual grant may be possible when the staff member is eligible and the
-approved governance rules are satisfied. The CRM Viewer role itself grants no
-privacy capability by default.
+approved governance rules are satisfied. The Viewer role itself grants no
+privacy permission by default.
 
 ### Does a restriction disappear when a grant is restored?
 
@@ -451,7 +467,7 @@ approval have not been assigned in the approved documentation.
 
 - **Person:** the canonical human/CRM record.
 - **User:** the authentication account linked to a Person.
-- **Capability:** a backend-evaluated permission for a defined operation.
+- **Permission:** a backend-evaluated permission for a defined operation.
 - **Restriction:** an explicit denial that overrides a grant or role default.
 - **Effective permission:** the result after role, grant, restriction, suspension
   and eligibility rules are evaluated.

@@ -3,6 +3,11 @@ import { afterRenderEffect, Component, ElementRef, inject, input, OnDestroy, out
 
 let nextDialogId = 0;
 
+export interface ConfirmationContextItem {
+  readonly label: string;
+  readonly value: string;
+}
+
 @Component({
   selector: 'app-confirmation-dialog',
   host: { '(document:focusin)': 'containFocus($event)' },
@@ -23,7 +28,8 @@ let nextDialogId = 0;
         >
           @if (iconPath() ?? (title() === 'Deactivate staff access?' ? 'M15 11h6M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8' : title() === 'Request Administrator access?' ? 'M12 3 5 6v5c0 4.6 2.9 8.4 7 10 4.1-1.6 7-5.4 7-10V6l-7-3Z' : null); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
           <h2 [id]="titleId">{{ title() }}</h2>
-          @if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
+          @if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
+          @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
           <p [id]="messageId">{{ message() }}</p>
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
@@ -50,6 +56,11 @@ let nextDialogId = 0;
     .dialog-heading-icon--circle { border-radius: 50%; }
     .dialog-heading-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .context-summary { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+    .context-summary--stacked { display: grid; gap: var(--crm-space-3); }
+    .context-summary__item + .context-summary__item { padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
+    .context-summary__item { display: grid; gap: var(--crm-space-1); }
+    .context-summary__item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
+    .context-summary__item strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .reason-field { display: grid; gap: var(--crm-space-2); }
     textarea { min-height: 6rem; box-sizing: border-box; resize: vertical; }
     .crm-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -73,6 +84,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly message = input.required<string>();
   readonly iconPath = input<string | null>(null);
   readonly context = input<string | null>(null);
+  readonly contextItems = input<readonly ConfirmationContextItem[]>([]);
   readonly confirmLabel = input('Confirm');
   readonly cancelLabel = input('Cancel');
   readonly reasonLabel = input('Reason');

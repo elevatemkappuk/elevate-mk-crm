@@ -6,6 +6,9 @@ describe('audit presentation formatter', () => {
     expect(formatAuditEventLabel('staff_email_changed')).toBe('Login email changed');
     expect(formatAuditEventLabel('PASSWORD_RESET')).toBe('Password reset completed');
     expect(formatAuditOutcome('QUEUED')).toBe('Queued for delivery');
+    expect(formatAuditEventLabel('STAFF_ACCESS_REACTIVATED')).toBe('Staff access restored');
+    expect(formatAuditEventLabel('STAFF_ACCESS_ROLE_REVOKED')).toBe('Staff role revoked');
+    expect(formatAuditEventLabel('STAFF_ROLE_REACTIVATED')).toBe('Staff role restored');
   });
 
   it('preserves genuine entered reasons and formats known system reasons', () => {
@@ -14,7 +17,7 @@ describe('audit presentation formatter', () => {
   });
 
   it('uses neutral wording for unknown technical identifiers', () => {
-    expect(formatAuditOutcome('UNRECOGNISED_SYSTEM_STATE')).toBe('System event (UNRECOGNISED_SYSTEM_STATE)');
+    expect(formatAuditOutcome('UNRECOGNISED_SYSTEM_STATE')).toBe('System outcome recorded');
     expect(formatAuditValue('UNKNOWN')).toBe('Unknown');
   });
 });

@@ -18,6 +18,7 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatAuditEventLabel, formatAuditOutcome, formatAuditReason } from '../../shared/ui/audit-presentation';
+import { orderPrivacyPermissions, privacyPermissionLabel } from '../../shared/ui/privacy-presentation';
 
 @Component({
   selector: 'app-staff-detail-page',
@@ -129,32 +130,36 @@ export class StaffDetailPageComponent {
     });
   }
   privacySourceLabel(source: string): string {
-    return ({ ROLE_DEFAULT: 'Role default', INDIVIDUAL_GRANT: 'Individual grant', INDIVIDUAL_RESTRICTION: 'Individual restriction', SUPERUSER_BYPASS: 'Audited superuser bypass', ACCOUNT_INELIGIBLE: 'Account ineligible', STAFF_ROLE_INELIGIBLE: 'Staff or role ineligible', SUSPENDED: 'Suspended', REVOKED: 'Revoked' } as Record<string, string>)[source] ?? this.humanizePrivacyState(source);
+    return ({ ROLE_DEFAULT: 'Role default', INDIVIDUAL_GRANT: 'Direct grant', INDIVIDUAL_RESTRICTION: 'Direct restriction', SUPERUSER_BYPASS: 'Administrator authority', ACCOUNT_INELIGIBLE: 'Account ineligible', STAFF_ROLE_INELIGIBLE: 'Staff or role ineligible', SUSPENDED: 'Suspended grant', REVOKED: 'Revoked grant' } as Record<string, string>)[source] ?? this.humanizePrivacyState(source);
   }
-  capabilityStateLabel(capability: StaffPrivacyCapability): string { return capability.effective ? 'Allowed' : capability.suspended_grant ? 'Suspended' : capability.individual_restriction_active ? 'Denied — restricted' : 'Denied'; }
+  capabilityStateLabel(capability: StaffPrivacyCapability): string { return capability.individual_restriction_active ? 'Restricted' : capability.effective ? 'Allowed' : 'No access'; }
   capabilityStateTone(capability: StaffPrivacyCapability): 'success' | 'warning' | 'muted' { return capability.effective ? 'success' : capability.suspended_grant || capability.individual_restriction_active ? 'warning' : 'muted'; }
-  privacyCapabilities(summary: StaffPrivacySummary): readonly StaffPrivacyCapability[] { return summary.capabilities ?? []; }
+  privacyCapabilities(summary: StaffPrivacySummary): readonly StaffPrivacyCapability[] { return orderPrivacyPermissions(summary.capabilities ?? []); }
   privacyTotal(summary: StaffPrivacySummary): number { return this.privacyCapabilities(summary).length; }
   privacyAllowed(summary: StaffPrivacySummary): number { return this.privacyCapabilities(summary).filter(capability => capability.effective).length; }
   privacyDenied(summary: StaffPrivacySummary): number { return this.privacyTotal(summary) - this.privacyAllowed(summary); }
   privacyEligibilityMessage(summary: StaffPrivacySummary): string {
     if (summary.account_eligible === false) return 'This account is not currently eligible for privacy permissions.';
-    if (summary.staff_eligible === false) return 'This identity is not eligible for Staff privacy permissions.';
+    if (summary.staff_eligible === false) return 'Staff access is not currently eligible for privacy permissions.';
     if (summary.active_role === false) return 'No active role currently grants Staff privacy eligibility.';
-    return summary.eligible === false ? 'Privacy permissions are currently unavailable for this Staff identity.' : 'This Staff identity is eligible for privacy permissions.';
+    return summary.eligible === false ? 'Privacy permissions are currently unavailable for this staff member.' : 'This staff member is eligible for privacy permissions.';
   }
   privacyEligibilityLabel(value: boolean | undefined, presentLabel = 'Eligible', absentLabel = 'Ineligible'): string { return value === true ? presentLabel : absentLabel; }
+  privacySuperuserAccessLabel(summary: StaffPrivacySummary): string { return summary.superuser_bypass_eligible === true ? 'Eligible' : 'Not applicable'; }
+  privacySuperuserAccessTone(summary: StaffPrivacySummary): 'success' | 'warning' | 'neutral' { return summary.superuser_bypass_eligible === true ? 'success' : 'neutral'; }
   privacyEligibilityTone(value: boolean | undefined): 'success' | 'warning' { return value === true ? 'success' : 'warning'; }
+  privacyRoleLabel(role: string | null | undefined, active: boolean | undefined): string { return active === false ? 'Missing' : active === true && role ? this.roleLabel(role) : 'Not available'; }
+  privacyRoleTone(active: boolean | undefined): 'success' | 'warning' | 'neutral' { return active === true ? 'success' : active === false ? 'warning' : 'neutral'; }
   privacyAccessLabel(capability: StaffPrivacyCapability): string { return this.capabilityStateLabel(capability); }
   privacyAssignmentLabel(capability: StaffPrivacyCapability): string {
     const assignments: string[] = [];
-    if (capability.role_default) assignments.push('Inherited role default');
-    if (capability.individual_grant_state) assignments.push(capability.individual_grant_state === 'ACTIVE' ? 'Active individual grant' : this.humanizePrivacyState(capability.individual_grant_state));
-    if (capability.individual_restriction_active) assignments.push('Explicit restriction');
+    if (capability.role_default) assignments.push('Role default');
     if (capability.suspended_grant) assignments.push('Suspended grant');
-    return assignments.join(' · ') || 'Default denial';
+    else if (capability.individual_grant_state) assignments.push(capability.individual_grant_state === 'ACTIVE' ? 'Direct grant' : this.humanizePrivacyState(capability.individual_grant_state));
+    if (capability.individual_restriction_active) assignments.push('Direct restriction');
+    return assignments.join(' · ') || '—';
   }
-  capabilityDisplayName(capability: StaffPrivacyCapability): string { return capability.name || this.humanizePrivacyState(capability.code); }
+  capabilityDisplayName(capability: StaffPrivacyCapability): string { return privacyPermissionLabel(capability.code, capability.name); }
   humanizePrivacyState(value: string): string { return value.replaceAll('_', ' ').toLowerCase().replace(/^\w/, character => character.toUpperCase()); }
   privacyReadAllowed(): boolean { return this.auth.hasPrivacyAdministration(); }
   roleLabel(role: string | null | undefined): string { return staffRoleLabel(role); }
@@ -172,17 +177,17 @@ export class StaffDetailPageComponent {
   accountBadgeLabel(state: string | null): string { return `Account status: ${this.accountStateLabel(state)}`; }
   accountStateLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
   accountStateTone(state: string | null): 'success' | 'warning' | 'error' | 'neutral' { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
-  privacySources(capability: StaffPrivacyCapability): string { return capability.sources.map(source => this.privacySourceLabel(source)).join(', ') || 'None'; }
-  effectiveCapabilityCodes(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.code).join(', ') || 'None'; }
-  previewCapabilityNames(codes: readonly string[] | undefined, capabilities: readonly StaffPrivacyCapability[] | undefined): string { const names = new Map((capabilities ?? []).map(capability => [capability.code, capability.name])); return (codes ?? []).map(code => names.get(code) ?? this.humanizePrivacyState(code)).join(', ') || 'None'; }
-  rolePreviewCapabilityNames(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.name).join(', ') || 'None'; }
+  privacySources(capability: StaffPrivacyCapability): string { return capability.sources.map(source => this.privacySourceLabel(source)).join(', ') || '—'; }
+  effectiveCapabilityCodes(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.code).join(', ') || '—'; }
+  previewCapabilityNames(codes: readonly string[] | undefined, capabilities: readonly StaffPrivacyCapability[] | undefined): string { const names = new Map((capabilities ?? []).map(capability => [capability.code, capability.name])); return (codes ?? []).map(code => names.get(code) ?? this.humanizePrivacyState(code)).join(', ') || '—'; }
+  rolePreviewCapabilityNames(capabilities: readonly StaffPrivacyCapability[] | undefined): string { return (capabilities ?? []).filter(item => item.effective).map(item => item.name).join(', ') || '—'; }
   proposalOperationLabel(operation: string): string { return ({ ONBOARD: 'Administrator onboarding', PROMOTE_EXISTING: 'Administrator promotion', REACTIVATE: 'Administrator reactivation' } as Record<string, string>)[operation] ?? operation; }
   proposalStatusLabel(status: string): string { return ({ PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired', INVALIDATED: 'Invalidated', EFFECTED: 'Completed' } as Record<string, string>)[status] ?? status; }
   proposalStatusTone(status: string): 'success' | 'warning' | 'error' | 'neutral' { return status === 'APPROVED' || status === 'EFFECTED' ? 'success' : status === 'PENDING' ? 'warning' : status === 'REJECTED' || status === 'CANCELLED' || status === 'EXPIRED' || status === 'INVALIDATED' ? 'error' : 'neutral'; }
   activityLabel(eventType: string, operation: string | null = null): string {
     if (eventType === 'STAFF_ADMIN_PROPOSAL_CREATED') return 'Administrator access requested';
     if (eventType === 'STAFF_ADMIN_PROPOSAL_APPROVED') return operation === 'ONBOARD' ? 'Administrator onboarding approved' : operation === 'REACTIVATE' ? 'Administrator reactivation approved' : 'Administrator promotion approved';
-    return ({ STAFF_ROLE_ASSIGNED: 'Role assigned', STAFF_ROLE_REACTIVATED: 'Role reactivated', STAFF_ROLE_REVOKED: 'Role revoked', ACCOUNT_REENABLED: 'Account enabled', ACCOUNT_DISABLED: 'Account disabled', PASSWORD_RESET: 'Password reset completed', CREDENTIALS_REVOKED: 'Sessions and credentials revoked', CAPABILITY_PERMISSION_MUTATED: 'Privacy permission changed', STAFF_PRIVACY_GRANT_AUTO_SUSPENDED: 'Privacy grant suspended', STAFF_ACCESS_DEACTIVATED: 'Staff access deactivated', STAFF_INVITATION_CANCELLED_LIFECYCLE: 'Staff invitation cancelled', STAFF_INVITATION_RESENT: 'Staff invitation resent', STAFF_REACTIVATION_INVITATION_ISSUED: 'Staff reactivation invitation issued', STAFF_ADMIN_INVITATION_ISSUED: 'Administrator invitation issued', STAFF_ADMIN_PROPOSAL_REJECTED: 'Administrator request rejected', STAFF_ADMIN_PROPOSAL_CANCELLED: 'Administrator request cancelled', STAFF_ADMIN_PROPOSAL_INVALIDATED: 'Administrator request invalidated', STAFF_ADMIN_PROMOTION_EFFECTED: 'Administrator role granted', STAFF_ADMIN_PROPOSAL_EFFECTED: operation === 'REACTIVATE' ? 'Administrator reactivation completed' : 'Administrator role granted', STAFF_EMAIL_CHANGE_REQUESTED: 'Login email change requested', STAFF_EMAIL_CHANGE_CANCELLED: 'Login email change cancelled', STAFF_EMAIL_CHANGED: 'Login email change completed', ADMINISTRATIVE_PASSWORD_RESET_REQUESTED: 'Password reset requested' } as Record<string, string>)[eventType] ?? formatAuditEventLabel(eventType);
+    return ({ STAFF_ROLE_ASSIGNED: 'Role assigned', STAFF_ROLE_REACTIVATED: 'Staff role restored', STAFF_ROLE_REVOKED: 'Staff role revoked', STAFF_ACCESS_ROLE_REVOKED: 'Staff role revoked', STAFF_ACCESS_REACTIVATED: 'Staff access restored', ACCOUNT_REENABLED: 'Account enabled', ACCOUNT_DISABLED: 'Account disabled', PASSWORD_RESET: 'Password reset completed', CREDENTIALS_REVOKED: 'Sessions and credentials revoked', CAPABILITY_PERMISSION_MUTATED: 'Privacy permission changed', STAFF_PRIVACY_GRANT_AUTO_SUSPENDED: 'Privacy grant suspended', STAFF_ACCESS_DEACTIVATED: 'Staff access deactivated', STAFF_INVITATION_CANCELLED_LIFECYCLE: 'Staff invitation cancelled', STAFF_INVITATION_RESENT: 'Staff invitation resent', STAFF_REACTIVATION_INVITATION_ISSUED: 'Staff reactivation invitation issued', STAFF_ADMIN_INVITATION_ISSUED: 'Administrator invitation issued', STAFF_ADMIN_PROPOSAL_REJECTED: 'Administrator request rejected', STAFF_ADMIN_PROPOSAL_CANCELLED: 'Administrator request cancelled', STAFF_ADMIN_PROPOSAL_INVALIDATED: 'Administrator request invalidated', STAFF_ADMIN_PROMOTION_EFFECTED: 'Administrator role granted', STAFF_ADMIN_PROPOSAL_EFFECTED: operation === 'REACTIVATE' ? 'Administrator reactivation completed' : 'Administrator role granted', STAFF_EMAIL_CHANGE_REQUESTED: 'Login email change requested', STAFF_EMAIL_CHANGE_CANCELLED: 'Login email change cancelled', STAFF_EMAIL_CHANGED: 'Login email change completed', ADMINISTRATIVE_PASSWORD_RESET_REQUESTED: 'Password reset requested' } as Record<string, string>)[eventType] ?? formatAuditEventLabel(eventType);
   }
   activityGroups(): Array<{ date: string; label: string; events: StaffActivityEvent[] }> {
     const groups = new Map<string, StaffActivityEvent[]>();

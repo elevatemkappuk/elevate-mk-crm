@@ -118,6 +118,18 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .actions-menu__panel .action-amber .action-icon { background: var(--crm-warning-surface); }
 .actions-menu__panel .action-red { color: var(--crm-destructive); }
 .actions-menu__panel .action-red .action-icon { background: var(--crm-error-surface); }
+.action-menu { position: relative; display: inline-block; }
+.action-menu__items { position: absolute; z-index: 10; right: 0; bottom: calc(100% + var(--crm-space-2)); display: grid; width: min(20rem, calc(100vw - 2rem)); max-height: min(18rem, calc(100vh - 2rem)); overflow: auto; padding: var(--crm-space-2); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); box-shadow: var(--crm-shadow-sm); }
+.action-menu__items button { display: flex; align-items: center; width: 100%; gap: var(--crm-space-3); padding: var(--crm-space-3); border: 0; border-radius: var(--crm-radius-sm); background: transparent; color: var(--crm-text-strong); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.action-menu__items button:hover, .action-menu__items button:focus-visible { background: var(--crm-surface-subtle); outline: 2px solid var(--crm-focus-ring); outline-offset: -2px; }
+.action-menu__items button:disabled { cursor: wait; opacity: .65; }
+.action-menu__items button svg { width: 2rem; height: 2rem; flex: 0 0 2rem; box-sizing: border-box; padding: var(--crm-space-2); border-radius: var(--crm-radius-sm); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.action-menu__items .action-menu__item--primary { color: var(--crm-action); }
+.action-menu__items .action-menu__item--primary svg { background: var(--crm-info-surface); }
+.action-menu__items .action-menu__item--warning { color: var(--crm-warning); }
+.action-menu__items .action-menu__item--warning svg { background: var(--crm-warning-surface); }
+.action-menu__items .action-menu__item--destructive { color: var(--crm-error); }
+.action-menu__items .action-menu__item--destructive svg { background: var(--crm-error-surface); }
 .actions-menu__panel button.action-amber:hover, .actions-menu__panel button.action-amber:focus-visible { background: var(--crm-warning-surface); }
 .actions-menu__panel button.action-red:hover, .actions-menu__panel button.action-red:focus-visible { background: var(--crm-error-surface); }
 app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wide); }
@@ -178,6 +190,7 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 .staff-row-select { display: inline-flex; align-items: center; gap: var(--crm-space-3); min-width: 12rem; color: var(--crm-text-strong); text-align: left; }
 .staff-row-select small { display: block; margin-top: .2rem; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .staff-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; background: var(--crm-info-surface); color: var(--crm-text-strong); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-bold); }
+.crm-profile-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-shell-sidebar); font-size: 1.25rem; font-weight: 700; }
 .staff-row--interactive { cursor: pointer; }
 .staff-row--interactive:hover, .staff-row--interactive:focus-visible { background: var(--crm-info-surface); }
 .staff-row--disabled { cursor: default; }

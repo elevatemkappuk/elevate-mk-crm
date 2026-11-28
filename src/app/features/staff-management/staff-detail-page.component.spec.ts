@@ -85,13 +85,14 @@ describe('StaffDetailPageComponent', () => {
     expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROPOSAL_APPROVED', 'PROMOTE_EXISTING')).toBe('Administrator promotion approved');
     expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROMOTION_EFFECTED', 'PROMOTE_EXISTING')).toBe('Administrator role granted');
     expect(fixture.componentInstance.activityOutcome('EFFECTED')).toBe('Completed');
-    const summary = { status: 'AVAILABLE' as const, capabilities: [{ code: 'VIEW', name: 'View', effective: false, sources: [], role_default: false, individual_grant_state: 'ACTIVE', individual_restriction_active: true, suspended_grant: false }] };
+    const summary = { status: 'AVAILABLE' as const, capabilities: [{ code: 'PERSON_CONTACT_READ', name: 'Technical backend name', effective: false, sources: [], role_default: false, individual_grant_state: 'ACTIVE', individual_restriction_active: true, suspended_grant: false }] };
     expect(fixture.componentInstance.privacyTotal(summary)).toBe(1);
     expect(fixture.componentInstance.privacyAllowed(summary)).toBe(0);
     expect(fixture.componentInstance.privacyDenied(summary)).toBe(1);
-    expect(fixture.componentInstance.privacyAssignmentLabel(summary.capabilities[0])).toBe('Active individual grant · Explicit restriction');
-    expect(fixture.componentInstance.capabilityStateLabel(summary.capabilities[0])).toBe('Denied — restricted');
-    expect(fixture.componentInstance.capabilityDisplayName(summary.capabilities[0])).toBe('View');
+    expect(fixture.componentInstance.privacyAssignmentLabel(summary.capabilities[0])).toBe('Direct grant · Direct restriction');
+    expect(fixture.componentInstance.capabilityStateLabel(summary.capabilities[0])).toBe('Restricted');
+    expect(fixture.componentInstance.capabilityDisplayName(summary.capabilities[0])).toBe('View contact information');
+    expect(fixture.componentInstance.privacyCapabilities({ ...summary, capabilities: [{ ...summary.capabilities[0], code: 'PERSON_EXPORT' }, summary.capabilities[0]] }).map(capability => capability.code)).toEqual(['PERSON_CONTACT_READ', 'PERSON_EXPORT']);
   });
 
   it('keeps the current role out of replacement selection', () => {

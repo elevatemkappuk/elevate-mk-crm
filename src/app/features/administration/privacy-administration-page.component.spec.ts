@@ -234,7 +234,7 @@ describe('PrivacyAdministrationPageComponent', () => {
     const timeline = component.governanceHistoryTimelineEvents();
     expect(timeline).toHaveLength(1);
     expect(timeline[0].title).toBe('Enable by default');
-    expect(timeline[0].outcome).toContain('CRM Viewer');
+    expect(timeline[0].outcome).toContain('Viewer');
     expect(timeline[0].outcome).toContain('View contact information');
     expect(fixture.nativeElement.textContent).toContain('Enabled by default');
     expect(fixture.nativeElement.textContent).toContain('Enable by default');
@@ -276,8 +276,8 @@ describe('PrivacyAdministrationPageComponent', () => {
     const matrix = fixture.nativeElement.querySelector('.permission-matrix');
     expect(matrix).not.toBeNull();
     expect(matrix.textContent).toContain('View contact information');
-    expect(matrix.textContent).toContain('CRM Administrator');
-    expect(matrix.textContent).toContain('CRM Manager');
+    expect(matrix.textContent).toContain('Administrator');
+    expect(matrix.textContent).toContain('Manager');
     expect(matrix.querySelectorAll('.permission-status').length).toBe(7 * 3);
     expect(matrix.querySelector('.permission-status--pending')).not.toBeNull();
     expect(matrix.querySelector('.permission-status--pending').getAttribute('aria-label')).toContain('pending enable by default');
