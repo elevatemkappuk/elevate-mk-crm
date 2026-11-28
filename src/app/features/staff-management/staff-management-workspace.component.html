@@ -1,0 +1,16 @@
+<main class="staff-workspace crm-page" aria-labelledby="staff-management-title">
+  <header class="crm-page-heading">
+    <div class="crm-page-heading__copy">
+      <h1 id="staff-management-title" class="crm-page-heading__title">Staff Management</h1>
+      <p class="crm-page-heading__description">Staff access, invitations and Administrator approval governance.</p>
+    </div>
+    <div class="crm-actions"><button class="crm-button crm-button--brand" type="button" (click)="onboardingOpen.set(true)">Invite Staff Member</button></div>
+  </header>
+  <nav class="staff-tabs" aria-label="Staff Management sections">
+    <a routerLink="/staff-management" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Staff</a>
+    <a routerLink="/staff-management/invitations" routerLinkActive="active" ariaCurrentWhenActive="page">Invitations</a>
+    <a routerLink="/staff-management/approvals" routerLinkActive="active" ariaCurrentWhenActive="page">Administrator Approvals</a>
+  </nav>
+  <router-outlet />
+</main>
+@if (onboardingOpen()) { <app-staff-onboarding-drawer (closed)="onboardingOpen.set(false)" /> }

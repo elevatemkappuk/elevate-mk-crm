@@ -1,1 +1,5 @@
-.filters { display: flex; gap: var(--crm-space-3); align-items: end; margin-bottom: var(--crm-space-4); }
+.staff-page > p:first-child, .staff-page > .crm-page-heading { display: none; }
+.staff-page { display: grid; gap: var(--crm-space-4); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); align-items: end; margin-bottom: var(--crm-space-4); }
+.crm-label { display: grid; gap: var(--crm-space-2); min-width: 12rem; }.search-field { flex: 1 1 20rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

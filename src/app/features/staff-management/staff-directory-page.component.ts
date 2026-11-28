@@ -9,11 +9,10 @@ import { StaffDirectoryRow } from '../../core/staff-management/staff-management.
 import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
-import { StaffOnboardingDrawerComponent } from './staff-onboarding-drawer.component';
 
 @Component({
   selector: 'app-staff-directory-page',
-  imports: [CommonModule, RouterLink, StateMessageComponent, StatusBadgeComponent, StaffOnboardingDrawerComponent],
+  imports: [CommonModule, RouterLink, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './staff-directory-page.component.html',
   styleUrl: './staff-directory-page.component.css',
 })
@@ -29,7 +28,6 @@ export class StaffDirectoryPageComponent {
   readonly page = signal(1);
   readonly hasNext = signal(false);
   readonly hasPrevious = signal(false);
-  readonly onboardingOpen = signal(false);
 
   constructor() {
     this.queryChanges.pipe(
@@ -57,7 +55,6 @@ export class StaffDirectoryPageComponent {
   previousPage(): void { if (this.hasPrevious()) { this.query.update(q => ({ ...q, page: Math.max(1, (q.page ?? 1) - 1) })); this.load(); } }
   retry(): void { this.load(); }
   load(): void { this.queryChanges.next(this.query()); }
-  onboardingCompleted(): void { this.load(); }
 
   tone(row: StaffDirectoryRow): StatusBadgeTone {
     if (row.staff_access_state === 'ACTIVE' && row.account_state === 'ACTIVE') return 'success';

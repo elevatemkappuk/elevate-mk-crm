@@ -1,8 +1,5 @@
-<main class="staff-page">
-  <header class="crm-page-heading">
-    <div class="crm-page-heading__copy"><h1 class="crm-page-heading__title">Staff Management</h1><p class="crm-page-heading__description">Staff access, account and approval state.</p></div>
-    <div class="crm-actions"><a class="crm-button crm-button--quiet" routerLink="administrator-approvals">Administrator Approvals</a><button class="crm-button crm-button--brand" type="button" (click)="onboardingOpen.set(true)">Invite Staff Member</button></div>
-  </header>
+<section class="staff-page" aria-labelledby="staff-directory-title">
+  <h2 id="staff-directory-title" class="visually-hidden">Staff directory</h2>
   <section class="filters" aria-label="Staff directory filters">
     <label class="crm-label staff-search">Search <input class="crm-control" type="search" (input)="update('q', $any($event.target).value)" placeholder="Name or permitted email" /></label>
     <label class="crm-label">Role <select class="crm-control" (change)="update('role', $any($event.target).value)"><option value="">All roles</option><option value="CRM_ADMIN">Administrator</option><option value="CRM_MANAGER">Manager</option><option value="CRM_VIEWER">Viewer</option></select></label>
@@ -19,5 +16,4 @@
     </tbody></table></div>
     <nav class="crm-pagination" aria-label="Staff directory pagination"><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasPrevious()" (click)="previousPage()">Previous</button><span>Page {{ page() }}</span><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasNext()" (click)="nextPage()">Next</button></nav>
   }
-  @if (onboardingOpen()) { <app-staff-onboarding-drawer (completed)="onboardingCompleted()" (closed)="onboardingOpen.set(false)" /> }
-</main>
+</section>

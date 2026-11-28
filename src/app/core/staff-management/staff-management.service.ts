@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
-import { StaffActivityResponse, StaffDetail, StaffDirectoryResponse, StaffOnboardingRoleOption, StaffOnboardingValidationResponse, StaffRolePrivacyPreview } from './staff-management.types';
+import { StaffActivityResponse, StaffDetail, StaffDirectoryResponse, StaffInvitationDirectoryResponse, StaffOnboardingRoleOption, StaffOnboardingValidationResponse, StaffRolePrivacyPreview } from './staff-management.types';
 
 export interface StaffDirectoryQuery {
   q?: string;
@@ -11,6 +11,15 @@ export interface StaffDirectoryQuery {
   staff_state?: string;
   account_state?: string;
   ordering?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface StaffInvitationDirectoryQuery {
+  q?: string;
+  role?: string;
+  status?: string;
+  delivery_status?: string;
   page?: number;
   page_size?: number;
 }
@@ -33,6 +42,10 @@ export class StaffManagementService {
 
   list(query: StaffDirectoryQuery): Observable<StaffDirectoryResponse> {
     return this.http.get<StaffDirectoryResponse>(this.url('/staff/directory/'), { params: this.params(query) });
+  }
+
+  listInvitations(query: StaffInvitationDirectoryQuery): Observable<StaffInvitationDirectoryResponse> {
+    return this.http.get<StaffInvitationDirectoryResponse>(this.url('/staff/invitations/'), { params: this.params(query) });
   }
 
   get(userId: number): Observable<StaffDetail> {

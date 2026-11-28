@@ -58,6 +58,30 @@ export interface StaffDirectoryResponse {
   results: StaffDirectoryRow[];
 }
 
+export type StaffInvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED' | 'SUPERSEDED';
+
+export interface StaffInvitationDirectoryRow {
+  public_id: string;
+  target_user_id: number | null;
+  display_name: string;
+  login_email: string | null;
+  requested_role: string | null;
+  status: StaffInvitationStatus;
+  delivery_status: string | null;
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
+  can_resend: boolean;
+  can_cancel: boolean;
+}
+
+export interface StaffInvitationDirectoryResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: StaffInvitationDirectoryRow[];
+}
+
 export interface StaffDetail extends StaffDirectoryRow {
   person: { id: number; first_name: string; last_name: string; primary_email: string | null } | null;
   role_assignments: Array<{ id: number; role__code: string; role_family: string | null; is_active: boolean; assigned_at: string; revoked_at: string | null }>;

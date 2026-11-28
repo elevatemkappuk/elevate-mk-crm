@@ -3,9 +3,12 @@
 Status: **Directory/detail, governance, role changes, staff-access lifecycle and invitation acceptance implemented; runtime verification pending**
 
 This guide describes the Staff Management capability for authorized Elevate MK
-administrators. Invitation-backed onboarding, Administrator approvals, direct
+administrators. The unified workspace provides Staff, Invitations and
+Administrator Approvals tabs. Invitation-backed onboarding, Administrator approvals, direct
 role changes, staff-access deactivation and reactivation are available;
-runtime verification remains pending.
+runtime verification remains pending. Invitation lifecycle status and email
+delivery status are presented separately; resend and cancellation are available
+only where the backend authorizes them.
 
 ## Purpose
 

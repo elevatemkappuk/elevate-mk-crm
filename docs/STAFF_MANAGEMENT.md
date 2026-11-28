@@ -11,11 +11,17 @@ the backend contract and approved business rules.
 
 ## Current status
 
-Staff Management directory, detail, onboarding submission, Administrator
+The Staff Management workspace provides URL-based Staff, Invitations and
+Administrator Approvals tabs. The directory, detail, onboarding submission, Administrator
 approval queue, role changes, staff-access deactivation, reactivation,
 invitation management and public invitation acceptance are implemented.
 Invitation delivery remains durable and backend-authoritative;
-runtime verification is pending final hardening.
+runtime verification is pending final hardening. The Invitations tab consumes
+`GET /api/v1/staff/invitations/` with server-side search and lifecycle/delivery
+filters. It keeps invitation status distinct from email delivery status and
+uses backend-provided action eligibility for resend and cancellation. Raw tokens
+and verification URLs are never displayed. The legacy
+`/staff-management/administrator-approvals` route remains directly reachable.
 
 The API provides the Staff Management authorization foundation and the
 backend-authoritative `access.staff_management` indicator:

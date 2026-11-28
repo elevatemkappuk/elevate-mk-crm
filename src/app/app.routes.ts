@@ -84,8 +84,11 @@ export const routes: Routes = [
       {
         path: 'staff-management',
         canActivate: [staffManagementGuard],
+        loadComponent: () => import('./features/staff-management/staff-management-workspace.component').then(m => m.StaffManagementWorkspaceComponent),
         children: [
           { path: '', pathMatch: 'full', loadComponent: () => import('./features/staff-management/staff-directory-page.component').then(m => m.StaffDirectoryPageComponent) },
+          { path: 'invitations', loadComponent: () => import('./features/staff-management/staff-invitations-page.component').then(m => m.StaffInvitationsPageComponent) },
+          { path: 'approvals', loadComponent: () => import('./features/staff-management/administrator-proposals-page.component').then(m => m.AdministratorProposalsPageComponent) },
           { path: 'administrator-approvals', loadComponent: () => import('./features/staff-management/administrator-proposals-page.component').then(m => m.AdministratorProposalsPageComponent) },
           { path: ':id', loadComponent: () => import('./features/staff-management/staff-detail-page.component').then(m => m.StaffDetailPageComponent) },
         ],
