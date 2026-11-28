@@ -80,7 +80,11 @@ describe('StaffDetailPageComponent', () => {
     const fixture = TestBed.createComponent(StaffDetailPageComponent);
     expect(fixture.componentInstance.selectedTab()).toBe('activity');
     expect(fixture.componentInstance.staffStateLabel('PENDING_INVITATION')).toBe('Pending invitation');
-    expect(fixture.componentInstance.activityLabel('STAFF_ROLE_ASSIGNED')).toBe('Staff role assigned');
+    expect(fixture.componentInstance.activityLabel('STAFF_ROLE_ASSIGNED')).toBe('Role assigned');
+    expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROPOSAL_CREATED', 'PROMOTE_EXISTING')).toBe('Administrator access requested');
+    expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROPOSAL_APPROVED', 'PROMOTE_EXISTING')).toBe('Administrator promotion approved');
+    expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROMOTION_EFFECTED', 'PROMOTE_EXISTING')).toBe('Administrator role granted');
+    expect(fixture.componentInstance.activityOutcome('EFFECTED')).toBe('Completed');
     const summary = { status: 'AVAILABLE' as const, capabilities: [{ code: 'VIEW', name: 'View', effective: false, sources: [], role_default: false, individual_grant_state: 'ACTIVE', individual_restriction_active: true, suspended_grant: false }] };
     expect(fixture.componentInstance.privacyTotal(summary)).toBe(1);
     expect(fixture.componentInstance.privacyAllowed(summary)).toBe(0);

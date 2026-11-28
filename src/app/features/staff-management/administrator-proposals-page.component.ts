@@ -46,9 +46,16 @@ export class AdministratorProposalsPageComponent {
   nextPage(): void { if (this.hasNext()) { this.page.update(value => value + 1); this.load(); } }
   previousPage(): void { if (this.hasPrevious()) { this.page.update(value => Math.max(1, value - 1)); this.load(); } }
   initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
-  operationLabel(value: unknown): string { return ({ ONBOARD: 'Onboard Administrator', PROMOTE_EXISTING: 'Promote existing Staff' } as Record<string, string>)[String(value)] ?? String(value); }
-  statusLabel(value: unknown): string { return ({ PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired' } as Record<string, string>)[String(value)] ?? String(value); }
-  statusTone(value: unknown): 'success' | 'warning' | 'error' | 'neutral' { return value === 'APPROVED' ? 'success' : value === 'PENDING' ? 'warning' : value === 'REJECTED' || value === 'CANCELLED' || value === 'EXPIRED' ? 'error' : 'neutral'; }
+  operationLabel(value: unknown): string { return ({ ONBOARD: 'Onboard Administrator', PROMOTE_EXISTING: 'Promote existing Staff', REACTIVATE: 'Reactivate Staff' } as Record<string, string>)[String(value)] ?? this.humanizeStatus(value); }
+  statusLabel(value: unknown): string { return ({ PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired', INVALIDATED: 'Invalidated', EFFECTED: 'Completed' } as Record<string, string>)[String(value)] ?? this.humanizeStatus(value); }
+  statusTone(value: unknown): 'success' | 'warning' | 'error' | 'neutral' { return value === 'APPROVED' || value === 'EFFECTED' ? 'success' : value === 'PENDING' ? 'warning' : value === 'REJECTED' || value === 'CANCELLED' || value === 'EXPIRED' || value === 'INVALIDATED' ? 'error' : 'neutral'; }
+  humanizeStatus(value: unknown): string { return String(value).replaceAll('_', ' ').toLowerCase().replace(/^\w/, character => character.toUpperCase()); }
+  approvalGuidance(proposal: Record<string, any>): string {
+    if (proposal['operation'] === 'ONBOARD') return 'Approval will issue an invitation. Administrator access becomes active only after the invitation is accepted.';
+    if (proposal['operation'] === 'REACTIVATE' && (proposal['invitation_issued'] === true || proposal['requires_invitation'] === true)) return 'This legacy request is invitation-backed. Approval will issue the invitation, and Administrator access becomes active after acceptance.';
+    if (proposal['operation'] === 'REACTIVATE') return 'Approval immediately restores Administrator access for this eligible previously activated account. The staff member will need to sign in again.';
+    return 'Approval immediately grants Administrator access. The staff member will need to sign in again.';
+  }
   select(proposal: Record<string, any>): void { this.service.administratorProposal(String(proposal['public_id'])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => this.selected.set({ ...value, requested_role: staffRoleLabel(typeof value['requested_role'] === 'string' ? value['requested_role'] : null) }), error: () => this.error.set('Proposal details could not be loaded.') }); }
   closeReview(): void { if (!this.saving()) { this.action.set(null); this.reason.set(''); this.decisionError.set(null); this.selected.set(null); } }
   detailItems(proposal: Record<string, any>): DetailListItem[] {

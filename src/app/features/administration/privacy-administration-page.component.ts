@@ -14,6 +14,7 @@ import { PrivacyStaffPermissionsComponent } from './privacy-staff-permissions.co
 import { PrivacyRoleDefaultsComponent } from './privacy-role-defaults.component';
 import { PrivacyGovernanceViewsComponent } from './privacy-governance-views.component';
 import { AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
+import { formatAuditOutcome } from '../../shared/ui/audit-presentation';
 
 type PrivacyAdministrationTab = 'staff-permissions' | 'role-defaults' | 'approval-requests' | 'governance-history';
 
@@ -639,7 +640,7 @@ export class PrivacyAdministrationPageComponent {
     if (proposal.status === 'CANCELLED') return 'Cancelled';
     if (proposal.status === 'EXPIRED') return 'Expired';
     if (proposal.status === 'INVALIDATED') return 'Invalidated';
-    return proposal.status.replaceAll('_', ' ').toLowerCase().replace(/^./, value => value.toUpperCase());
+    return formatAuditOutcome(proposal.status) ?? 'Recorded';
   }
 
   historyOutcomeClass(proposal: GovernanceProposal): string {

@@ -40,6 +40,8 @@ export interface StaffRolePrivacyPreview {
 export interface StaffActivityEvent {
   id: number;
   event_type: string;
+  event_code?: string | null;
+  operation?: string | null;
   occurred_at: string;
   actor: { id: number; email: string; display_name?: string | null } | null;
   outcome: string | null;

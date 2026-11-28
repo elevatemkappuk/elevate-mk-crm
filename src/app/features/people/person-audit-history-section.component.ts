@@ -7,6 +7,7 @@ import { formatForbiddenError } from '../../core/http/forbidden-error';
 import { PeopleService } from '../../core/people/people.service';
 import { PaginatedPersonAuditHistoryResponse, PersonAuditFieldChange, PersonAuditHistoryEvent } from '../../core/people/people.types';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
+import { formatAuditEventLabel, formatAuditValue as formatSharedAuditValue } from '../../shared/ui/audit-presentation';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 
 interface RenderedAuditChange { label: string; from?: string; to?: string; }
@@ -72,7 +73,7 @@ export class PersonAuditHistorySectionComponent {
       MARKETING_PREFERENCE_OPTED_IN: 'Marketing preference opted in', MARKETING_PREFERENCE_OPTED_OUT: 'Marketing preference opted out',
       LEGAL_HOLD_PLACED: 'Legal hold placed', LEGAL_HOLD_RELEASED: 'Legal hold released',
     };
-    return titles[event.action] ?? event.description;
+    return titles[event.action] ?? formatAuditEventLabel(event.action, event.description);
   }
 
   private auditIconPath(action: string): string {
@@ -128,11 +129,7 @@ function formatAuditFieldLabel(fieldName: string): string {
   return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : 'Change';
 }
 function formatAuditValue(value: string | number | boolean | null | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  if (value === null) return 'None';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  const labels: Record<string, string> = { UNKNOWN: 'Unknown', OPTED_IN: 'Opted in', OPTED_OUT: 'Opted out', COMMUNITY_JOIN: 'Community registration', COMMUNITY_PLATFORM: 'Community platform', ACTIVE: 'Active' };
-  return typeof value === 'string' ? (labels[value] ?? value) : String(value);
+  return formatSharedAuditValue(value);
 }
 function formatAuditHistoryError(error: HttpErrorResponse): string {
   if (error.status === 403) return formatForbiddenError(error, "We couldn't load audit history for this account.");
