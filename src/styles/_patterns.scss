@@ -33,6 +33,40 @@
 .crm-button--destructive:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-destructive-hover); }
 .crm-button--destructive-outline:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-error-surface); }
 
+// Form actions and choice cards shared by drawers and embedded forms.
+.crm-form-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .72rem 1.1rem;
+  border: 0;
+  border-radius: var(--crm-radius-sm);
+  font: inherit;
+  font-weight: 700;
+  line-height: var(--crm-leading-heading);
+  cursor: pointer;
+}
+.crm-form-button--primary { color: var(--crm-on-action); background: var(--crm-action); }
+.crm-form-button--secondary { color: var(--crm-text-strong); background: var(--crm-surface-subtle); }
+.crm-form-button:not(:disabled):hover { filter: brightness(.97); }
+.crm-form-button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; }
+.crm-form-button:disabled { opacity: .6; cursor: not-allowed; }
+
+.crm-selection-card {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  padding: 1rem;
+  border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius-md);
+  cursor: pointer;
+}
+.crm-selection-card.selected { background: #fff9e7; border-color: #ad8422; }
+.crm-selection-card small { display: block; margin-top: .3rem; font-size: .75rem; color: var(--crm-text-secondary); }
+.crm-selection-card input { margin: .2rem 0 0; accent-color: var(--crm-shell-sidebar); }
+.crm-selection-card:focus-within { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
+
 .crm-control {
   display: block;
   width: 100%;

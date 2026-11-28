@@ -141,8 +141,12 @@ Implemented contracts include:
 /staff/invitation/accept?invitation=<id>&token=<credential>
 ```
 
-The onboarding drawer creates a new Staff identity after advisory validation
-and reports the email as queued, never as delivered or active staff. The public acceptance page
+The onboarding drawer presents one cohesive form for a new Staff identity. One
+required email is used initially for Person contact, account sign-in and secure
+invitation delivery; the API remains authoritative and the two fields can be
+managed independently after creation. Submission performs backend validation
+and then creates the invitation or Administrator approval request. It reports
+the email as queued, never as delivered or active staff. The public acceptance page
 keeps the bearer token in memory and does not store it in local storage.
 For existing active accounts, the page uses the existing `AuthService` login
 flow, clears any currently authenticated account before switching identity, and
@@ -205,11 +209,14 @@ The business-facing workflow summary is in
 ### Add Staff
 
 The onboarding drawer collects a new Staff identity directly. Existing Person
-selection and account reuse are not supported. It supports a new identity form,
-shows backend account resolution, validates the requested canonical role and
-requires a reason. It must not silently merge identities, overwrite contact
-data, create Membership or expose restricted Person data. Final persistence is
-unavailable until invitation issuance can be integrated safely.
+selection, account reuse, duplicate email entry and manual validation steps are
+not supported. It groups personal information and Staff access fields, uses one
+required email for initial Person/User creation, validates the requested
+canonical role, and displays an access reason only for Administrator requests.
+It must not silently merge identities,
+overwrite existing contact data, create Membership or expose restricted Person
+data. Manager and Viewer submit invitations; Administrator submits an
+independent approval request.
 
 ### Invitation
 

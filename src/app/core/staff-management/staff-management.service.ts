@@ -18,7 +18,7 @@ export interface StaffDirectoryQuery {
 export interface StaffOnboardingValidationRequest {
   first_name: string;
   last_name: string;
-  primary_email?: string | null;
+  email: string;
   mobile?: string;
   location?: string;
   login_email?: string;

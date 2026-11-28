@@ -25,11 +25,14 @@ export class PersonFormComponent {
   readonly initialPerson = input<PersonListItem | null>(null);
   readonly member = input(false);
   readonly submitLabel = input('Save person');
+  readonly sectionTitle = input('Personal details');
+  readonly showActions = input(true);
   readonly pending = input(false);
   readonly emailError = input<string | null>(null);
   readonly mobileError = input<string | null>(null);
   readonly drawer = input(false);
   readonly contactFieldsEditable = input(true);
+  readonly contactEmailRequired = input(false);
   readonly demographicFieldsEditable = input(true);
   readonly edited = output<void>();
   readonly submitted = output<PersonFormSubmission>();
@@ -62,6 +65,11 @@ export class PersonFormComponent {
       const joinedAt = this.form.controls.joined_at;
       joinedAt.setValidators(this.member() ? [Validators.required] : []);
       joinedAt.updateValueAndValidity({ emitEvent: false });
+    });
+    effect(() => {
+      const email = this.form.controls.primary_email;
+      email.setValidators(this.contactEmailRequired() ? [Validators.required, trimmedEmailValidator] : [trimmedEmailValidator]);
+      email.updateValueAndValidity({ emitEvent: false });
     });
   }
 

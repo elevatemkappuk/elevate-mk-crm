@@ -40,7 +40,12 @@ Staff Management will preserve the following rules:
 10. Staff access deactivation is separate from disabling the User account.
 11. Reactivation requires a new invitation and current permission review.
 12. Privacy grants suspended during deactivation do not automatically return.
-13. Login email and Person contact email remain separate.
+13. New Staff onboarding starts both the login email and Person contact email
+    from one required submitted address; after creation they remain separate
+    fields managed through their authorized workflows.
+14. New Viewer and Manager onboarding does not require an onboarding reason;
+    Administrator onboarding requires a mandatory administrative reason and
+    independent approval.
 14. Technical accounts receive restricted actions.
 15. Lifecycle actions and denied sensitive operations are audited.
 

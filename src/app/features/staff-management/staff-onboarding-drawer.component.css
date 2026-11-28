@@ -1,8 +1,18 @@
-.onboarding-body { display:grid; gap:1rem; padding-bottom:1.5rem; }
-.notice, .conflict, .result { margin:0; padding:.85rem 1rem; border:1px solid var(--crm-border); border-radius:.75rem; line-height:1.45; }
-.notice { background:var(--crm-surface-muted); }
-.conflict { border-color:var(--crm-danger); background:color-mix(in srgb, var(--crm-danger) 8%, transparent); }
-.result { border-color:var(--crm-success); background:color-mix(in srgb, var(--crm-success) 8%, transparent); }
-.notice span, .muted { color:var(--crm-text-secondary); }
-h3, p { margin:0; }
-textarea { resize:vertical; }
+app-crm-drawer { --crm-drawer-width: 48rem; }
+.onboarding-body { display: grid; gap: var(--crm-space-5); padding-bottom: var(--crm-space-4); }
+.notice, .conflict, .result, .field-group { margin: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); line-height: 1.45; }
+.notice { background: var(--crm-surface-muted); }
+.conflict { border-color: var(--crm-danger); background: color-mix(in srgb, var(--crm-danger) 8%, transparent); }
+.result { border-color: var(--crm-success); background: color-mix(in srgb, var(--crm-success) 8%, transparent); }
+.field-group { display: grid; gap: var(--crm-space-4); background: var(--crm-surface); }
+h3, p { margin: 0; }
+.access-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); }
+.crm-label, .role-options { display: grid; gap: var(--crm-space-2); min-width: 0; }
+.required { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: 400; }
+.field-error { color: var(--crm-error); font-weight: var(--crm-weight-medium); }
+.role-options { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; }
+.role-options legend { margin-bottom: var(--crm-space-2); font-weight: var(--crm-weight-medium); color: var(--crm-text-secondary); }
+.role-options .crm-selection-card span { display: grid; gap: .2rem; }
+.reason-field { grid-column: 1 / -1; }
+.drawer-actions { display: flex; justify-content: space-between; gap: var(--crm-space-3); }
+@media (max-width: 700px) { app-crm-drawer { --crm-drawer-width: 100%; } .access-fields { grid-template-columns: 1fr; } .role-options, .reason-field { grid-column: auto; } }

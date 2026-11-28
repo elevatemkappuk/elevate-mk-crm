@@ -57,6 +57,7 @@ export class StaffDirectoryPageComponent {
   previousPage(): void { if (this.hasPrevious()) { this.query.update(q => ({ ...q, page: Math.max(1, (q.page ?? 1) - 1) })); this.load(); } }
   retry(): void { this.load(); }
   load(): void { this.queryChanges.next(this.query()); }
+  onboardingCompleted(): void { this.load(); }
 
   tone(row: StaffDirectoryRow): StatusBadgeTone {
     if (row.staff_access_state === 'ACTIVE' && row.account_state === 'ACTIVE') return 'success';
