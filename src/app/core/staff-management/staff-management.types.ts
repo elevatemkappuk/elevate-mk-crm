@@ -36,6 +36,7 @@ export interface StaffRolePrivacyPreview {
   lost: readonly string[];
   retained_restrictions: readonly string[];
   suspended_grants: readonly string[];
+  grants_to_suspend: readonly string[];
 }
 
 export interface StaffActivityEvent {
@@ -49,6 +50,7 @@ export interface StaffActivityEvent {
   reason: string | null;
   previous_role: string | null;
   new_role: string | null;
+  capability_code?: string | null;
 }
 
 export interface StaffDirectoryRow {

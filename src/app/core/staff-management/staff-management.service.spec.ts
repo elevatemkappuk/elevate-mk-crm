@@ -33,7 +33,7 @@ describe('StaffManagementService', () => {
     const request = http.expectOne('/api/staff/role-change/preview/');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ user_id: 7, role_code: 'CRM_MANAGER', reason: 'Role-change privacy preview' });
-    request.flush({ status: 'HYPOTHETICAL', target_user_id: 7, current_role_codes: ['CRM_VIEWER'], proposed_role_code: 'CRM_MANAGER', current: {}, proposed: {}, gained: [], lost: [], retained_restrictions: [], suspended_grants: [] });
+    request.flush({ status: 'HYPOTHETICAL', target_user_id: 7, current_role_codes: ['CRM_VIEWER'], proposed_role_code: 'CRM_MANAGER', current: {}, proposed: {}, gained: [], lost: [], retained_restrictions: [], suspended_grants: [], grants_to_suspend: [] });
     http.verify();
   });
 

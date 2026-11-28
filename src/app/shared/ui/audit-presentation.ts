@@ -32,6 +32,7 @@ const KNOWN_AUDIT_LABELS: Record<string, string> = {
   STAFF_ONBOARDING_SUBMITTED: 'Staff onboarding submitted',
   STAFF_EMAIL_CHANGE_CANCELLED: 'Login email change cancelled',
   STAFF_PRIVACY_GRANT_AUTO_SUSPENDED: 'Privacy grant suspended',
+  STAFF_ROLE_CHANGE_GRANT_SUSPENDED: 'Privacy grant suspended',
   ACCOUNT_DISABLED: 'Account disabled',
   ACCOUNT_DISABLED_LIFECYCLE: 'Account disabled',
   ACCOUNT_ENABLED_LIFECYCLE: 'Account enabled',

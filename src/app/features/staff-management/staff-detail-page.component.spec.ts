@@ -84,6 +84,11 @@ describe('StaffDetailPageComponent', () => {
     expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROPOSAL_CREATED', 'PROMOTE_EXISTING')).toBe('Administrator access requested');
     expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROPOSAL_APPROVED', 'PROMOTE_EXISTING')).toBe('Administrator promotion approved');
     expect(fixture.componentInstance.activityLabel('STAFF_ADMIN_PROMOTION_EFFECTED', 'PROMOTE_EXISTING')).toBe('Administrator role granted');
+    expect(fixture.componentInstance.activityLabel('STAFF_ROLE_CHANGE_GRANT_SUSPENDED')).toBe('Privacy grant suspended');
+    fixture.componentInstance.activity.set([{ id: 1, event_type: 'CAPABILITY_PERMISSION_MUTATED', event_code: 'STAFF_ROLE_CHANGE_GRANT_SUSPENDED', operation: 'CRM_ROLE_REPLACED', occurred_at: '2026-01-01T12:00:00Z', actor: null, outcome: null, reason: 'Role change requested', previous_role: 'CRM_MANAGER', new_role: 'CRM_VIEWER', capability_code: 'PERSON_DEMOGRAPHIC_READ' }]);
+    const suspension = fixture.componentInstance.auditTimelineEvents()[0];
+    expect(suspension.title).toBe('Privacy grant suspended');
+    expect(suspension.changes).toEqual([{ label: 'Role', from: 'Manager', to: 'Viewer' }, { label: 'Permission', to: 'View demographic information' }]);
     expect(fixture.componentInstance.activityOutcome('EFFECTED')).toBe('Completed');
     const summary = { status: 'AVAILABLE' as const, capabilities: [{ code: 'PERSON_CONTACT_READ', name: 'Technical backend name', effective: false, sources: [], role_default: false, individual_grant_state: 'ACTIVE', individual_restriction_active: true, suspended_grant: false }] };
     expect(fixture.componentInstance.privacyTotal(summary)).toBe(1);

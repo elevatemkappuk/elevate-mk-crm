@@ -145,10 +145,12 @@ exclusive to that governed interface.
 
 When changing a role, the dialog can show a clearly labelled hypothetical
 privacy impact preview. It reports current and proposed effective permissions,
-gained or lost capabilities, retained restrictions and suspended grants. The
-preview is informational only and does not approve or apply a role or privacy
-change; Administrator proposals still require their existing independent
-approval.
+gained or lost capabilities, retained restrictions, active grants that would be
+suspended, and grants that are already suspended. The preview is informational
+only and does not approve or apply a role or privacy change; Administrator
+proposals still require their existing independent approval. When a role change
+takes effect, active direct grants are suspended transactionally, while direct
+restrictions remain effective.
 
 Exceptional recovery for a person who has lost both credentials and registered
 email remains a controlled technical procedure outside the normal Staff
