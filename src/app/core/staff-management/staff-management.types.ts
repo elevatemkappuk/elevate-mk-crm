@@ -1,5 +1,5 @@
 export type StaffRoleCode = 'CRM_ADMIN' | 'CRM_MANAGER' | 'CRM_VIEWER';
-export type StaffState = 'ACTIVE' | 'FORMER' | 'PENDING' | 'DISABLED';
+export type StaffState = 'ACTIVE' | 'AWAITING_APPROVAL' | 'PENDING_INVITATION' | 'EXPIRED' | 'CANCELLED' | 'FORMER' | 'NO_ACCESS' | 'DISABLED';
 
 export interface StaffPrivacyCapability {
   code: string;

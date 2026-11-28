@@ -103,6 +103,19 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .crm-pending, .crm-button[aria-busy='true'] { cursor: progress; }
 .crm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--crm-space-3); }
 .crm-actions--end { justify-content: flex-end; }
+.crm-filter-panel {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--crm-space-4);
+  padding: var(--crm-space-4);
+  border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius-lg);
+  background: var(--crm-surface);
+}
+.crm-filter-panel > .crm-label { display: grid; gap: var(--crm-space-2); min-width: 12rem; }
+.crm-filter-panel > .search-field,
+.crm-filter-panel > .staff-search { flex: 1 1 24rem; min-width: min(100%, 24rem); }
 
 :is(.crm-button, .crm-control, .crm-check, .crm-focusable):focus-visible {
   outline: 2px solid var(--crm-focus-ring);
@@ -143,4 +156,5 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .crm-page-heading__description { margin: var(--crm-space-2) 0 0; max-width: var(--crm-width-reading); color: var(--crm-text-secondary); line-height: var(--crm-leading); }
 @media (max-width: bp.$compact) {
   .crm-page-heading { flex-direction: column; }
+  .crm-filter-panel > * { width: 100%; min-width: 0; }
 }

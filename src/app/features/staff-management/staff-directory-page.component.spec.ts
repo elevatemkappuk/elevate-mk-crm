@@ -16,6 +16,10 @@ describe('StaffDirectoryPageComponent', () => {
     expect(component.roleLabel('CRM_ADMIN')).toBe('Administrator');
     expect(component.accountLabel('PENDING_ACTIVATION')).toBe('Pending activation');
     expect(component.accountTone('DISABLED')).toBe('error');
+    expect(component.stateLabel({ staff_access_state: 'AWAITING_APPROVAL' } as any)).toBe('Awaiting approval');
+    expect(component.stateLabel({ staff_access_state: 'PENDING_INVITATION' } as any)).toBe('Pending invitation');
+    expect(component.stateLabel({ staff_access_state: 'EXPIRED' } as any)).toBe('Expired invitation');
+    expect(component.stateLabel({ staff_access_state: 'CANCELLED' } as any)).toBe('Cancelled invitation');
   });
 
   it('loads the read-only directory and exposes pagination state', () => {

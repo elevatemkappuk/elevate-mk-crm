@@ -261,6 +261,7 @@ describe('app routes', () => {
 
     expect(router.url).toBe('/staff-management/administrator-approvals');
     expect(harness.routeNativeElement?.textContent).toContain('Staff CRM');
+    expect(harness.routeNativeElement?.querySelector('.nav-link-active')?.textContent).toContain('Staff Management');
   });
 
   it('blocks direct administration navigation for non-admin staff', async () => {

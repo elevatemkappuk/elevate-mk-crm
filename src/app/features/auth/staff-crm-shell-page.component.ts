@@ -34,7 +34,7 @@ interface NavigationItem {
                 @for (item of navigationItems(); track item.path) {
                   @if (item.group === group) {
                     <a [routerLink]="item.path" routerLinkActive="nav-link-active"
-                      [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page"
+                      [routerLinkActiveOptions]="{ exact: item.path !== '/staff-management' }" ariaCurrentWhenActive="page"
                       class="nav-link" (click)="closeMenu()">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
                       <span>{{ item.label }}</span>

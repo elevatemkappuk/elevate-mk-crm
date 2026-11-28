@@ -42,6 +42,7 @@ export class StaffDirectoryPageComponent {
       this.hasNext.set(Boolean(response.next)); this.hasPrevious.set(Boolean(response.previous));
       this.page.set(this.query().page ?? 1);
     });
+    this.service.refreshRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
     this.load();
   }
 
@@ -59,13 +60,23 @@ export class StaffDirectoryPageComponent {
   tone(row: StaffDirectoryRow): StatusBadgeTone {
     if (row.staff_access_state === 'ACTIVE' && row.account_state === 'ACTIVE') return 'success';
     if (row.staff_access_state === 'DISABLED' || row.account_state === 'DISABLED') return 'error';
-    if (row.staff_access_state === 'PENDING') return 'warning';
+    if (['EXPIRED', 'CANCELLED'].includes(row.staff_access_state)) return 'error';
+    if (['AWAITING_APPROVAL', 'PENDING_INVITATION'].includes(row.staff_access_state)) return 'warning';
     return 'neutral';
   }
 
   stateLabel(row: StaffDirectoryRow): string {
     if (row.staff_access_state === 'ACTIVE' && row.account_state === 'DISABLED') return 'Unavailable — account disabled';
-    return row.staff_access_state === 'ACTIVE' ? 'Active' : row.staff_access_state === 'PENDING' ? 'Pending' : row.staff_access_state === 'DISABLED' ? 'Disabled' : 'Former staff';
+    return ({
+      ACTIVE: 'Active',
+      AWAITING_APPROVAL: 'Awaiting approval',
+      PENDING_INVITATION: 'Pending invitation',
+      EXPIRED: 'Expired invitation',
+      CANCELLED: 'Cancelled invitation',
+      FORMER: 'Former staff',
+      NO_ACCESS: 'No active access',
+      DISABLED: 'Disabled',
+    } as Record<string, string>)[row.staff_access_state] ?? 'No active access';
   }
 
   roleLabel(role: string | null): string { return staffRoleLabel(role); }

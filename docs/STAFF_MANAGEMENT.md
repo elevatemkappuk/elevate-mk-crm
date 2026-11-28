@@ -166,11 +166,14 @@ Verification**.
 
 The Staff Management directory links to `/staff-management/administrator-approvals`.
 The queue displays safe proposal state and opens proposal detail with backend
-provided permitted actions. Approval, rejection and proposer cancellation use
-the shared confirmation dialog and mandatory reasons where required. Approval
-of onboarding issues an invitation but does not present Administrator access as
-active; promotion approval replaces the existing CRM role atomically on the
-backend. The frontend does not infer approval authority from a role label.
+provided permitted actions. The original proposal reason is mandatory and is
+shown separately from any later decision reason. Approval is submitted directly
+without a second reason because the original justification already exists;
+rejection and proposer cancellation reveal an inline mandatory decision-reason
+field. No additional confirmation dialog is used. Approval of onboarding issues
+an invitation but does not present Administrator access as active; promotion
+approval replaces the existing CRM role atomically on the backend. The frontend
+does not infer approval authority from a role label.
 
 The route guard must consult backend-derived authority. Frontend navigation is
 not a security boundary.

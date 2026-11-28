@@ -48,7 +48,8 @@ Staff Management will preserve the following rules:
     fields managed through their authorized workflows.
 14. New Viewer and Manager onboarding does not require an onboarding reason;
     Administrator onboarding requires a mandatory administrative reason and
-    independent approval.
+    independent approval. The approving Administrator does not provide a second
+    reason; rejection and cancellation retain mandatory decision reasons.
 14. Technical accounts receive restricted actions.
 15. Lifecycle actions and denied sensitive operations are audited.
 

@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { StaffActivityResponse, StaffDetail, StaffDirectoryResponse, StaffInvitationDirectoryResponse, StaffOnboardingRoleOption, StaffOnboardingValidationResponse, StaffRolePrivacyPreview } from './staff-management.types';
@@ -39,6 +39,9 @@ export interface StaffOnboardingValidationRequest {
 export class StaffManagementService {
   private readonly http = inject(HttpClient);
   private readonly apiConfig = inject(API_CONFIG);
+  readonly refreshRequested = new Subject<void>();
+
+  requestRefresh(): void { this.refreshRequested.next(); }
 
   list(query: StaffDirectoryQuery): Observable<StaffDirectoryResponse> {
     return this.http.get<StaffDirectoryResponse>(this.url('/staff/directory/'), { params: this.params(query) });
@@ -68,8 +71,8 @@ export class StaffManagementService {
     return this.http.post<{ public_id: string; intended_email: string; expires_at: string; delivery: string }>(this.url('/staff/onboarding/'), payload);
   }
 
-  inspectInvitation(invitation: string, token: string): Observable<{ usable: boolean; existing_account: boolean; role_code: string; expires_at: string }> {
-    return this.http.get<{ usable: boolean; existing_account: boolean; role_code: string; expires_at: string }>(this.url('/staff/invitations/inspect/'), { params: { invitation, token } });
+  inspectInvitation(invitation: string, token: string): Observable<{ usable: boolean; existing_account: boolean; display_name: string; login_email: string | null; role_code: string | null; expires_at: string }> {
+    return this.http.get<{ usable: boolean; existing_account: boolean; display_name: string; login_email: string | null; role_code: string | null; expires_at: string }>(this.url('/staff/invitations/inspect/'), { params: { invitation, token } });
   }
 
   acceptInvitation(invitation: string, token: string, payload: { password?: string; confirm_password?: string }): Observable<{ detail: string; user_id: number }> {
@@ -94,7 +97,7 @@ export class StaffManagementService {
   }
 
   administratorProposal(proposalId: string): Observable<Record<string, unknown>> { return this.http.get<Record<string, unknown>>(this.url(`/staff/administrator-proposals/${proposalId}/`)); }
-  administratorProposalAction(proposalId: string, action: 'approve' | 'reject' | 'cancel', reason = ''): Observable<Record<string, unknown>> { return this.http.post<Record<string, unknown>>(this.url(`/staff/administrator-proposals/${proposalId}/${action}/`), { reason }); }
+  administratorProposalAction(proposalId: string, action: 'approve' | 'reject' | 'cancel', reason = ''): Observable<Record<string, unknown>> { const payload = reason.trim() ? { reason: reason.trim() } : {}; return this.http.post<Record<string, unknown>>(this.url(`/staff/administrator-proposals/${proposalId}/${action}/`), payload); }
 
   changeStaffRole(userId: number, roleCode: string, reason: string): Observable<Record<string, unknown>> { return this.http.post<Record<string, unknown>>(this.url('/staff/role-change/'), { user_id: userId, role_code: roleCode, reason }); }
   previewStaffRole(userId: number, roleCode: string, reason: string): Observable<StaffRolePrivacyPreview> { return this.http.post<StaffRolePrivacyPreview>(this.url('/staff/role-change/preview/'), { user_id: userId, role_code: roleCode, reason }); }
