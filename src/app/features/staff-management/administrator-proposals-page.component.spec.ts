@@ -51,6 +51,7 @@ describe('AdministratorProposalsPageComponent', () => {
     expect(component.statusLabel('CANCELLED')).toBe('Cancelled');
     expect(component.statusTone('REJECTED')).toBe('error');
     expect(component.orderedActions(['approve', 'reject'])).toEqual(['reject', 'approve']);
+    expect(component.initials('Ada Lovelace')).toBe('AL');
   });
 
   it('submits approval without a reason and requires one for rejection or cancellation', () => {

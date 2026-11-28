@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -12,12 +12,13 @@ import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-ba
 
 @Component({
   selector: 'app-staff-directory-page',
-  imports: [CommonModule, RouterLink, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './staff-directory-page.component.html',
   styleUrl: './staff-directory-page.component.css',
 })
 export class StaffDirectoryPageComponent {
   private readonly service = inject(StaffManagementService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly queryChanges = new Subject<StaffDirectoryQuery>();
   readonly rows = signal<StaffDirectoryRow[]>([]);
@@ -80,6 +81,14 @@ export class StaffDirectoryPageComponent {
   }
 
   roleLabel(role: string | null): string { return staffRoleLabel(role); }
+  initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+  canOpen(row: StaffDirectoryRow): boolean { return row.user_id !== null; }
+  openRow(row: StaffDirectoryRow): void { if (this.canOpen(row)) this.router.navigate(['/staff-management', row.user_id]); }
+  activateRow(event: KeyboardEvent, row: StaffDirectoryRow): void {
+    if (!this.canOpen(row) || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    this.openRow(row);
+  }
   accountLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
   accountTone(state: string | null): StatusBadgeTone { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
 }

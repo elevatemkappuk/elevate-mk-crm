@@ -45,6 +45,7 @@ export class AdministratorProposalsPageComponent {
   clear(): void { this.query.set(''); this.status.set(''); this.operation.set(''); this.search(); }
   nextPage(): void { if (this.hasNext()) { this.page.update(value => value + 1); this.load(); } }
   previousPage(): void { if (this.hasPrevious()) { this.page.update(value => Math.max(1, value - 1)); this.load(); } }
+  initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
   operationLabel(value: unknown): string { return ({ ONBOARD: 'Onboard Administrator', PROMOTE_EXISTING: 'Promote existing Staff' } as Record<string, string>)[String(value)] ?? String(value); }
   statusLabel(value: unknown): string { return ({ PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired' } as Record<string, string>)[String(value)] ?? String(value); }
   statusTone(value: unknown): 'success' | 'warning' | 'error' | 'neutral' { return value === 'APPROVED' ? 'success' : value === 'PENDING' ? 'warning' : value === 'REJECTED' || value === 'CANCELLED' || value === 'EXPIRED' ? 'error' : 'neutral'; }

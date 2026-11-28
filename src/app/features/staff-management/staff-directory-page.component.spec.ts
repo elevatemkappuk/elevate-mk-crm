@@ -20,6 +20,9 @@ describe('StaffDirectoryPageComponent', () => {
     expect(component.stateLabel({ staff_access_state: 'PENDING_INVITATION' } as any)).toBe('Pending invitation');
     expect(component.stateLabel({ staff_access_state: 'EXPIRED' } as any)).toBe('Expired invitation');
     expect(component.stateLabel({ staff_access_state: 'CANCELLED' } as any)).toBe('Cancelled invitation');
+    expect(component.initials('Ada Lovelace')).toBe('AL');
+    expect(component.canOpen({ user_id: 5 } as any)).toBe(true);
+    expect(component.canOpen({ user_id: null } as any)).toBe(false);
   });
 
   it('loads the read-only directory and exposes pagination state', () => {

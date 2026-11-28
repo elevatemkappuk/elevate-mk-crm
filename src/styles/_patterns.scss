@@ -142,6 +142,15 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .crm-table th { font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); background: var(--crm-surface-subtle); color: var(--crm-text-secondary); }
 .crm-table tbody tr:last-child td { border-bottom: 0; }
 .crm-table tbody tr:focus-within { background: var(--crm-surface-subtle); }
+.staff-row-select { display: inline-flex; align-items: center; gap: var(--crm-space-3); min-width: 12rem; color: var(--crm-text-strong); text-align: left; }
+.staff-row-select small { display: block; margin-top: .2rem; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.staff-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; background: var(--crm-info-surface); color: var(--crm-text-strong); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-bold); }
+.staff-row--interactive { cursor: pointer; }
+.staff-row--interactive:hover, .staff-row--interactive:focus-visible { background: var(--crm-info-surface); }
+.staff-row--disabled { cursor: default; }
+.staff-row-action { width: 3rem; padding-inline: var(--crm-space-2) !important; text-align: center !important; }
+.row-chevron { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; color: var(--crm-action); }
+.row-chevron svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .crm-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--crm-space-3); color: var(--crm-text-secondary); }
 .crm-banner { padding: var(--crm-space-3) var(--crm-space-4); border: 1px solid currentColor; border-radius: var(--crm-radius-md); color: var(--crm-info); background: var(--crm-info-surface); line-height: var(--crm-leading); overflow-wrap: anywhere; }
 .crm-banner--success { color: var(--crm-success); background: var(--crm-success-surface); }

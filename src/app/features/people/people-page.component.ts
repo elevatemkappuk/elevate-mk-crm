@@ -161,6 +161,10 @@ export class PeoplePageComponent {
     return `${person.first_name} ${person.last_name}`;
   }
 
+  initials(person: PersonListItem): string {
+    return `${person.first_name} ${person.last_name}`.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  }
+
   openPersonRow(event: MouseEvent, person: PersonListItem): void {
     const target = event.target as Element;
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

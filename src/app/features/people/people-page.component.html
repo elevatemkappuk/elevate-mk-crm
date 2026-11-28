@@ -78,16 +78,13 @@
                   <th scope="col">Location</th>
                   <th scope="col">Status</th>
                   <th scope="col">Community</th>
+                  <th scope="col"><span class="visually-hidden">Open</span></th>
                 </tr>
               </thead>
               <tbody>
                 @for (person of peopleResponse()!.results; track person.id) {
                   <tr class="person-row" (click)="openPersonRow($event, person)">
-                    <td data-label="Name">
-                      <a [routerLink]="['/people', person.id]" class="row-link" (keydown)="activatePersonLink($event, person)">
-                        {{ fullName(person) }}
-                      </a>
-                    </td>
+                    <td data-label="Name"><span class="staff-row-select"><span class="avatar staff-avatar" aria-hidden="true">{{ initials(person) }}</span><a [routerLink]="['/people', person.id]" class="row-link" (keydown)="activatePersonLink($event, person)">{{ fullName(person) }}</a></span></td>
                     <td data-label="Email">{{ person.primary_email || '-' }}</td>
                     <td data-label="Mobile">{{ person.mobile || '-' }}</td>
                     <td data-label="Job title">{{ person.job_title?.trim() || '-' }}</td>
@@ -95,6 +92,7 @@
                     <td data-label="Location">{{ person.location || '-' }}</td>
                     <td data-label="Status"><app-status-badge [label]="person.archived_at ? 'Archived' : 'Active'" [tone]="person.archived_at ? 'muted' : 'success'" /></td>
                     <td data-label="Community"><app-status-badge [label]="communityStatusLabels[person.community_account_status] || 'Unavailable'" [tone]="communityStatusTones[person.community_account_status] || 'neutral'" /></td>
+                    <td data-label="Open" class="person-row-action"><span class="row-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 5 7 7-7 7" /></svg></span></td>
                   </tr>
                 }
               </tbody>

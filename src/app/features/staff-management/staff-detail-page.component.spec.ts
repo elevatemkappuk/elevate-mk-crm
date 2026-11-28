@@ -65,5 +65,12 @@ describe('StaffDetailPageComponent', () => {
     expect(fixture.componentInstance.selectedTab()).toBe('activity');
     expect(fixture.componentInstance.staffStateLabel('PENDING_INVITATION')).toBe('Pending invitation');
     expect(fixture.componentInstance.activityLabel('STAFF_ROLE_ASSIGNED')).toBe('Staff role assigned');
+    const summary = { status: 'AVAILABLE' as const, capabilities: [{ code: 'VIEW', name: 'View', effective: false, sources: [], role_default: false, individual_grant_state: 'ACTIVE', individual_restriction_active: true, suspended_grant: false }] };
+    expect(fixture.componentInstance.privacyTotal(summary)).toBe(1);
+    expect(fixture.componentInstance.privacyAllowed(summary)).toBe(0);
+    expect(fixture.componentInstance.privacyDenied(summary)).toBe(1);
+    expect(fixture.componentInstance.privacyAssignmentLabel(summary.capabilities[0])).toBe('Active individual grant · Explicit restriction');
+    expect(fixture.componentInstance.capabilityStateLabel(summary.capabilities[0])).toBe('Denied — restricted');
+    expect(fixture.componentInstance.capabilityDisplayName(summary.capabilities[0])).toBe('View');
   });
 });

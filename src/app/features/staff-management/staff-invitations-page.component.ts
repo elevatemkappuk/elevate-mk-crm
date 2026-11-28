@@ -55,6 +55,7 @@ export class StaffInvitationsPageComponent {
   clear(): void { this.queryText.set(''); this.role.set(''); this.status.set(''); this.deliveryStatus.set(''); this.search(); }
   nextPage(): void { if (this.hasNext()) { this.page.update(value => value + 1); this.load(); } }
   previousPage(): void { if (this.hasPrevious()) { this.page.update(value => Math.max(1, value - 1)); this.load(); } }
+  initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
   roleLabel(value: string | null): string { return staffRoleLabel(value); }
   statusLabel(value: string): string { return ({ PENDING: 'Pending', ACCEPTED: 'Accepted', EXPIRED: 'Expired', CANCELLED: 'Cancelled', SUPERSEDED: 'Superseded' } as Record<string, string>)[value] ?? value; }
   deliveryLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, letter => letter.toUpperCase()) : 'Not queued'; }

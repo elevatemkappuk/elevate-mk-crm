@@ -6,7 +6,7 @@ import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService } from '../../core/staff-management/staff-management.service';
-import { StaffActivityEvent, StaffDetail, StaffPrivacyCapability, StaffRolePrivacyPreview } from '../../core/staff-management/staff-management.types';
+import { StaffActivityEvent, StaffDetail, StaffPrivacyCapability, StaffPrivacySummary, StaffRolePrivacyPreview } from '../../core/staff-management/staff-management.types';
 import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { AuthService } from '../../core/auth/auth.service';
 import { DetailListComponent } from '../../shared/ui/detail-list.component';
@@ -118,9 +118,33 @@ export class StaffDetailPageComponent {
     });
   }
   privacySourceLabel(source: string): string {
-    return ({ ROLE_DEFAULT: 'Role default', INDIVIDUAL_GRANT: 'Individual grant', INDIVIDUAL_RESTRICTION: 'Individual restriction', SUPERUSER_BYPASS: 'Audited superuser bypass', ACCOUNT_INELIGIBLE: 'Account ineligible', STAFF_ROLE_INELIGIBLE: 'Staff or role ineligible', SUSPENDED: 'Suspended', REVOKED: 'Revoked' } as Record<string, string>)[source] ?? source;
+    return ({ ROLE_DEFAULT: 'Role default', INDIVIDUAL_GRANT: 'Individual grant', INDIVIDUAL_RESTRICTION: 'Individual restriction', SUPERUSER_BYPASS: 'Audited superuser bypass', ACCOUNT_INELIGIBLE: 'Account ineligible', STAFF_ROLE_INELIGIBLE: 'Staff or role ineligible', SUSPENDED: 'Suspended', REVOKED: 'Revoked' } as Record<string, string>)[source] ?? this.humanizePrivacyState(source);
   }
-  capabilityStateLabel(capability: StaffPrivacyCapability): string { return capability.effective ? 'Effective' : capability.suspended_grant ? 'Suspended' : capability.individual_restriction_active ? 'Restricted' : 'Not effective'; }
+  capabilityStateLabel(capability: StaffPrivacyCapability): string { return capability.effective ? 'Allowed' : capability.suspended_grant ? 'Suspended' : capability.individual_restriction_active ? 'Denied — restricted' : 'Denied'; }
+  capabilityStateTone(capability: StaffPrivacyCapability): 'success' | 'warning' | 'muted' { return capability.effective ? 'success' : capability.suspended_grant || capability.individual_restriction_active ? 'warning' : 'muted'; }
+  privacyCapabilities(summary: StaffPrivacySummary): readonly StaffPrivacyCapability[] { return summary.capabilities ?? []; }
+  privacyTotal(summary: StaffPrivacySummary): number { return this.privacyCapabilities(summary).length; }
+  privacyAllowed(summary: StaffPrivacySummary): number { return this.privacyCapabilities(summary).filter(capability => capability.effective).length; }
+  privacyDenied(summary: StaffPrivacySummary): number { return this.privacyTotal(summary) - this.privacyAllowed(summary); }
+  privacyEligibilityMessage(summary: StaffPrivacySummary): string {
+    if (summary.account_eligible === false) return 'This account is not currently eligible for privacy permissions.';
+    if (summary.staff_eligible === false) return 'This identity is not eligible for Staff privacy permissions.';
+    if (summary.active_role === false) return 'No active CRM role currently grants Staff privacy eligibility.';
+    return summary.eligible === false ? 'Privacy permissions are currently unavailable for this Staff identity.' : 'This Staff identity is eligible for privacy permissions.';
+  }
+  privacyEligibilityLabel(value: boolean | undefined, presentLabel = 'Eligible', absentLabel = 'Ineligible'): string { return value === true ? presentLabel : absentLabel; }
+  privacyEligibilityTone(value: boolean | undefined): 'success' | 'warning' { return value === true ? 'success' : 'warning'; }
+  privacyAccessLabel(capability: StaffPrivacyCapability): string { return this.capabilityStateLabel(capability); }
+  privacyAssignmentLabel(capability: StaffPrivacyCapability): string {
+    const assignments: string[] = [];
+    if (capability.role_default) assignments.push('Inherited role default');
+    if (capability.individual_grant_state) assignments.push(capability.individual_grant_state === 'ACTIVE' ? 'Active individual grant' : this.humanizePrivacyState(capability.individual_grant_state));
+    if (capability.individual_restriction_active) assignments.push('Explicit restriction');
+    if (capability.suspended_grant) assignments.push('Suspended grant');
+    return assignments.join(' · ') || 'Default denial';
+  }
+  capabilityDisplayName(capability: StaffPrivacyCapability): string { return capability.name || this.humanizePrivacyState(capability.code); }
+  humanizePrivacyState(value: string): string { return value.replaceAll('_', ' ').toLowerCase().replace(/^\w/, character => character.toUpperCase()); }
   privacyReadAllowed(): boolean { return this.auth.hasPrivacyAdministration(); }
   roleLabel(role: string | null | undefined): string { return staffRoleLabel(role); }
   initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
@@ -133,6 +157,8 @@ export class StaffDetailPageComponent {
     if (state === 'AWAITING_APPROVAL' || state === 'PENDING_INVITATION') return 'warning';
     return 'neutral';
   }
+  staffBadgeLabel(state: string): string { return `Staff access: ${this.staffStateLabel(state)}`; }
+  accountBadgeLabel(state: string | null): string { return `Global account: ${this.accountStateLabel(state)}`; }
   accountStateLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
   accountStateTone(state: string | null): 'success' | 'warning' | 'error' | 'neutral' { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
   privacySources(capability: StaffPrivacyCapability): string { return capability.sources.map(source => this.privacySourceLabel(source)).join(', ') || 'None'; }

@@ -52,12 +52,14 @@ describe('People directory projected columns', () => {
 
   it('renders the requested column order and labels every cell for stacked rows', async () => {
     const host = await render([basePerson]);
-    const columns = ['Name', 'Email', 'Mobile', 'Job title', 'Type', 'Location', 'Status', 'Community'];
+    const columns = ['Name', 'Email', 'Mobile', 'Job title', 'Type', 'Location', 'Status', 'Community', 'Open'];
     expect(Array.from(host.querySelectorAll('th'), th => th.textContent?.trim())).toEqual(columns);
     expect(Array.from(host.querySelectorAll('tbody td'), td => td.getAttribute('data-label'))).toEqual(columns);
     expect(host.querySelector('[data-label="Job title"]')?.textContent?.trim()).toBe('Programme Manager');
     expect(host.querySelector('[data-label="Actions"]')).toBeNull();
     expect(host.querySelector('.row-link')?.getAttribute('href')).toBe('/people/11');
+    expect(host.querySelector('.staff-avatar')?.textContent?.trim()).toBe('AZ');
+    expect(host.querySelector('.row-chevron')).not.toBeNull();
     expect(host.querySelectorAll('tbody a')).toHaveLength(1);
     expect(host.querySelector('[data-label="Community"]')?.textContent?.trim()).toBe('Active');
   });
