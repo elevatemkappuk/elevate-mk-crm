@@ -9,8 +9,8 @@
         @if (drawer() && mode() !== 'edit') {
           <fieldset class="person-types" [disabled]="submitting()">
             <legend>Person type</legend>
-            <label [class.selected]="mode() === 'member'"><input type="radio" name="person-type" value="member" [checked]="mode() === 'member'" (change)="changeType('member')" /><span><strong>Member</strong><small>Person + active Membership</small></span></label>
-            <label [class.selected]="mode() === 'contact'"><input type="radio" name="person-type" value="contact" [checked]="mode() === 'contact'" (change)="changeType('contact')" /><span><strong>Contact</strong><small>Person only</small></span></label>
+          <label class="crm-selection-card" [class.selected]="mode() === 'member'"><input type="radio" name="person-type" value="member" [checked]="mode() === 'member'" (change)="changeType('member')" /><span><strong>Member</strong><small>Person + active Membership</small></span></label>
+          <label class="crm-selection-card" [class.selected]="mode() === 'contact'"><input type="radio" name="person-type" value="contact" [checked]="mode() === 'contact'" (change)="changeType('contact')" /><span><strong>Contact</strong><small>Person only</small></span></label>
           </fieldset>
         } @else if (!drawer()) { <div class="intro"><p>{{ intro() }}</p></div> }
         @if (errorMessage()) { <p class="error" aria-live="assertive">{{ errorMessage() }}</p> }

@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize, Observable } from 'rxjs';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
@@ -13,6 +13,9 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { PrivacyStaffPermissionsComponent } from './privacy-staff-permissions.component';
 import { PrivacyRoleDefaultsComponent } from './privacy-role-defaults.component';
 import { PrivacyGovernanceViewsComponent } from './privacy-governance-views.component';
+import { AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
+import { formatAuditOutcome } from '../../shared/ui/audit-presentation';
+import { PRIVACY_PERMISSION_ORDER, privacyPermissionLabel } from '../../shared/ui/privacy-presentation';
 
 type PrivacyAdministrationTab = 'staff-permissions' | 'role-defaults' | 'approval-requests' | 'governance-history';
 
@@ -27,6 +30,7 @@ export class PrivacyAdministrationPageComponent {
   private readonly auth = inject(AuthService);
   private readonly staffAccess = inject(StaffAccessService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private authorizationEpoch = 0;
   private revalidatingAuthorization = false;
@@ -80,6 +84,11 @@ export class PrivacyAdministrationPageComponent {
   constructor() {
     this.searchStaff();
     this.refreshGovernance();
+    const requestedTargetId = Number(this.route.snapshot.queryParamMap.get('user_id'));
+    if (Number.isSafeInteger(requestedTargetId) && requestedTargetId > 0) {
+      this.targetUserId = requestedTargetId;
+      this.loadTarget();
+    }
   }
 
   refreshGovernance(): void {
@@ -131,7 +140,7 @@ export class PrivacyAdministrationPageComponent {
     if (!state) return 'Not provided';
     const values: string[] = [];
     if (typeof state['enabled'] === 'boolean') values.push(state['enabled'] ? 'Enabled' : 'Disabled');
-    if (typeof state['effective'] === 'boolean') values.push(state['effective'] ? 'Allowed' : 'Not granted');
+    if (typeof state['effective'] === 'boolean') values.push(state['effective'] ? 'Allowed' : 'No access');
     if (typeof state['restriction_active'] === 'boolean' && state['restriction_active']) values.push('Restricted');
     if (typeof state['assignment_state'] === 'string') values.push(this.actionLabel(state['assignment_state']));
     return values.length ? values.join(' · ') : 'Recorded state';
@@ -154,10 +163,10 @@ export class PrivacyAdministrationPageComponent {
     }
     if (state['restriction_active'] === true) return 'Restriction active';
     switch (state['assignment_state']) {
-      case 'ACTIVE': return 'Access granted';
-      case 'SUSPENDED': return 'Access suspended';
-      case 'REVOKED': return 'Access revoked';
-      default: return 'No individual access grant';
+      case 'ACTIVE': return 'Direct grant';
+      case 'SUSPENDED': return 'Suspended grant';
+      case 'REVOKED': return 'Revoked grant';
+      default: return 'No direct grant';
     }
   }
 
@@ -176,15 +185,7 @@ export class PrivacyAdministrationPageComponent {
   }
 
   readonly roleDefaultRoles = ['CRM_ADMIN', 'CRM_MANAGER', 'CRM_VIEWER'] as const;
-  readonly roleDefaultPermissionOrder = [
-    'PERSON_CONTACT_READ',
-    'PERSON_DEMOGRAPHIC_READ',
-    'PERSON_EXPORT',
-    'PERSON_RESTRICTED_ACCESS',
-    'PRIVACY_AUDIT_READ',
-    'STAFF_CAPABILITY_ADMIN',
-    'LEGAL_HOLD_ADMIN',
-  ] as const;
+  readonly roleDefaultPermissionOrder = PRIVACY_PERMISSION_ORDER;
 
   searchStaff(): void {
     const requestEpoch = this.authorizationEpoch;
@@ -296,7 +297,7 @@ export class PrivacyAdministrationPageComponent {
     const approval = action.executionMode === 'DIRECT_SUPERUSER'
       ? 'This change is applied immediately through the audited superuser path.'
       : 'This change requires independent approval and is recorded in governance history.';
-    return `${this.roleName(action.roleCode)} / ${this.capabilityName(action.capability)} is currently ${current} and will be ${proposed}. Role defaults affect inherited permissions; individual grants and restrictions remain separate. ${approval}`;
+    return `${this.roleName(action.roleCode)} / ${this.capabilityName(action.capability)} is currently ${current} and will be ${proposed}. Role defaults affect inherited permissions; direct grants and restrictions remain separate. ${approval}`;
   }
 
   actionLabel(action: string): string {
@@ -344,7 +345,46 @@ export class PrivacyAdministrationPageComponent {
     if (action === 'approve') return 'Reason for approval';
     if (action === 'reject') return 'Reason for rejection';
     if (action === 'cancel') return 'Reason for cancellation';
-    return `Reason for ${this.actionLabel(action).toLowerCase()}`;
+    const labels: Record<string, string> = {
+      INDIVIDUAL_GRANT: 'Reason for granting access',
+      INDIVIDUAL_RESTRICT: 'Reason for restricting access',
+      INDIVIDUAL_REVOKE: 'Reason for revoking access',
+      INDIVIDUAL_UNRESTRICT: 'Reason for removing the restriction',
+      INDIVIDUAL_SUSPEND: 'Reason for suspending access',
+      INDIVIDUAL_RESTORE: 'Reason for restoring access',
+    };
+    return labels[action] ?? `Reason for ${this.actionLabel(action).toLowerCase()}`;
+  }
+
+  confirmationReasonPlaceholder(action: string): string {
+    const placeholders: Record<string, string> = {
+      INDIVIDUAL_GRANT: 'Explain why this permission is being granted.',
+      INDIVIDUAL_RESTRICT: 'Explain why this permission is being restricted.',
+      INDIVIDUAL_REVOKE: 'Explain why this permission is being revoked.',
+      INDIVIDUAL_UNRESTRICT: 'Explain why the permission restriction is being removed.',
+      INDIVIDUAL_SUSPEND: 'Explain why this permission is being suspended.',
+      INDIVIDUAL_RESTORE: 'Explain why this permission is being restored.',
+    };
+    return placeholders[action] ?? 'Explain why this change is required.';
+  }
+
+  confirmationTitle(action: string): string {
+    return `${this.actionLabel(action)}?`;
+  }
+
+  confirmationIconPath(action: string): string {
+    return this.actionIconPath(action);
+  }
+
+  permissionConfirmationContext(action: { targetUserId: number; capability: string }): string {
+    return `Staff member: ${this.staffDisplayName(action.targetUserId)} · Permission: ${this.capabilityName(action.capability)}`;
+  }
+
+  permissionConfirmationContextItems(action: { targetUserId: number; capability: string }): readonly { label: string; value: string }[] {
+    return [
+      { label: 'Staff member', value: this.staffDisplayName(action.targetUserId) },
+      { label: 'Permission', value: this.capabilityName(action.capability) },
+    ];
   }
 
   confirmationContext(action: { targetUserId: number; capability: string } | { roleCode: string; capability: string }): string {
@@ -363,29 +403,22 @@ export class PrivacyAdministrationPageComponent {
   }
 
   capabilityName(capability: string): string {
-    const names: Record<string, string> = {
-      PERSON_CONTACT_READ: 'View contact information',
-      PERSON_DEMOGRAPHIC_READ: 'View demographic information',
-      PERSON_EXPORT: 'Export People information',
-      PERSON_RESTRICTED_ACCESS: 'Exceptional restricted access',
-      PRIVACY_AUDIT_READ: 'View privacy audit history',
-      STAFF_CAPABILITY_ADMIN: 'Manage staff permissions',
-      LEGAL_HOLD_ADMIN: 'Manage legal holds',
-    };
-    return names[capability] ?? capability.replaceAll('_', ' ').toLowerCase().replace(/^./, value => value.toUpperCase());
+    return privacyPermissionLabel(capability);
   }
 
   roleName(roleCode: string): string {
     const names: Record<string, string> = {
-      CRM_ADMIN: 'CRM Administrator',
-      CRM_MANAGER: 'CRM Manager',
-      CRM_VIEWER: 'CRM Viewer',
+      CRM_ADMIN: 'Administrator',
+      CRM_MANAGER: 'Manager',
+      CRM_VIEWER: 'Viewer',
     };
     return names[roleCode] ?? roleCode.replaceAll('_', ' ');
   }
 
   roleNames(roleCodes: readonly string[]): string {
-    return roleCodes.length ? roleCodes.map(role => this.roleName(role)).join(', ') : 'No active CRM role';
+    if (!roleCodes.length) return 'No active role';
+    if (roleCodes.length > 1) return 'Role integrity issue';
+    return this.roleName(roleCodes[0]);
   }
 
   initials(displayName: string): string {
@@ -394,15 +427,13 @@ export class PrivacyAdministrationPageComponent {
   }
 
   staffDisplayName(userId: number): string {
-    return this.staffDirectory().find(staff => staff.user_id === userId)?.display_name ?? `Staff user ${userId}`;
+    return this.staffDirectory().find(staff => staff.user_id === userId)?.display_name ?? 'Historical identity unavailable';
   }
 
   accessLabel(state: GovernanceTargetDetail['capabilities'][string]): string {
     if (state.restriction_active) return 'Restricted';
-    if (state.assignment_state === 'SUSPENDED') return 'Suspended';
-    if (state.assignment_state === 'REVOKED') return 'Revoked';
     if (state.effective) return 'Allowed';
-    return 'Not granted';
+    return 'No access';
   }
 
   pendingCapabilityAction(capability: string): GovernanceProposal | null {
@@ -426,9 +457,11 @@ export class PrivacyAdministrationPageComponent {
 
   sourceLabel(source: string): string {
     const labels: Record<string, string> = {
-      ROLE_DEFAULT: 'Inherited from role',
-      INDIVIDUAL_GRANT: 'Individually granted',
-      SUPERUSER: 'Django superuser authority',
+      ROLE_DEFAULT: 'Role default',
+      INDIVIDUAL_GRANT: 'Direct grant',
+      INDIVIDUAL_RESTRICTION: 'Direct restriction',
+      SUPERUSER: 'Administrator authority',
+      SUSPENDED: 'Suspended grant',
     };
     return labels[source] ?? this.actionLabel(source);
   }
@@ -582,6 +615,38 @@ export class PrivacyAdministrationPageComponent {
       });
   }
 
+  governanceHistoryTimelineEvents(): AuditTimelineEvent[] {
+    return this.historyItems().map(proposal => ({
+      id: proposal.public_id,
+      event_type: proposal.operation,
+      title: this.actionLabel(proposal.operation),
+      occurred_at: this.historyDate(proposal),
+      actor: this.historyActorLabel(proposal),
+      target: this.historyTargetLabel(proposal),
+      reason: proposal.decision?.reason || proposal.reason || null,
+      outcome: `${this.capabilityName(proposal.capability)} · ${this.historyOutcome(proposal)}`,
+      changes: proposal.proposed_state || proposal.resulting_state
+        ? [{ label: 'Permission change', from: proposal.proposed_state ? this.proposalStateLabel(proposal.proposed_state) : undefined, to: proposal.resulting_state ? this.proposalStateLabel(proposal.resulting_state) : undefined }]
+        : [],
+      icon_path: this.actionIconPath(proposal.operation),
+      tone: this.historyTimelineTone(proposal),
+    }));
+  }
+
+  selectGovernanceTimelineEvent(event: AuditTimelineEvent): void {
+    const proposal = this.historyItems().find(item => item.public_id === String(event.id));
+    if (proposal) this.selectHistoryItem(proposal);
+  }
+
+  private historyTimelineTone(proposal: GovernanceProposal): 'success' | 'warning' | 'danger' | 'info' {
+    if (proposal.operation.includes('RESTRICT') || proposal.operation.includes('REVOKE')) return 'danger';
+    if (proposal.operation.includes('SUSPEND')) return 'warning';
+    if (proposal.history_entry_type === 'audit' || proposal.status === 'APPROVED') return 'success';
+    if (proposal.status === 'REJECTED' || proposal.status === 'CANCELLED') return 'danger';
+    if (proposal.status === 'EXPIRED' || proposal.status === 'INVALIDATED') return 'warning';
+    return 'info';
+  }
+
   selectHistoryItem(proposal: GovernanceProposal): void {
     this.selectedHistory.set(proposal);
   }
@@ -597,33 +662,37 @@ export class PrivacyAdministrationPageComponent {
   }
 
   historyOutcome(proposal: GovernanceProposal): string {
-    if (proposal.history_entry_type === 'audit') return proposal.superuser_operation ? 'Applied by superuser' : 'Applied';
-    if (proposal.status === 'APPROVED') return 'Approved';
-    if (proposal.status === 'REJECTED') return 'Rejected';
-    if (proposal.status === 'CANCELLED') return 'Cancelled';
-    if (proposal.status === 'EXPIRED') return 'Expired';
-    if (proposal.status === 'INVALIDATED') return 'Invalidated';
-    return proposal.status.replaceAll('_', ' ').toLowerCase().replace(/^./, value => value.toUpperCase());
+    const outcome = this.isAppliedHistoryEntry(proposal) ? 'Applied'
+      : proposal.status === 'APPROVED' ? 'Approved'
+      : proposal.status === 'REJECTED' ? 'Rejected'
+      : proposal.status === 'CANCELLED' ? 'Cancelled'
+      : proposal.status === 'EXPIRED' ? 'Expired'
+      : proposal.status === 'INVALIDATED' ? 'Invalidated'
+      : formatAuditOutcome(proposal.status) ?? 'Recorded';
+    return proposal.role_code ? `${this.roleName(proposal.role_code)} - ${outcome}` : outcome;
   }
 
   historyOutcomeClass(proposal: GovernanceProposal): string {
-    if (proposal.status === 'APPROVED') return 'status-badge';
+    if (this.isAppliedHistoryEntry(proposal) || proposal.status === 'APPROVED') return 'status-badge';
     if (proposal.status === 'EXPIRED' || proposal.status === 'INVALIDATED') return 'status-badge status-badge--warning';
     return 'status-badge status-badge--muted';
   }
 
   historyTargetLabel(proposal: GovernanceProposal): string {
     if (!proposal.target_user_id && proposal.role_code) return this.roleName(proposal.role_code);
-    return proposal.target_label || (proposal.target_user_id ? this.staffDisplayName(proposal.target_user_id) : 'Historical target unavailable');
+    const projectedLabel = proposal.target_label?.trim();
+    if (projectedLabel && !/^User\s+\d+$/i.test(projectedLabel)) return projectedLabel;
+    return proposal.target_user_id ? this.staffDisplayName(proposal.target_user_id) : 'Historical target unavailable';
   }
 
   historyActorLabel(proposal: GovernanceProposal): string {
     const actorId = proposal.actor_user_id ?? proposal.decision?.decided_by_id ?? proposal.proposed_by_id;
-    return this.staffDisplayName(actorId);
+    const actor = this.staffDisplayName(actorId);
+    return proposal.superuser_operation && actor !== 'Historical identity unavailable' ? `${actor} (superuser)` : proposal.superuser_operation ? 'Superuser (identity unavailable)' : actor;
   }
 
   historyDecisionActorLabel(proposal: GovernanceProposal): string {
-    if (proposal.history_entry_type === 'audit') return `Applied by${proposal.superuser_operation ? ' superuser' : ''}`;
+    if (this.isAppliedHistoryEntry(proposal)) return `Applied by${proposal.superuser_operation ? ' superuser' : ''}`;
     if (proposal.status === 'APPROVED') return 'Approved by';
     if (proposal.status === 'REJECTED') return 'Rejected by';
     if (proposal.status === 'CANCELLED') return 'Cancelled by';
@@ -636,8 +705,14 @@ export class PrivacyAdministrationPageComponent {
 
   historyOutcomeDescription(proposal: GovernanceProposal): string {
     if (proposal.status === 'REJECTED' || proposal.status === 'CANCELLED') return 'No proposed permission change was applied.';
-    if (proposal.status === 'APPROVED' || proposal.history_entry_type === 'audit') return 'The recorded permission change was applied.';
+    if (proposal.status === 'APPROVED' || this.isAppliedHistoryEntry(proposal)) return 'The recorded permission change was applied.';
     return `The historical outcome was ${this.historyOutcome(proposal).toLowerCase()}.`;
+  }
+
+  private isAppliedHistoryEntry(proposal: GovernanceProposal): boolean {
+    return proposal.history_entry_type === 'audit'
+      || proposal.status === 'APPLIED'
+      || proposal.decision?.outcome === 'APPLIED';
   }
 
   historicalStateLabel(state: Record<string, unknown>): string {
@@ -645,11 +720,11 @@ export class PrivacyAdministrationPageComponent {
     if (typeof state['target_kind'] === 'string' && state['target_kind'] === 'role_default' && typeof state['enabled'] === 'boolean') {
       return state['enabled'] ? 'Enabled by default' : 'Disabled by default';
     }
-    if (state['restriction_active'] === true) values.push('Restriction active');
-    if (state['assignment_state'] === 'ACTIVE') values.push('Access granted');
-    if (state['assignment_state'] === 'SUSPENDED') values.push('Access suspended');
-    if (state['assignment_state'] === 'REVOKED') values.push('Access revoked');
-    if (typeof state['effective'] === 'boolean') values.push(state['effective'] ? 'Allowed' : 'Not granted');
+    if (state['restriction_active'] === true) values.push('Restricted');
+    if (state['assignment_state'] === 'ACTIVE') values.push('Direct grant');
+    if (state['assignment_state'] === 'SUSPENDED') values.push('Suspended grant');
+    if (state['assignment_state'] === 'REVOKED') values.push('Revoked grant');
+    if (typeof state['effective'] === 'boolean') values.push(state['effective'] ? 'Allowed' : 'No access');
     return values.length ? values.join(' · ') : 'Historical state unavailable';
   }
 
@@ -661,11 +736,11 @@ export class PrivacyAdministrationPageComponent {
 
   actionDescription(operation: string): string {
     const descriptions: Record<string, string> = {
-      INDIVIDUAL_GRANT: 'Grant this permission to the staff member.',
+      INDIVIDUAL_GRANT: 'Grant this permission directly to the staff member.',
       INDIVIDUAL_RESTORE: 'Restore a suspended permission.',
       INDIVIDUAL_SUSPEND: 'Suspend this permission.',
       INDIVIDUAL_REVOKE: 'Revoke this permission.',
-      INDIVIDUAL_RESTRICT: 'Add a restriction that overrides grants and role defaults.',
+      INDIVIDUAL_RESTRICT: 'Add a direct restriction that overrides grants and role defaults.',
       INDIVIDUAL_UNRESTRICT: 'Remove the restriction; suspended or revoked grants remain inactive.',
     };
     return descriptions[operation] ?? 'Change governed capability state.';

@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
   template: `
     <section class="workspace">
       <p class="eyebrow">Administration</p>
-      <h2>Administration tools will live here for CRM administrators.</h2>
+<h2>Administration tools will live here for Administrators.</h2>
       <p>
         This placeholder reserves the admin-only workspace for future staff access and controlled
         reference-data management features.

@@ -117,7 +117,7 @@
       overflow-x: auto;
       border-radius: 0.9rem;
       border: 1px solid var(--crm-border);
-      background: var(--crm-surface-subtle);
+      background: var(--crm-surface);
     }
 
     table {
@@ -145,7 +145,10 @@
     td {
       color: var(--crm-text-secondary);
       overflow-wrap: anywhere;
+      background: var(--crm-surface);
     }
+
+    .person-row-action { width: 3rem; padding-inline: var(--crm-space-2); text-align: center; }
 
     .person-row {
       cursor: pointer;

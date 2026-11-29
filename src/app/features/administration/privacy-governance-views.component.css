@@ -4,8 +4,6 @@
 .staff-table-wrap { overflow-x: auto; }
 .staff-table { min-width: 42rem; }
 .staff-table th:last-child, .staff-table td:last-child { width: 3rem; padding-inline: var(--crm-space-2); text-align: center; }
-.staff-row--interactive { cursor: pointer; }
-.staff-row--interactive:hover, .staff-row--interactive:focus-visible { background: var(--crm-info-surface); }
 .history-list { display: grid; gap: .5rem; }
 .approval-request-detail { display: grid; gap: var(--crm-space-4); }
 .approval-request-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-4); }
@@ -30,9 +28,7 @@
 .approval-empty-state { justify-items: center; padding: var(--crm-space-8) var(--crm-space-4); text-align: center; }
 .approval-empty-state__icon { display: inline-flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--crm-info-surface); color: var(--crm-action); }
 .approval-empty-state__icon svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.row-chevron { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; color: var(--crm-action); }
-.row-chevron svg, .back-link svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.row-chevron svg { width: 1.1rem; height: 1.1rem; }
+.back-link svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .back-link { justify-self: start; gap: var(--crm-space-2); padding-inline: 0; border: 0; background: transparent; }
 .back-link svg { width: 1rem; height: 1rem; }
 @media (max-width: 700px) { .approval-request-header { flex-direction: column; } .approval-request-meta { grid-template-columns: 1fr; } .state-flow { grid-template-columns: 1fr; } .state-flow__arrow { justify-self: center; transform: rotate(90deg); } }

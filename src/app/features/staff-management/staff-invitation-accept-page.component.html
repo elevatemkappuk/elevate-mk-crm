@@ -1,0 +1,67 @@
+<app-auth-page-shell>
+  <header class="auth-heading">
+    <h1>Join Elevate MK staff</h1>
+    <p>{{ message() }}</p>
+  </header>
+
+  @if (state() === 'loading') {
+    <p class="crm-banner crm-banner--warning" role="status">Checking invitation details…</p>
+  } @else if (state() === 'error') {
+    <p class="crm-banner crm-banner--error" role="alert">{{ errorMessage() }}</p>
+    <a class="auth-link auth-back crm-focusable" routerLink="/login">Return to Sign in</a>
+  } @else if (state() === 'done') {
+    <p class="crm-banner crm-banner--success" role="status">Your Staff access is ready. Sign in to continue.</p>
+    <a class="crm-button crm-button--primary auth-submit auth-back" routerLink="/login">Continue to Sign in</a>
+  } @else if (detail(); as invitation) {
+    <section class="invitation-summary" aria-labelledby="invitation-summary-title">
+      <h2 id="invitation-summary-title">Invitation details</h2>
+      <dl>
+        <div><dt>Staff member</dt><dd>{{ invitation.display_name }}</dd></div>
+        <div><dt>Login email</dt><dd>{{ invitation.login_email || 'Unavailable' }}</dd></div>
+        <div><dt>Requested role</dt><dd>{{ roleLabel() }}</dd></div>
+        <div><dt>Expires</dt><dd>{{ expiryLabel() }}</dd></div>
+      </dl>
+    </section>
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="accept()" [attr.aria-busy]="submitting()">
+      @if (invitation.existing_account) {
+        <div class="crm-field">
+          <label class="crm-label" for="invitation-email">Email</label>
+          <input class="crm-control" id="invitation-email" type="email" formControlName="email" autocomplete="username" autocapitalize="none" spellcheck="false"
+            [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+            [attr.aria-describedby]="form.controls.email.invalid && form.controls.email.touched ? 'invitation-email-error' : null" />
+          @if (form.controls.email.invalid && form.controls.email.touched) { <p class="crm-error" id="invitation-email-error">Enter the invited account email.</p> }
+        </div>
+      }
+      <div class="crm-field">
+        <label class="crm-label" for="invitation-password">{{ invitation.existing_account ? 'Password' : 'Create password' }}</label>
+        <div class="auth-password">
+          <input #password class="crm-control" id="invitation-password" type="password" formControlName="password" [autocomplete]="invitation.existing_account ? 'current-password' : 'new-password'"
+            [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+            [attr.aria-describedby]="form.controls.password.invalid && form.controls.password.touched ? 'invitation-password-error invitation-password-help' : 'invitation-password-help'" />
+          <button [appPasswordVisibility]="password" [passwordLabel]="invitation.existing_account ? 'password' : 'new password'" class="auth-password-toggle crm-focusable"></button>
+        </div>
+        @if (!invitation.existing_account) { <p class="crm-help" id="invitation-password-help">Use at least 8 characters and satisfy the account password requirements.</p> }
+        @if (form.controls.password.invalid && form.controls.password.touched) { <p class="crm-error" id="invitation-password-error">Enter a valid password.</p> }
+      </div>
+      @if (!invitation.existing_account) {
+        <div class="crm-field">
+          <label class="crm-label" for="invitation-confirm-password">Confirm password</label>
+          <div class="auth-password">
+            <input #confirmPassword class="crm-control" id="invitation-confirm-password" type="password" formControlName="confirm_password" autocomplete="new-password"
+            [attr.aria-invalid]="showMismatch() || (form.controls.confirm_password.invalid && form.controls.confirm_password.touched)"
+            [attr.aria-describedby]="showMismatch() ? 'invitation-mismatch' : null" />
+            <button [appPasswordVisibility]="confirmPassword" passwordLabel="password confirmation" class="auth-password-toggle crm-focusable"></button>
+          </div>
+          @if (form.controls.confirm_password.invalid && form.controls.confirm_password.touched) { <p class="crm-error">Confirm your password.</p> }
+          @if (showMismatch()) { <p class="crm-error" id="invitation-mismatch" role="alert">The passwords do not match.</p> }
+        </div>
+      }
+      @if (errorMessage()) { <p class="crm-banner crm-banner--error" role="alert">{{ errorMessage() }}</p> }
+      <button class="crm-button crm-button--primary auth-submit" type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Activating…' : invitation.existing_account ? 'Sign in and accept invitation' : 'Accept invitation' }}
+      </button>
+      @if (submitting()) { <span class="auth-sr-only" role="status">Activating invitation…</span> }
+    </form>
+  }
+</app-auth-page-shell>

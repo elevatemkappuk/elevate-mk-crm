@@ -1,0 +1,6 @@
+.staff-page { display: grid; gap: var(--crm-space-5); }
+.staff-search { flex: 1 1 24rem; min-width: min(100%, 24rem); }
+.filters .crm-label:not(.staff-search) { flex: 0 1 12rem; }
+.directory-summary { color: var(--crm-text-secondary); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 680px) { .filters > * { width: 100%; min-width: 0; } .crm-table { min-width: 42rem; } }

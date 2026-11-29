@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { API_CONFIG } from '../../core/http/api-config';
@@ -21,6 +21,7 @@ describe('PrivacyAdministrationPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
         { provide: API_CONFIG, useValue: { apiBaseUrl } },
       ],
     });
@@ -29,7 +30,12 @@ describe('PrivacyAdministrationPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match(request => request.url.endsWith('/staff/governance/targets/')).forEach(request => request.flush({ count: 0, page: 1, page_size: 25, results: [] }));
+    http.match(request => request.url.endsWith('/staff/governance/role-defaults/')).forEach(request => request.flush({ policy_version: 1, role_defaults: [] }));
+    http.match(request => request.url.includes('/staff/governance/history/')).forEach(request => request.flush({ results: [] }));
+    http.verify();
+  });
 
   function flushOverviewRequests(): void {
     http.expectOne(`${apiBaseUrl}/staff/governance/role-defaults/`).flush({ policy_version: 1, role_defaults: [] });
@@ -230,9 +236,35 @@ describe('PrivacyAdministrationPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.historyItems()).toHaveLength(1);
+    const timeline = component.governanceHistoryTimelineEvents();
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0].title).toBe('Enable by default');
+    expect(timeline[0].outcome).toContain('Viewer');
+    expect(timeline[0].outcome).toContain('View contact information');
     expect(fixture.nativeElement.textContent).toContain('Enabled by default');
     expect(fixture.nativeElement.textContent).toContain('Enable by default');
     expect(fixture.nativeElement.textContent).toContain('Proposed change');
+  });
+
+  it('uses authorized names and neutral historical identity fallbacks', () => {
+    component.staffDirectory.set([{ user_id: 5, display_name: 'Target Staff' } as never]);
+    const proposal = { target_user_id: 5, target_label: 'User 5', actor_user_id: 5, proposed_by_id: 5, capability: 'PERSON_CONTACT_READ', operation: 'INDIVIDUAL_GRANT', status: 'APPLIED', history_entry_type: 'audit', superuser_operation: true } as any;
+    expect(component.historyTargetLabel(proposal)).toBe('Target Staff');
+    expect(component.historyActorLabel(proposal)).toBe('Target Staff (superuser)');
+    component.staffDirectory.set([]);
+    expect(component.historyTargetLabel(proposal)).toBe('Historical identity unavailable');
+    expect(component.historyActorLabel(proposal)).toBe('Superuser (identity unavailable)');
+    expect(component.historyOutcome(proposal)).toBe('Applied');
+
+    const appliedProposal = { ...proposal, history_entry_type: 'proposal', status: 'APPROVED', decision: { outcome: 'APPLIED' } } as any;
+    expect(component.historyOutcome(appliedProposal)).toBe('Applied');
+    expect(component.historyOutcome({ ...appliedProposal, decision: { outcome: 'APPROVED' } } as never)).toBe('Approved');
+
+    component.individualHistory.set([proposal]);
+    const timelineEvent = component.governanceHistoryTimelineEvents()[0];
+    expect(timelineEvent.actor).toBe('Superuser (identity unavailable)');
+    expect(timelineEvent.target).toBe('Historical identity unavailable');
+    expect(timelineEvent.outcome).not.toContain('Historical identity unavailable');
   });
 
   it('opens Staff Permissions by default and isolates each tab panel', () => {
@@ -270,8 +302,8 @@ describe('PrivacyAdministrationPageComponent', () => {
     const matrix = fixture.nativeElement.querySelector('.permission-matrix');
     expect(matrix).not.toBeNull();
     expect(matrix.textContent).toContain('View contact information');
-    expect(matrix.textContent).toContain('CRM Administrator');
-    expect(matrix.textContent).toContain('CRM Manager');
+    expect(matrix.textContent).toContain('Administrator');
+    expect(matrix.textContent).toContain('Manager');
     expect(matrix.querySelectorAll('.permission-status').length).toBe(7 * 3);
     expect(matrix.querySelector('.permission-status--pending')).not.toBeNull();
     expect(matrix.querySelector('.permission-status--pending').getAttribute('aria-label')).toContain('pending enable by default');
@@ -318,5 +350,10 @@ describe('PrivacyAdministrationPageComponent', () => {
     expect(component.proposalProposedChange(removal)).toBe('Remove restriction');
     expect(component.proposalCurrentState(roleDefault)).toBe('Enabled by default');
     expect(component.proposalProposedChange(roleDefault)).toBe('Enable by default');
+  });
+  it('presents only one active CRM role and fails closed for conflicting active roles', () => {
+    expect(component.roleNames(['CRM_MANAGER'])).toBe('Manager');
+    expect(component.roleNames([])).toBe('No active role');
+    expect(component.roleNames(['CRM_MANAGER', 'CRM_VIEWER'])).toBe('Role integrity issue');
   });
 });

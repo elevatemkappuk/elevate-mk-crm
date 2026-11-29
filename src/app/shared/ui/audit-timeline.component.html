@@ -1,0 +1,55 @@
+@if (loading() && !loaded()) {
+  <app-state-message [title]="loadingTitle()" [message]="loadingMessage()" />
+} @else if (errorMessage()) {
+  <app-state-message title="Audit history could not be loaded" [message]="errorMessage()!" tone="error">
+    <button type="button" class="crm-button crm-button--secondary" (click)="retryRequested.emit()">Retry</button>
+  </app-state-message>
+} @else {
+  @if (!events().length) {
+    <app-state-message [message]="emptyMessage()" />
+  } @else {
+    <div class="audit-timeline" aria-live="polite">
+      @for (group of groups(); track group.date) {
+        <section class="audit-day" [attr.aria-labelledby]="'audit-day-' + group.date">
+          <h3 [id]="'audit-day-' + group.date">{{ group.label }}</h3>
+          <ol class="audit-list">
+            @for (event of group.events; track event.id) {
+              <li class="audit-item">
+                <article class="audit-event" [class.audit-event--selectable]="selectable()" [attr.tabindex]="selectable() ? 0 : null" [attr.role]="selectable() ? 'button' : null" (click)="selectable() && eventSelected.emit(event)" (keydown.enter)="selectable() && eventSelected.emit(event)" (keydown.space)="selectable() && eventSelected.emit(event); $event.preventDefault()">
+                  <span class="audit-marker audit-marker--{{ event.tone || 'info' }}" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="event.icon_path || 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2'" /></svg>
+                  </span>
+                  <div class="audit-event__body">
+                    <p class="audit-event__title"><strong>{{ event.title }}</strong></p>
+                    <div class="audit-event__meta">
+                      <small>{{ dateTime(event.occurred_at) }}</small>
+                      <small><span class="audit-event__meta-label">Actor:</span> {{ event.actor }}</small>
+                      @if (event.target) { <small><span class="audit-event__meta-label">Target:</span> {{ event.target }}</small> }
+                    </div>
+                    @if (event.reason) { <p class="audit-reason">{{ event.reason }}</p> }
+                    @if (event.outcome) { <span class="audit-outcome">{{ event.outcome }}</span> }
+                    @if (event.changes?.length) {
+                      <dl class="audit-changes">
+                        @for (change of event.changes; track change.label) {
+                          <div><dt>{{ change.label }}</dt><dd>@if (change.from !== undefined && change.to !== undefined) { {{ change.from }} <span aria-hidden="true">→</span> {{ change.to }} } @else if (change.to !== undefined) { {{ change.to }} }</dd></div>
+                        }
+                      </dl>
+                    }
+                  </div>
+                </article>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+    </div>
+  }
+  @if (loading() && loaded()) { <p class="audit-supporting-copy">{{ refreshingMessage() }}</p> }
+  @if (hasNextPage() || hasPreviousPage()) {
+    <div class="audit-pagination">
+      <button type="button" class="crm-button crm-button--secondary" [disabled]="!hasPreviousPage() || loading()" (click)="previousPageRequested.emit()">Previous</button>
+      <p>Showing newest recorded events first.</p>
+      <button type="button" class="crm-button crm-button--secondary" [disabled]="!hasNextPage() || loading()" (click)="nextPageRequested.emit()">Next</button>
+    </div>
+  }
+}

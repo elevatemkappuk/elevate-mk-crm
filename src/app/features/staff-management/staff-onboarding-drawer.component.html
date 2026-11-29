@@ -1,0 +1,17 @@
+<app-crm-drawer title="Invite staff member" description="Create a new Staff identity and send a secure invitation." [busy]="busy()" [dirty]="dirty()" (closed)="close()">
+  <div class="onboarding-body">
+    <p class="notice">This email is used initially for the Person contact, Staff sign-in and secure invitation delivery. These fields remain independently managed after onboarding.</p>
+    <app-person-form [drawer]="true" [member]="false" sectionTitle="Personal information" [showActions]="false" [contactEmailRequired]="true" (edited)="personChanged()" (submitted)="captureNewPerson($event)" />
+    <section class="field-group" aria-labelledby="account-access-heading">
+      <h3 id="account-access-heading">Account &amp; access</h3>
+      <div class="access-fields">
+        <fieldset class="role-options"><legend>Staff role <span class="required">Required</span></legend>@for (role of roles(); track role.code) { <label class="crm-selection-card" [class.selected]="form.controls.role_code.value === role.code"><input type="radio" [value]="role.code" [formControl]="form.controls.role_code" /><span><strong>{{ roleLabel(role.code) }}</strong><small>{{ role.code === 'CRM_ADMIN' ? 'Requires independent Administrator approval.' : role.code === 'CRM_MANAGER' ? 'Manage assigned CRM operations.' : 'View permitted CRM information.' }}</small></span></label> }</fieldset>
+        @if (isAdministratorSelected()) { <label class="crm-label reason-field" for="onboarding-reason">Administrator access reason <span class="required">Required</span><textarea class="crm-control" id="onboarding-reason" rows="4" [formControl]="form.controls.reason" placeholder="Explain the administrative reason for this request."></textarea>@if (form.controls.reason.invalid && (form.controls.reason.touched || form.controls.reason.dirty)) { <small class="field-error">Provide an Administrator onboarding reason.</small> }</label> }
+      </div>
+      @if (form.controls.role_code.value === 'CRM_ADMIN') { <p class="notice">Administrator access requires independent approval before an invitation can activate Staff access.</p> }
+    </section>
+    @if (error()) { <app-state-message title="Onboarding unavailable" [message]="error()!" tone="error" /> }
+    @if (result(); as validation) { @if (validation.conflict) { <section class="conflict" aria-live="assertive"><h3>Staff identity needs review</h3><p>{{ validation.conflict.detail }}</p></section> } @else if (validation.eligible && submitted()) { <section class="result" aria-live="polite"><h3>{{ validation.administrator_approval_required ? 'Approval requested' : 'Invitation sent' }}</h3><p>{{ validation.administrator_approval_required ? 'The Administrator request is awaiting independent approval.' : 'The secure invitation email has been queued. Staff access remains pending acceptance.' }}</p></section> } }
+  </div>
+  <div drawerFooter class="drawer-actions"><button type="button" class="crm-form-button crm-form-button--secondary" [disabled]="busy()" (click)="close()">Cancel</button><button type="button" class="crm-form-button crm-form-button--primary" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="validate()">{{ submitting() ? 'Submitting...' : validating() ? 'Validating...' : form.controls.role_code.value === 'CRM_ADMIN' ? 'Request approval' : 'Send invitation' }}</button></div>
+</app-crm-drawer>

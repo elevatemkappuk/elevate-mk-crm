@@ -8,8 +8,11 @@ import {
   moderationGuard,
   privacyAdministrationGuard,
   legalHoldGuard,
+  staffManagementGuard,
 } from './core/guards/auth.guards';
 export const routes: Routes = [
+  { path: 'staff/invitation/accept', loadComponent: () => import('./features/staff-management/staff-invitation-accept-page.component').then(m => m.StaffInvitationAcceptPageComponent) },
+  { path: 'staff/email-change/verify/:requestId/:token', loadComponent: () => import('./features/auth/staff-email-change-verification-page.component').then(m => m.StaffEmailChangeVerificationPageComponent) },
   {
     path: 'login',
     loadComponent: () => import('./features/auth/login-page.component').then((module) => module.LoginPageComponent),
@@ -77,6 +80,18 @@ export const routes: Routes = [
       {
         path: 'people/:id',
         loadComponent: () => import('./features/people/person-detail-page.component').then((module) => module.PersonDetailPageComponent),
+      },
+      {
+        path: 'staff-management',
+        canActivate: [staffManagementGuard],
+        loadComponent: () => import('./features/staff-management/staff-management-workspace.component').then(m => m.StaffManagementWorkspaceComponent),
+        children: [
+          { path: '', pathMatch: 'full', loadComponent: () => import('./features/staff-management/staff-directory-page.component').then(m => m.StaffDirectoryPageComponent) },
+          { path: 'invitations', loadComponent: () => import('./features/staff-management/staff-invitations-page.component').then(m => m.StaffInvitationsPageComponent) },
+          { path: 'approvals', loadComponent: () => import('./features/staff-management/administrator-proposals-page.component').then(m => m.AdministratorProposalsPageComponent) },
+          { path: 'administrator-approvals', loadComponent: () => import('./features/staff-management/administrator-proposals-page.component').then(m => m.AdministratorProposalsPageComponent) },
+          { path: ':id', loadComponent: () => import('./features/staff-management/staff-detail-page.component').then(m => m.StaffDetailPageComponent) },
+        ],
       },
       {
         path: 'administration',

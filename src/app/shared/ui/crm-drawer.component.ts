@@ -67,7 +67,9 @@ export class CrmDrawerComponent implements OnDestroy {
 
   constructor() {
     afterNextRender(() => {
-      this.dialog().nativeElement.showModal();
+      this.dialog().nativeElement.showModal?.();
+      const body = this.dialog().nativeElement.querySelector<HTMLElement>('.body');
+      body?.scrollTo?.({ top: 0 });
       this.document.body.style.overflow = 'hidden';
       this.dialog().nativeElement.querySelector<HTMLElement>('h2')?.focus();
     });
@@ -91,7 +93,7 @@ export class CrmDrawerComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.dialog().nativeElement.close();
+    this.dialog().nativeElement.close?.();
     this.document.body.style.overflow = this.previousOverflow;
     // Restore after nested confirmation components have finished their cleanup.
     queueMicrotask(() => { if (this.previousFocus?.isConnected) this.previousFocus.focus(); });

@@ -1,0 +1,17 @@
+<app-crm-section-card title="Audit History">
+  <app-audit-timeline
+    [events]="timelineEvents()"
+    [loading]="loading()"
+    [loaded]="loaded()"
+    [errorMessage]="errorMessage()"
+    emptyMessage="No audit history recorded."
+    loadingTitle="Loading audit history"
+    loadingMessage="Retrieving recorded audit history for this person."
+    (retryRequested)="retry()"
+    [hasNextPage]="hasNextPage()"
+    [hasPreviousPage]="hasPreviousPage()"
+    (nextPageRequested)="goToNextPage()"
+    (previousPageRequested)="goToPreviousPage()"
+  />
+  @if (count()) { <p class="audit-supporting-copy">{{ countLabel() }}</p> }
+</app-crm-section-card>
