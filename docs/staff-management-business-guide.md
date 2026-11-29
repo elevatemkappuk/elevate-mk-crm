@@ -1,12 +1,12 @@
 # Staff Management V1 — Business Guide
 
-Status: **Directory/detail, governance, role changes, staff-access lifecycle and invitation acceptance implemented; runtime verification pending**
+Status: **Directory/detail, governance, role changes, staff-access lifecycle and invitation acceptance implemented; CRM verification complete, cross-platform/runtime verification pending**
 
 This guide describes the Staff Management capability for authorized Elevate MK
 administrators. The unified workspace provides Staff, Invitations and
 Administrator Approvals tabs. Invitation-backed onboarding, Administrator approvals, direct
 role changes, staff-access deactivation and reactivation are available;
-runtime verification remains pending. Invitation lifecycle status and email
+cross-platform runtime verification remains pending. Invitation lifecycle status and email
 delivery status are presented separately; resend and cancellation are available
 only where the backend authorizes them.
 
@@ -41,7 +41,9 @@ Staff Management will preserve the following rules:
 8. CRM Administrator authority requires two distinct administrators.
 9. Administrators cannot use Staff Management to perform prohibited actions on themselves.
 10. Staff access deactivation is separate from disabling the User account.
-11. Reactivation requires a new invitation and current permission review.
+11. Former Staff with an eligible previously activated account can restore Viewer
+    or Manager access immediately; Administrator reactivation still requires
+    independent approval. First-time onboarding remains invitation-backed.
 12. Privacy grants suspended during deactivation do not automatically return.
 13. New Staff onboarding starts both the login email and Person contact email
     from one required submitted address; after creation they remain separate
@@ -82,7 +84,7 @@ The CRM provides:
 - existing-account authentication followed by invitation acceptance;
 - backend-authorized role changes between Manager and Viewer;
 - staff-access deactivation without account disablement;
-- Manager/Viewer reactivation invitations and Administrator reactivation proposals.
+- immediate eligible Manager/Viewer reactivation and Administrator reactivation proposals.
 
 Staff Detail is a tabbed management profile. Overview presents the Staff and
 linked Person identity while clearly separating login and contact email. Privacy
@@ -94,12 +96,7 @@ are grouped in one menu and remain governed by backend eligibility.
 
 The following remain unavailable:
 - existing Person selection and account reuse during new onboarding;
-- invitation and delivery recovery controls;
-- separate account disablement and enablement;
-- password recovery request;
-- verified login-email change;
-- privacy capability summary;
-- lifecycle audit history.
+- invitation and delivery recovery controls.
 
 Remaining unavailable workflows are approved future functionality, not current
 operating instructions.

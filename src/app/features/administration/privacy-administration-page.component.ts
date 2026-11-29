@@ -662,13 +662,14 @@ export class PrivacyAdministrationPageComponent {
   }
 
   historyOutcome(proposal: GovernanceProposal): string {
-    if (this.isAppliedHistoryEntry(proposal)) return 'Applied';
-    if (proposal.status === 'APPROVED') return 'Approved';
-    if (proposal.status === 'REJECTED') return 'Rejected';
-    if (proposal.status === 'CANCELLED') return 'Cancelled';
-    if (proposal.status === 'EXPIRED') return 'Expired';
-    if (proposal.status === 'INVALIDATED') return 'Invalidated';
-    return formatAuditOutcome(proposal.status) ?? 'Recorded';
+    const outcome = this.isAppliedHistoryEntry(proposal) ? 'Applied'
+      : proposal.status === 'APPROVED' ? 'Approved'
+      : proposal.status === 'REJECTED' ? 'Rejected'
+      : proposal.status === 'CANCELLED' ? 'Cancelled'
+      : proposal.status === 'EXPIRED' ? 'Expired'
+      : proposal.status === 'INVALIDATED' ? 'Invalidated'
+      : formatAuditOutcome(proposal.status) ?? 'Recorded';
+    return proposal.role_code ? `${this.roleName(proposal.role_code)} - ${outcome}` : outcome;
   }
 
   historyOutcomeClass(proposal: GovernanceProposal): string {

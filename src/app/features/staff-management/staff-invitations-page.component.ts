@@ -37,7 +37,7 @@ export class StaffInvitationsPageComponent {
   readonly reason = signal('');
   readonly saving = signal(false);
 
-  constructor() { this.service.refreshRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load()); this.load(); }
+  constructor() { this.service.refreshRequested?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load()); this.load(); }
 
   load(): void {
     this.loading.set(true); this.error.set(null);

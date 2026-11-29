@@ -1,6 +1,6 @@
 # Staff Management V1
 
-Status: **Directory/detail, onboarding governance, invitation management and acceptance implemented; runtime verification pending**
+Status: **Implemented; CRM regression and production-build verification complete; browser/deployment verification pending**
 
 This document is the CRM repository's living guide to the Staff Management
 experience. The Django API remains authoritative for identity,
@@ -16,7 +16,7 @@ Administrator Approvals tabs. The directory, detail, onboarding submission, Admi
 approval queue, role changes, staff-access deactivation, reactivation,
 invitation management and public invitation acceptance are implemented.
 Invitation delivery remains durable and backend-authoritative;
-runtime verification is pending final hardening. The Invitations tab consumes
+runtime verification outside the CRM test/build boundary remains pending. The Invitations tab consumes
 `GET /api/v1/staff/invitations/` with server-side search and lifecycle/delivery
 filters. It keeps invitation status distinct from email delivery status and
 uses backend-provided action eligibility for resend and cancellation. Raw tokens
@@ -158,9 +158,9 @@ stage does not expose those self-service workflows.
 Implemented contracts include:
 
 ```text
-/administration/staff
-/administration/staff/:id
-/administration/staff/approvals
+ /staff-management
+ /staff-management/:id
+ /staff-management/approvals
 /staff/invitation/accept?invitation=<id>&token=<credential>
 ```
 

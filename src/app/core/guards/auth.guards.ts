@@ -33,7 +33,7 @@ export const staffAccessGuard: CanActivateFn = (_route, state) => {
   }
 
   if (auth.hasStaffAccess()) return true;
-  if (state.url.startsWith('/staff-management') && hasStaffManagementAccess(user)) return true;
+  if ((state?.url ?? '').startsWith('/staff-management') && hasStaffManagementAccess(user)) return true;
   return hasStaffManagementAccess(user) ? redirectTo('/staff-management') : redirectTo('/access-denied');
 };
 

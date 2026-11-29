@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService, StaffDirectoryQuery } from '../../core/staff-management/staff-management.service';
@@ -32,7 +32,7 @@ export class StaffDirectoryPageComponent {
 
   constructor() {
     this.queryChanges.pipe(
-      debounceTime(250), distinctUntilChanged((left, right) => JSON.stringify(left) === JSON.stringify(right)),
+      distinctUntilChanged((left, right) => JSON.stringify(left) === JSON.stringify(right)),
       tap(() => { this.loading.set(true); this.error.set(null); }),
       switchMap(query => this.service.list(query).pipe(catchError(() => { this.error.set('Staff directory could not be loaded.'); return of(null); }))),
       takeUntilDestroyed(this.destroyRef),
@@ -43,7 +43,7 @@ export class StaffDirectoryPageComponent {
       this.hasNext.set(Boolean(response.next)); this.hasPrevious.set(Boolean(response.previous));
       this.page.set(this.query().page ?? 1);
     });
-    this.service.refreshRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+    this.service.refreshRequested?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
     this.load();
   }
 

@@ -255,8 +255,9 @@ describe('app routes', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/staff-management/administrator-approvals');
 
-    const request = httpTesting.expectOne('http://localhost:8000/api/v1/staff/administrator-proposals/');
+    const request = httpTesting.expectOne((candidate) => candidate.url === 'http://localhost:8000/api/v1/staff/administrator-proposals/');
     request.flush({ count: 0, next: null, previous: null, results: [] });
+    httpTesting.match((candidate) => candidate.url === 'http://localhost:8000/api/v1/staff/directory/').forEach((directoryRequest) => directoryRequest.flush({ count: 0, next: null, previous: null, results: [] }));
     await stabilize(harness);
 
     expect(router.url).toBe('/staff-management/administrator-approvals');
