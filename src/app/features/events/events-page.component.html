@@ -6,6 +6,7 @@
       <p class="crm-page-heading__description">Create, schedule and manage the published event calendar.</p>
     </div>
     <div class="crm-actions">
+      @if (canRead()) { <a class="crm-button crm-button--secondary" routerLink="/event-series">Event Series</a> }
       @if (canCreate()) { <a class="crm-button crm-button--brand" routerLink="/events/new">Create event</a> }
     </div>
   </header>

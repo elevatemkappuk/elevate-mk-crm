@@ -1,0 +1,10 @@
+:host { display: block; }
+.page { display: grid; gap: var(--crm-space-5); }
+.eyebrow { margin: 0 0 var(--crm-space-2); color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.crm-page-heading__description { margin: 0; }
+.crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
+.crm-table th, .crm-table td { vertical-align: middle; }
+.crm-table th[scope="row"] { min-width: 16rem; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+.crm-table th[scope="row"] a { color: var(--crm-action); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@media (max-width: 680px) { .crm-actions { width: 100%; } .crm-actions .crm-button { flex: 1 1 100%; } }

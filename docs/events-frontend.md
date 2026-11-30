@@ -1,6 +1,9 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Implemented in source; production build verified, component tests blocked by the local runner.**
+Status: **Implemented in the committed reference; current working-tree
+workflow changes are unverified.** Historical production build evidence exists,
+but component tests and current runtime verification remain unverified. The
+committed CRM baseline is `3882104`.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
 records the CRM client surface and its current integration limits.
@@ -21,9 +24,29 @@ The committed CRM Events work adds:
 - detail actions for publish/unpublish and archive/restore when the backend
   capability projection permits them, plus loading/error feedback.
 
-The current uncommitted CRM worktree additionally adds Events capability codes
-to the client allowlist and types, service methods for deletion, publication
+The current committed CRM head also provides Events capability codes in the
+client allowlist and types, plus service methods for deletion, publication
 schedules, event media, series, recurrence preview, and occurrence generation.
+
+The current uncommitted CRM worktree additionally adds `/event-series`,
+`/event-series/new`, and `/event-series/:id` routes with list, create, preview,
+and occurrence-generation pages. These are source-inspected **Unverified**
+workflow work, not part of the committed baseline. The same worktree also has
+uncommitted Event detail-page changes, so it is not an accepted build baseline
+until the CRM owner reconciles and validates the change.
+
+The detail workflow currently provides:
+
+- publish/unpublish, cancel, postpone, archive, and restore confirmations;
+- eligible never-published draft deletion with the API confirmation text;
+- publication schedule creation, listing, and cancellation for pending or
+  failed schedules, using a client-generated idempotency key;
+- event media listing, upload or YouTube/Vimeo reference creation, and removal;
+- service-level media metadata update support, but no user-facing metadata edit
+  controls in the current detail template.
+
+These client checks only control presentation. The API session and capability
+boundary remains authoritative.
 
 ## Current integration state
 
@@ -38,21 +61,24 @@ types. The API `0013_events_capabilities` migration seeds the event
 capabilities and role defaults; runtime projection authorization coverage
 remains outstanding.
 
-The current CRM worktree modifies the Events list, write, and detail files but
-does not add a series route or series page. The current completion pass ran
-`npm run build` successfully with existing CSS budget warnings; the component
-test runner was blocked by local `spawn EPERM`.
+The committed CRM head contains the Events list, write, and detail files but
+does not add a series route or series page. The previous Stage 1 handoff records
+`npm run build` as successful with existing CSS budget warnings and the
+component test runner as blocked by local `spawn EPERM`; this documentation
+review did not rerun either command.
 
 ## Scope limits
 
-The CRM client does not currently provide a verified workflow for:
+The committed CRM reference does not currently provide a workflow for:
 
-- series creation/editing, recurrence preview, excluded occurrences, or
-  occurrence generation;
-- publication scheduling and cancellation;
-- media upload, metadata editing, removal, or delivery;
-- cancellation/postponement, deletion, taxonomy, venue, or online-access
-  administration screens;
+- series editing or excluded-occurrence management; the uncommitted worktree
+  adds series creation, preview, and occurrence-generation pages, but those
+  pages remain unverified and unaccepted;
+- media metadata editing; the service method exists, but the current template
+  has no edit controls;
+- media delivery; the workspace deliberately exposes no consumer delivery URL;
+- taxonomy or reusable-venue administration screens;
+- online-access administration beyond the capability-aware event form;
 - consumer/public event views, Community/Mobile integration, registration,
   ticketing, attendance, or payments.
 
@@ -63,15 +89,16 @@ Client-side hiding must not be documented or relied upon as authorization.
 
 - Source review covered `src/app/core/events/`, `src/app/features/events/`,
   `src/app/app.routes.ts`, the CRM shell, and staff-access projection code.
-- CRM Events implementation commits are `e156bbb` and `b39cb3f`.
+- CRM Events implementation baseline is commit `3882104`, including the
+  earlier Events commits `e156bbb` and `b39cb3f`.
 - The previous Stage 1 handoff records `npm run build` as passed on 30 November
-  2026 with existing CSS budget warnings; the current worktree requires a new
-  build after the missing/deleted components are resolved.
+  2026 with existing CSS budget warnings; this documentation review did not
+  rerun the build.
 - Events component specs exist but have not been executed. No browser UAT or
   independent Frontend/QA/OWASP sign-off is available in the reviewed
   workspace evidence.
 
-Cross-repository acceptance remains blocked by the API read-authorization and
-series online-field discrepancies documented in the API Events verification
-record, the incomplete CRM working tree, and the unverified capability
-projection compatibility.
+Cross-repository acceptance remains blocked by changing API route source,
+unverified uncommitted series pages, unexecuted
+API authorization and series online-field coverage, missing CRM media metadata
+controls, and unverified capability-projection compatibility.

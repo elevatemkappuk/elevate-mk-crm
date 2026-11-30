@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -74,16 +75,28 @@ export class EventDetailPageComponent {
   constructor() { this.load(); }
 
   load(): void {
+    if (!Number.isInteger(this.id) || this.id < 1) {
+      this.loading.set(false);
+      this.error.set('The event URL is invalid.');
+      return;
+    }
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
-    forkJoin({ event: this.service.get(this.id), media: this.service.listMedia(this.id), schedules: this.service.listSchedules(this.id) })
+    forkJoin({
+      event: this.service.get(this.id),
+      media: this.service.listMedia(this.id).pipe(catchError(() => { this.operationError.set('Event media could not be loaded; the event itself remains available.'); return of([] as EventMedia[]); })),
+      schedules: this.service.listSchedules(this.id).pipe(catchError(() => { this.operationError.set('Publication schedules could not be loaded; the event itself remains available.'); return of([] as PublicationSchedule[]); })),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
           this.event.set(result.event); this.media.set(result.media); this.schedules.set(result.schedules);
           this.mediaDrafts.set(Object.fromEntries(result.media.map(item => [item.id, this.toDraft(item)])));
           this.loading.set(false);
         },
-        error: () => { this.error.set('The event details could not be loaded.'); this.loading.set(false); },
+        error: (error: HttpErrorResponse) => {
+          this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.');
+          this.loading.set(false);
+        },
       });
   }
 
@@ -126,7 +139,13 @@ export class EventDetailPageComponent {
     if (!this.canPublish() || this.scheduleForm.invalid || this.saving()) { this.scheduleForm.markAllAsTouched(); return; }
     this.saving.set(true); this.operationError.set(null);
     const raw = this.scheduleForm.getRawValue();
-    this.service.schedulePublication(this.id, raw.action, raw.execute_at, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const executeAt = this.toIso(raw.execute_at);
+    if (!executeAt) {
+      this.saving.set(false);
+      this.operationError.set('Enter a valid future date and time for the publication schedule.');
+      return;
+    }
+    this.service.schedulePublication(this.id, raw.action, executeAt, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.saving.set(false); this.scheduleForm.reset({ action: raw.action, execute_at: '' }); this.toast.success('Publication scheduled'); this.load(); },
       error: () => { this.saving.set(false); this.operationError.set('The publication schedule could not be saved.'); },
     });
@@ -140,6 +159,9 @@ export class EventDetailPageComponent {
     const file = this.selectedFile();
     if (raw.source_type === 'UPLOAD' && !file) { this.mediaError.set('Choose a file to upload.'); return; }
     if (raw.source_type === 'EXTERNAL' && !raw.external_video_id.trim()) { this.mediaError.set('Enter a YouTube or Vimeo video reference.'); return; }
+    if (raw.source_type === 'EXTERNAL' && raw.media_kind !== 'VIDEO') { this.mediaError.set('External media must be a video.'); return; }
+    if (raw.source_type === 'EXTERNAL' && !['YOUTUBE', 'VIMEO'].includes(raw.external_provider)) { this.mediaError.set('Choose YouTube or Vimeo for an external video.'); return; }
+    if (raw.source_type === 'UPLOAD' && raw.purpose === 'COVER' && raw.media_kind !== 'IMAGE') { this.mediaError.set('A cover must be an uploaded image.'); return; }
     this.mediaSaving.set(true); this.mediaError.set(null);
     this.service.addMedia(this.id, { file: raw.source_type === 'UPLOAD' ? file ?? undefined : undefined, purpose: raw.purpose, media_kind: raw.media_kind, title: raw.title, caption: raw.caption, alt_text: raw.alt_text, access_mode: raw.access_mode, external_provider: raw.external_provider, external_video_id: raw.external_video_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.mediaSaving.set(false); this.selectedFile.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
@@ -171,4 +193,8 @@ export class EventDetailPageComponent {
   private toDraft(item: EventMedia): MediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
   private isDeletableDraft(item: EventRecord | null): boolean { return !!item && !item.is_archived && item.status === 'SCHEDULED' && item.publication_status === 'UNPUBLISHED' && !item.first_published_at; }
   private idempotencyKey(): string { return globalThis.crypto?.randomUUID?.() ?? `crm-${this.id}-${Date.now()}`; }
+  private toIso(value: string): string | null {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
 }

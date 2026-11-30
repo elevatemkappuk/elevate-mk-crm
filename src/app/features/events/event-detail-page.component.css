@@ -12,6 +12,8 @@ dt { color: var(--crm-text-muted); font-size: var(--crm-font-sm); } dd { margin:
 .schedule-item, .media-item { display: flex; justify-content: space-between; align-items: center; gap: var(--crm-space-4); padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); }
 .schedule-item span, .media-item > div:first-child { display: grid; gap: var(--crm-space-1); min-width: 0; } .schedule-item small, .media-item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); } .media-item p { margin: var(--crm-space-1) 0 0; color: var(--crm-text-secondary); }
 .media-form { display: grid; gap: var(--crm-space-4); margin-top: var(--crm-space-4); padding-top: var(--crm-space-4); border-top: 1px solid var(--crm-border); } .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); } .crm-field--wide { grid-column: 1 / -1; }
+.media-summary { display: grid; gap: var(--crm-space-1); min-width: 0; } .media-summary small { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.media-editor { display: grid; gap: var(--crm-space-3); width: min(100%, 42rem); } .media-actions { justify-content: flex-end; }
 .crm-error { margin: 0; }
 @media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
 @media (max-width: 680px) { .detail-list, .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } .schedule-item, .media-item { align-items: flex-start; flex-direction: column; } .inline-form .crm-field, .inline-form .crm-button { width: 100%; } .crm-actions .crm-button, .media-actions .crm-button { flex: 1 1 100%; } }

@@ -1,0 +1,42 @@
+<section class="crm-page page">
+  <header class="crm-page-heading">
+    <div class="crm-page-heading__copy">
+      <p class="eyebrow">Events</p>
+      <h1 class="crm-page-heading__title">Event Series</h1>
+      <p class="crm-page-heading__description">Build recurring event schedules and apply their upcoming occurrences.</p>
+    </div>
+    <div class="crm-actions">
+      <a class="crm-button crm-button--secondary" routerLink="/events">Back to events</a>
+      @if (canManage()) { <a class="crm-button crm-button--brand" routerLink="/event-series/new">Create series</a> }
+    </div>
+  </header>
+
+  @if (loading()) {
+    <app-state-message title="Loading Event Series" message="Retrieving recurring schedules..." />
+  } @else if (error()) {
+    <app-state-message tone="error" title="Event Series unavailable" [message]="error() || ''">
+      @if (canRead()) { <button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button> }
+    </app-state-message>
+  } @else if (!series().length) {
+    <app-state-message title="No Event Series yet" message="Create a series to preview and generate recurring event occurrences." />
+  } @else {
+    <app-crm-section-card title="Recurring schedules">
+      <div class="crm-table-wrap">
+        <table class="crm-table" aria-label="Event Series">
+          <caption class="visually-hidden">Recurring event schedules</caption>
+          <thead><tr><th scope="col">Series</th><th scope="col">First occurrence</th><th scope="col">Recurrence</th><th scope="col">Generation</th></tr></thead>
+          <tbody>
+            @for (item of series(); track item.id) {
+              <tr>
+                <th scope="row"><a class="crm-focusable" [routerLink]="['/event-series', item.id]">{{ item.title }}</a></th>
+                <td>{{ item.first_start_at | date:'medium' }}</td>
+                <td>{{ recurrenceLabel(item) }}</td>
+                <td>{{ item.generation_mode === 'FINITE' ? (item.generation_until | date:'mediumDate') : 'Rolling horizon' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-crm-section-card>
+  }
+</section>

@@ -100,7 +100,8 @@ export class StaffCrmShellPageComponent {
       icon: 'M4 5h16M4 12h16M4 19h16M8 5v14M16 5v14',
     }];
     if (this.staffAccess.hasCapability('EVENTS_READ')) {
-      items.push({ label: 'Events', path: '/events', group: 'Workspace', icon: 'M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Zm3 8h2m2 0h2m2 0h2m-8 4h2m2 0h2m2 0h2' });
+      items.push({ label: 'Events', path: '/events', group: 'Workspace', icon: 'M4 5h16v15H4z M8 3v4 M16 3v4 M4 9h16 M8 13h2 M12 13h2 M16 13h2 M8 17h2 M12 17h2' });
+      items.push({ label: 'Event Series', path: '/event-series', group: 'Workspace', icon: 'M4 6h16 M4 12h10 M4 18h16 M17 9v6 M14 12h6' });
     }
     items.push({ label: 'Campaigns', path: '/marketing/campaigns', group: 'Marketing', icon: 'M4 5h16v14H4zM8 9h8M8 13h5' });
     if (canManagePeople(this.auth.currentUser())) {

@@ -79,6 +79,10 @@ export interface EventSeries {
 
 export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active'>;
 
+export interface EventCategory { id: number; name: string; slug: string; description: string; is_active: boolean; }
+export interface EventTag { id: number; name: string; slug: string; is_active: boolean; }
+export interface Venue { id: number; name: string; address_line_1: string; address_line_2: string; town: string; postcode: string; country_code: string; directions: string; accessibility_information: string; is_active: boolean; }
+
 export interface RecurrenceOccurrence {
   occurrence_key: string;
   start_at: string;

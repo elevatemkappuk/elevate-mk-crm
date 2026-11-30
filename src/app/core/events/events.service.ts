@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
-import { EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventWriteRequest, PublicationSchedule, RecurrenceOccurrence } from './events.types';
+import { EventCategory, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -40,4 +40,11 @@ export class EventsService {
   createSeries(request: EventSeriesWriteRequest): Observable<EventSeries> { return this.http.post<EventSeries>(`${this.apiConfig.apiBaseUrl}/event-series/`, request); }
   recurrencePreview(seriesId: number): Observable<RecurrenceOccurrence[]> { return this.http.get<RecurrenceOccurrence[]>(`${this.apiConfig.apiBaseUrl}/event-series/${seriesId}/recurrence-preview/`); }
   generateOccurrences(seriesId: number, limit = 100): Observable<EventRecord[]> { return this.http.post<EventRecord[]>(`${this.apiConfig.apiBaseUrl}/event-series/${seriesId}/generate/`, { limit }); }
+  updateSeries(id: number, request: Partial<EventSeriesWriteRequest>): Observable<EventSeries> { return this.http.patch<EventSeries>(`${this.apiConfig.apiBaseUrl}/event-series/${id}/`, request); }
+  applyFutureSeriesUpdate(id: number, fromOccurrenceKey: string, changes: Record<string, unknown>, includeCustomized = false): Observable<{ updated_count: number; updated_event_ids: number[] }> {
+    return this.http.post<{ updated_count: number; updated_event_ids: number[] }>(`${this.apiConfig.apiBaseUrl}/event-series/${id}/future-update/`, { from_occurrence_key: fromOccurrenceKey, changes, include_customized: includeCustomized });
+  }
+  listCategories(): Observable<EventCategory[]> { return this.http.get<EventCategory[]>(`${this.apiConfig.apiBaseUrl}/event-categories/`); }
+  listTags(): Observable<EventTag[]> { return this.http.get<EventTag[]>(`${this.apiConfig.apiBaseUrl}/event-tags/`); }
+  listVenues(): Observable<Venue[]> { return this.http.get<Venue[]>(`${this.apiConfig.apiBaseUrl}/venues/`); }
 }
