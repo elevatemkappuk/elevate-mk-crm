@@ -1,0 +1,13 @@
+:host { display: block; }
+.verification-success { display: grid; justify-items: center; gap: var(--crm-space-4); color: var(--crm-success); text-align: center; }
+.verification-success svg { width: 4.5rem; height: 4.5rem; padding: 1rem; border-radius: 50%; background: var(--crm-success-surface); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.verification-success h1 { margin: var(--crm-space-2) 0 0; color: var(--crm-text-strong); font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.025em; }
+.verification-success p { margin: 0; color: var(--crm-text-secondary); line-height: 1.6; }
+.verification-success__supporting-text { font-size: 1.0625rem; }
+.verification-success__email { width: 100%; display: grid; gap: var(--crm-space-2); padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-sm); background: var(--crm-surface-subtle); text-align: left; }
+.verification-success__email strong { color: var(--crm-text-strong); overflow-wrap: anywhere; }
+.verification-readonly-field { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-sm); background: var(--crm-surface-subtle); color: var(--crm-text-strong); overflow-wrap: anywhere; }
+.verification-success__message { max-width: 28rem; }
+.verification-success .auth-submit { margin-top: var(--crm-space-2); }
+.verification-form { margin-top: var(--crm-space-5); }
+.verification-sign-in-link { justify-self: center; margin-top: calc(var(--crm-space-2) * -1); background: transparent; border: 0; padding-inline: var(--crm-space-2); cursor: pointer; font: inherit; }

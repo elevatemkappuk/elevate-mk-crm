@@ -1,0 +1,6 @@
+    .page { display:grid; gap:1rem; max-width:58rem; } .intro { color:#526f81; } .intro p,.error { margin:0; line-height:1.5; }
+    .error { padding:.85rem 1rem; border-radius:.75rem; background:#fff5f5; color:#9b1c1c; font-weight:600; }
+    .person-types { display:flex; flex-wrap:wrap; gap:.75rem; padding:0; margin:0 0 .5rem; border:0; min-width:0; }
+    legend { padding:0; margin-bottom:.75rem; font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+    .person-types .crm-selection-card { flex:1 1 12rem; }
+

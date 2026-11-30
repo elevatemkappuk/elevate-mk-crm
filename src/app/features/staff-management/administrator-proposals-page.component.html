@@ -1,0 +1,35 @@
+<main class="staff-page">
+  <header class="section-heading"><h2>Administrator approvals</h2><p>Review and manage requests for Administrator access.</p></header>
+  <div class="filters crm-filter-panel">
+    <label class="crm-label search-field">Search target<input class="crm-control" type="search" [(ngModel)]="query" (keyup.enter)="search()" /></label>
+    <label class="crm-label">Operation<select class="crm-control" [(ngModel)]="operation"><option value="">All operations</option><option value="ONBOARD">Onboard Administrator</option><option value="PROMOTE_EXISTING">Promote existing Staff</option></select></label>
+    <label class="crm-label">Status<select class="crm-control" [(ngModel)]="status"><option value="">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="EFFECTED">Completed</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option><option value="EXPIRED">Expired</option><option value="INVALIDATED">Invalidated</option></select></label>
+    <button class="crm-button crm-button--primary" type="button" (click)="search()" [disabled]="loading()">Search</button><button class="crm-button crm-button--secondary" type="button" (click)="clear()" [disabled]="loading()">Clear</button>
+  </div>
+  @if (loading()) { <app-state-message title="Loading proposals" message="Retrieving governance state." /> }
+  @else if (error()) { <app-state-message title="Proposals unavailable" [message]="error()!" tone="error" /> }
+  @else {
+    <div class="crm-table-wrap"><table class="crm-table"><caption class="visually-hidden">Administrator approvals</caption><thead><tr><th>Target</th><th>Operation</th><th>Requested role</th><th>Proposed</th><th>Status</th><th></th></tr></thead><tbody>
+      @for (proposal of proposals(); track proposal['public_id']) { <tr><td><span class="staff-row-select"><span class="avatar staff-avatar" aria-hidden="true">{{ initials(textValue(proposal['target_name'])) }}</span><strong>{{ proposal['target_name'] }}</strong></span></td><td>{{ operationLabel(proposal['operation']) }}</td><td>{{ proposal['requested_role'] }}</td><td>{{ proposal['created_at'] | date:'mediumDate' }}</td><td><app-status-badge [label]="statusLabel(proposal['status'])" [tone]="statusTone(proposal['status'])" /></td><td><button class="crm-button crm-button--quiet" type="button" (click)="select(proposal)">Review</button></td></tr> }
+      @empty { <tr><td colspan="6">No Administrator proposals.</td></tr> }
+    </tbody></table></div>
+    <nav class="crm-pagination" aria-label="Administrator approval pagination"><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasPrevious() || loading()" (click)="previousPage()">Previous</button><span>Page {{ page() }}</span><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasNext() || loading()" (click)="nextPage()">Next</button></nav>
+  }
+  @if (selected(); as proposal) {
+    <app-crm-drawer title="Administrator approval review" description="Review the request details and any permitted governance action." [busy]="saving()" (closed)="closeReview()">
+      <section class="approval-review" aria-labelledby="approval-review-title">
+        <h3 id="approval-review-title">Request details</h3>
+        <app-detail-list [items]="detailItems(proposal)" /><p class="review-status"><span>Status</span><app-status-badge [label]="statusLabel(proposal['status'])" [tone]="statusTone(proposal['status'])" /></p>
+        @if (isRequester(proposal) && proposal['status'] === 'PENDING') { <p class="review-guidance">You submitted this request. Another authorized Administrator must approve it; self-approval is not permitted.</p> }
+        @if (!isRequester(proposal) && proposal['permitted_actions']?.includes('approve')) { <p class="review-guidance">{{ approvalGuidance(proposal) }}</p> }
+        <section class="review-section" aria-labelledby="approval-reason-title"><h3 id="approval-reason-title">Administrative reason</h3><p>{{ textValue(proposal['reason']) }}</p></section>
+        <section class="review-section" aria-labelledby="decision-history-title"><h3 id="decision-history-title">Decision history</h3>@if (proposal['decision']; as decision) { <app-detail-list [items]="[{ label: 'Outcome', value: statusLabel(decision['outcome']) }, { label: 'Decision Administrator', value: actorName(decision['decided_by_id']) }, { label: 'Decision time', value: dateValue(decision['created_at']) }, { label: 'Decision reason', value: textValue(decision['reason']) }]" /> } @else { <p>No decision has been recorded.</p> }</section>
+        @if (action(); as pending) { <section class="review-section decision-reason" aria-labelledby="decision-reason-title"><h3 id="decision-reason-title">{{ pending.kind === 'reject' ? 'Reason for rejection' : 'Reason for cancellation' }}</h3><textarea class="crm-control" rows="4" required [ngModel]="reason()" (ngModelChange)="updateReason($event)" [attr.aria-invalid]="decisionError() ? 'true' : null" aria-describedby="decision-reason-help decision-reason-error" placeholder="Enter the mandatory decision reason"></textarea><p id="decision-reason-help" class="crm-help">This reason is recorded with the decision audit.</p>@if (decisionError()) { <p id="decision-reason-error" class="crm-error" role="alert">{{ decisionError() }}</p> }</section> }
+      </section>
+      <div drawerFooter class="approval-review-footer">
+        <button class="crm-button crm-button--secondary" type="button" [disabled]="saving()" (click)="closeReview()">Close</button>
+        <div class="crm-actions crm-actions--end">@if (action(); as pending) { <button class="crm-button" [class.crm-button--primary]="pending.kind === 'approve'" [class.crm-button--destructive-outline]="pending.kind !== 'approve'" type="button" (click)="confirm()" [disabled]="saving()">{{ pending.kind === 'approve' ? 'Approve request' : pending.kind === 'reject' ? 'Reject request' : 'Cancel request' }}</button> } @else { @for (allowed of orderedActions(proposal['permitted_actions']); track allowed) { <button class="crm-button" [class.crm-button--primary]="allowed === 'approve'" [class.crm-button--destructive-outline]="allowed === 'reject' || allowed === 'cancel'" type="button" (click)="begin(proposal, allowed)" [disabled]="saving()">{{ allowed === 'cancel' ? 'Cancel request' : allowed === 'approve' ? 'Approve request' : 'Reject request' }}</button> } }</div>
+      </div>
+    </app-crm-drawer>
+  }
+</main>

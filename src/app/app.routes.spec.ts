@@ -59,6 +59,9 @@ class MockAuthService {
   readonly authInitialized = this.initializedState.asReadonly();
   readonly hasStaffAccess = computed(() => (this.currentUser()?.staff_roles.length ?? 0) > 0);
   readonly isCrmAdmin = computed(() => this.canAccessAdministration(this.currentUser()));
+  readonly hasPrivacyAdministration = () => false;
+  readonly hasPrivacyAuditRead = () => false;
+  readonly hasLegalHoldAdministration = () => false;
 
   logout = () => of(void 0);
 
@@ -229,6 +232,37 @@ describe('app routes', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Back to People');
     expect(harness.routeNativeElement?.textContent).toContain('Personal details');
     expect(harness.routeNativeElement?.textContent).toContain('Membership');
+  });
+
+  it('renders Staff Management inside the shared CRM shell', async () => {
+    auth.setUser(adminUser);
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/staff-management');
+
+    const request = httpTesting.expectOne((candidate) => candidate.url === 'http://localhost:8000/api/v1/staff/directory/');
+    request.flush({ count: 0, next: null, previous: null, results: [] });
+    await stabilize(harness);
+
+    expect(router.url).toBe('/staff-management');
+    expect(harness.routeNativeElement?.textContent).toContain('Staff CRM');
+    expect(harness.routeNativeElement?.textContent).toContain('Staff Management');
+  });
+
+  it('keeps the eligible staff-management exception inside the shell', async () => {
+    auth.setUser({ ...managerUser, staff_roles: [], access: { staff_management: true } });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/staff-management/administrator-approvals');
+
+    const request = httpTesting.expectOne((candidate) => candidate.url === 'http://localhost:8000/api/v1/staff/administrator-proposals/');
+    request.flush({ count: 0, next: null, previous: null, results: [] });
+    httpTesting.match((candidate) => candidate.url === 'http://localhost:8000/api/v1/staff/directory/').forEach((directoryRequest) => directoryRequest.flush({ count: 0, next: null, previous: null, results: [] }));
+    await stabilize(harness);
+
+    expect(router.url).toBe('/staff-management/administrator-approvals');
+    expect(harness.routeNativeElement?.textContent).toContain('Staff CRM');
+    expect(harness.routeNativeElement?.querySelector('.nav-link-active')?.textContent).toContain('Staff Management');
   });
 
   it('blocks direct administration navigation for non-admin staff', async () => {
