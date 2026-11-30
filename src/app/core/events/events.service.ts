@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
-import { EventRecord, EventWriteRequest } from './events.types';
+import { EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventWriteRequest, PublicationSchedule, RecurrenceOccurrence } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -15,7 +15,29 @@ export class EventsService {
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
   create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
   update(id: number, request: Partial<EventWriteRequest>): Observable<EventRecord> { return this.http.patch<EventRecord>(`${this.baseUrl}/${id}/`, request); }
+  delete(id: number, confirmationText = 'DELETE EVENT'): Observable<{ deleted: boolean; evidence_id: number }> {
+    return this.http.delete<{ deleted: boolean; evidence_id: number }>(`${this.baseUrl}/${id}/delete/`, { body: { confirmation_text: confirmationText } });
+  }
   transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
     return this.http.post<EventRecord>(`${this.baseUrl}/${id}/${action}/`, reason ? { reason } : {});
   }
+  listSchedules(id: number): Observable<PublicationSchedule[]> { return this.http.get<PublicationSchedule[]>(`${this.baseUrl}/${id}/publication-schedules/`); }
+  schedulePublication(id: number, action: 'PUBLISH' | 'UNPUBLISH', executeAt: string, idempotencyKey: string): Observable<PublicationSchedule> {
+    return this.http.post<PublicationSchedule>(`${this.baseUrl}/${id}/publication-schedules/`, { action, execute_at: executeAt, idempotency_key: idempotencyKey });
+  }
+  cancelSchedule(id: number, scheduleId: number): Observable<{ id: number; status: PublicationSchedule['status'] }> {
+    return this.http.post<{ id: number; status: PublicationSchedule['status'] }>(`${this.baseUrl}/${id}/publication-schedules/${scheduleId}/cancel/`, {});
+  }
+  listMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.baseUrl}/${id}/media/`); }
+  addMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
+    const body = new FormData();
+    Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') body.append(key, value instanceof File ? value : String(value)); });
+    return this.http.post<EventMedia>(`${this.baseUrl}/${id}/media/`, body);
+  }
+  updateMedia(id: number, mediaId: number, request: EventMediaUpdateRequest): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.baseUrl}/${id}/media/${mediaId}/`, request); }
+  removeMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.baseUrl}/${id}/media/${mediaId}/`); }
+  listSeries(): Observable<EventSeries[]> { return this.http.get<EventSeries[]>(`${this.apiConfig.apiBaseUrl}/event-series/`); }
+  createSeries(request: EventSeriesWriteRequest): Observable<EventSeries> { return this.http.post<EventSeries>(`${this.apiConfig.apiBaseUrl}/event-series/`, request); }
+  recurrencePreview(seriesId: number): Observable<RecurrenceOccurrence[]> { return this.http.get<RecurrenceOccurrence[]>(`${this.apiConfig.apiBaseUrl}/event-series/${seriesId}/recurrence-preview/`); }
+  generateOccurrences(seriesId: number, limit = 100): Observable<EventRecord[]> { return this.http.post<EventRecord[]>(`${this.apiConfig.apiBaseUrl}/event-series/${seriesId}/generate/`, { limit }); }
 }

@@ -7,15 +7,32 @@ export interface EventRecord {
   name: string;
   short_description: string;
   description_html: string;
+  slug?: string | null;
+  series: number | null;
+  series_occurrence_key?: string | null;
+  is_customized_occurrence?: boolean;
   start_at: string;
   end_at: string | null;
   timezone: string;
+  location_name?: string;
   format: 'IN_PERSON' | 'ONLINE';
+  venue_snapshot?: Record<string, unknown>;
+  online_platform?: string;
+  online_join_url?: string;
+  online_access_instructions?: string;
   visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
   status: EventStatus;
   publication_status: EventPublicationStatus;
+  first_published_at?: string | null;
+  publication_at?: string | null;
   is_archived: boolean;
+  cancelled_at?: string | null;
+  cancellation_reason?: string;
   venue: number | null;
+  category?: number | null;
+  tags?: number[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface EventWriteRequest {
@@ -25,6 +42,87 @@ export interface EventWriteRequest {
   start_at: string;
   end_at?: string | null;
   timezone: string;
+  location_name?: string;
   format: 'IN_PERSON' | 'ONLINE';
   visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
+  online_platform?: string;
+  online_join_url?: string;
+  online_access_instructions?: string;
+}
+
+export interface EventSeries {
+  id: number;
+  public_id: string;
+  title: string;
+  short_description: string;
+  description_html: string;
+  category: number | null;
+  tags: number[];
+  venue: number | null;
+  venue_snapshot: Record<string, unknown>;
+  format: 'IN_PERSON' | 'ONLINE';
+  online_platform: string;
+  online_join_url?: string;
+  online_access_instructions?: string;
+  visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
+  timezone: string;
+  first_start_at: string;
+  default_duration_minutes: number;
+  recurrence_rule: string;
+  generation_mode: 'FINITE' | 'ROLLING';
+  generation_until: string | null;
+  rolling_horizon_days: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active'>;
+
+export interface RecurrenceOccurrence {
+  occurrence_key: string;
+  start_at: string;
+  end_at: string;
+}
+
+export interface EventMedia {
+  id: number;
+  public_id: string;
+  event: number | null;
+  series: number | null;
+  purpose: 'COVER' | 'GALLERY' | 'RESOURCE';
+  media_kind: 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+  source_type: 'UPLOAD' | 'EXTERNAL';
+  external_provider: string;
+  external_video_id: string;
+  original_filename: string;
+  mime_type: string;
+  file_size: number | null;
+  title: string;
+  caption: string;
+  alt_text: string;
+  display_order: number;
+  access_mode: 'PUBLIC' | 'MEMBERS_ONLY' | 'REGISTERED_ATTENDEES' | 'INVITATION_ONLY' | 'STAFF_ONLY';
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EventMediaUpdateRequest {
+  title?: string;
+  caption?: string;
+  alt_text?: string;
+  access_mode?: EventMedia['access_mode'];
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export interface PublicationSchedule {
+  id: number;
+  action: 'PUBLISH' | 'UNPUBLISH';
+  execute_at: string;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED' | 'FAILED';
+  attempts: number;
+  processed_at: string | null;
+  last_error_code: string;
 }

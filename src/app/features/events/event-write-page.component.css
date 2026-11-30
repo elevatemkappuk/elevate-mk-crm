@@ -1,1 +1,12 @@
-:host { display: block; } .page { display: grid; gap: var(--crm-space-4); max-width: 64rem; } .heading { display: flex; justify-content: space-between; gap: 1rem; align-items: end; } h1, p { margin: 0; } h1 { color: var(--crm-text-strong); } .eyebrow { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: 700; text-transform: uppercase; } .intro { margin-top: .45rem; color: var(--crm-text-secondary); } .form-card { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); } label { display: grid; gap: .35rem; color: var(--crm-text-strong); font-weight: 700; } input, textarea, select { width: 100%; box-sizing: border-box; padding: .65rem .7rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); color: var(--crm-text-strong); font: inherit; } small { color: var(--crm-text-muted); font-weight: 400; } .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } .actions { display: flex; justify-content: end; align-items: center; gap: 1rem; padding-top: .5rem; } .error { padding: .8rem 1rem; color: var(--crm-error); border: 1px solid var(--crm-error); border-radius: var(--crm-radius-md); } @media (max-width: 700px) { .heading { align-items: start; flex-direction: column; } .form-grid { grid-template-columns: 1fr; } }
+:host { display: block; }
+.page { display: grid; gap: var(--crm-space-5); max-width: var(--crm-width-content); }
+.eyebrow { margin: 0 0 var(--crm-space-2); color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.crm-page-heading__description { margin: 0; }
+.form-card { display: grid; gap: var(--crm-space-5); padding: var(--crm-space-5); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-sm); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); }
+.crm-field--wide { grid-column: 1 / -1; }
+.online-fields { display: grid; gap: var(--crm-space-4); margin: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
+.online-fields legend { padding: 0 var(--crm-space-2); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+.crm-error { margin: 0; }
+.crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
+@media (max-width: 680px) { .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } .crm-actions .crm-button { flex: 1 1 100%; } }

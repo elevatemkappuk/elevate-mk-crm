@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 
 import { AuthService } from '../../core/auth/auth.service';
 import { canManagePeople } from '../../core/auth/auth-access';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
 
 interface NavigationItem {
   label: string;
@@ -78,6 +79,7 @@ interface NavigationItem {
 })
 export class StaffCrmShellPageComponent {
   readonly auth = inject(AuthService);
+  private readonly staffAccess = inject(StaffAccessService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -97,6 +99,9 @@ export class StaffCrmShellPageComponent {
       label: 'Audience Preview', path: '/marketing/audience-preview', group: 'Marketing',
       icon: 'M4 5h16M4 12h16M4 19h16M8 5v14M16 5v14',
     }];
+    if (this.staffAccess.hasCapability('EVENTS_READ')) {
+      items.push({ label: 'Events', path: '/events', group: 'Workspace', icon: 'M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Zm3 8h2m2 0h2m2 0h2m-8 4h2m2 0h2m2 0h2' });
+    }
     items.push({ label: 'Campaigns', path: '/marketing/campaigns', group: 'Marketing', icon: 'M4 5h16v14H4zM8 9h8M8 13h5' });
     if (canManagePeople(this.auth.currentUser())) {
       items.push({ label: 'Moderation', path: '/moderation', group: 'Management', icon: 'M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Zm0 5v4m0 3h.01' });

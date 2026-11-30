@@ -1,19 +1,174 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventRecord } from '../../core/events/events.types';
+import { EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { StateMessageComponent } from '../../shared/ui/state-message.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { ToastService } from '../../shared/ui/toast.service';
 
-@Component({ selector: 'app-event-detail-page', imports: [CommonModule, RouterLink], templateUrl: './event-detail-page.component.html', styleUrl: './event-detail-page.component.css' })
+type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
+
+interface MediaDraft { title: string; caption: string; alt_text: string; access_mode: EventMedia['access_mode']; display_order: number; }
+
+@Component({
+  selector: 'app-event-detail-page',
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent],
+  templateUrl: './event-detail-page.component.html',
+  styleUrl: './event-detail-page.component.css',
+})
 export class EventDetailPageComponent {
-  private readonly service = inject(EventsService); private readonly route = inject(ActivatedRoute); private readonly access = inject(StaffAccessService); private readonly destroyRef = inject(DestroyRef);
-  readonly event = signal<EventRecord | null>(null); readonly error = signal<string | null>(null); readonly saving = signal(false);
-  readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT'); readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH');
+  private readonly service = inject(EventsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+  readonly access = inject(StaffAccessService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly id = Number(this.route.snapshot.paramMap.get('id'));
+
+  readonly event = signal<EventRecord | null>(null);
+  readonly media = signal<EventMedia[]>([]);
+  readonly schedules = signal<PublicationSchedule[]>([]);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly operationError = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly mediaSaving = signal(false);
+  readonly mediaError = signal<string | null>(null);
+  readonly selectedFile = signal<File | null>(null);
+  readonly mediaDrafts = signal<Record<number, MediaDraft>>({});
+  readonly mediaBusyId = signal<number | null>(null);
+  readonly confirmOpen = signal(false);
+  readonly confirmBusy = signal(false);
+  readonly confirmAction = signal<ConfirmAction>(null);
+  readonly confirmReason = signal('');
+  readonly confirmMediaId = signal<number | null>(null);
+  readonly confirmScheduleId = signal<number | null>(null);
+
+  readonly mediaForm = this.fb.nonNullable.group({
+    source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],
+    purpose: ['GALLERY' as 'COVER' | 'GALLERY' | 'RESOURCE', Validators.required],
+    media_kind: ['IMAGE' as 'IMAGE' | 'VIDEO' | 'DOCUMENT', Validators.required],
+    title: [''], caption: [''], alt_text: [''], access_mode: ['STAFF_ONLY' as EventMedia['access_mode']],
+    external_provider: ['YOUTUBE'], external_video_id: [''],
+  });
+  readonly scheduleForm = this.fb.nonNullable.group({ action: ['PUBLISH' as 'PUBLISH' | 'UNPUBLISH'], execute_at: ['', Validators.required] });
+
+  readonly canRead = () => this.access.hasCapability('EVENTS_READ');
+  readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT') && !this.event()?.is_archived;
+  readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH') && !this.event()?.is_archived;
+  readonly canCancel = () => this.access.hasCapability('EVENTS_CANCEL') && !this.event()?.is_archived;
+  readonly canArchive = () => this.access.hasCapability('EVENTS_ARCHIVE') && !this.event()?.is_archived;
+  readonly canRestore = () => this.access.hasCapability('EVENTS_RESTORE') && !!this.event()?.is_archived;
+  readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
+  readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
+
   constructor() { this.load(); }
-  load(): void { this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => this.event.set(value), error: () => this.error.set('The event could not be loaded.') }); }
-  transition(action: 'publish' | 'unpublish' | 'archive' | 'restore'): void { if (this.saving()) return; this.saving.set(true); this.service.transition(this.id, action).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.event.set(value); this.saving.set(false); }, error: () => { this.error.set('The lifecycle action could not be completed.'); this.saving.set(false); } }); }
+
+  load(): void {
+    if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
+    this.loading.set(true); this.error.set(null); this.operationError.set(null);
+    forkJoin({ event: this.service.get(this.id), media: this.service.listMedia(this.id), schedules: this.service.listSchedules(this.id) })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: result => {
+          this.event.set(result.event); this.media.set(result.media); this.schedules.set(result.schedules);
+          this.mediaDrafts.set(Object.fromEntries(result.media.map(item => [item.id, this.toDraft(item)])));
+          this.loading.set(false);
+        },
+        error: () => { this.error.set('The event details could not be loaded.'); this.loading.set(false); },
+      });
+  }
+
+  requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
+    this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
+  }
+
+  requestMediaRemoval(mediaId: number): void { this.confirmMediaId.set(mediaId); this.confirmAction.set('removeMedia'); this.confirmOpen.set(true); }
+  requestScheduleCancellation(scheduleId: number): void { this.confirmScheduleId.set(scheduleId); this.confirmAction.set('cancelSchedule'); this.confirmOpen.set(true); }
+
+  confirm(): void {
+    const action = this.confirmAction();
+    if (!action || this.confirmBusy()) return;
+    this.confirmBusy.set(true); this.operationError.set(null);
+    if (action === 'removeMedia') {
+      const mediaId = this.confirmMediaId();
+      if (!mediaId) return this.finishConfirmation();
+      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Media removed', 'The media item is no longer active.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
+      return;
+    }
+    if (action === 'cancelSchedule') {
+      const scheduleId = this.confirmScheduleId();
+      if (!scheduleId) return this.finishConfirmation();
+      this.service.cancelSchedule(this.id, scheduleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Publication schedule cancelled'); this.load(); }, error: () => { this.operationError.set('The publication schedule could not be cancelled.'); this.confirmBusy.set(false); } });
+      return;
+    }
+    if (action === 'delete') {
+      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.operationError.set('The draft could not be deleted. The API may require a different lifecycle state.'); this.confirmBusy.set(false); } });
+      return;
+    }
+    this.service.transition(this.id, action, this.confirmReason().trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => { this.event.set(event); this.finishConfirmation(); this.toast.success(this.actionSuccessTitle(action)); this.load(); },
+      error: () => { this.operationError.set('The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
+    });
+  }
+
+  cancelConfirmation(): void { if (!this.confirmBusy()) this.finishConfirmation(); }
+
+  submitSchedule(): void {
+    if (!this.canPublish() || this.scheduleForm.invalid || this.saving()) { this.scheduleForm.markAllAsTouched(); return; }
+    this.saving.set(true); this.operationError.set(null);
+    const raw = this.scheduleForm.getRawValue();
+    this.service.schedulePublication(this.id, raw.action, raw.execute_at, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.saving.set(false); this.scheduleForm.reset({ action: raw.action, execute_at: '' }); this.toast.success('Publication scheduled'); this.load(); },
+      error: () => { this.saving.set(false); this.operationError.set('The publication schedule could not be saved.'); },
+    });
+  }
+
+  fileSelected(event: Event): void { this.selectedFile.set((event.target as HTMLInputElement).files?.[0] ?? null); }
+
+  submitMedia(): void {
+    if (!this.canManageMedia() || this.mediaSaving()) return;
+    const raw = this.mediaForm.getRawValue();
+    const file = this.selectedFile();
+    if (raw.source_type === 'UPLOAD' && !file) { this.mediaError.set('Choose a file to upload.'); return; }
+    if (raw.source_type === 'EXTERNAL' && !raw.external_video_id.trim()) { this.mediaError.set('Enter a YouTube or Vimeo video reference.'); return; }
+    this.mediaSaving.set(true); this.mediaError.set(null);
+    this.service.addMedia(this.id, { file: raw.source_type === 'UPLOAD' ? file ?? undefined : undefined, purpose: raw.purpose, media_kind: raw.media_kind, title: raw.title, caption: raw.caption, alt_text: raw.alt_text, access_mode: raw.access_mode, external_provider: raw.external_provider, external_video_id: raw.external_video_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.mediaSaving.set(false); this.selectedFile.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
+      error: () => { this.mediaSaving.set(false); this.mediaError.set('The media item could not be added. Check its type, size and metadata.'); },
+    });
+  }
+
+  updateMedia(item: EventMedia): void {
+    if (!this.canManageMedia() || this.mediaBusyId()) return;
+    const draft = this.mediaDrafts()[item.id] ?? this.toDraft(item);
+    this.mediaBusyId.set(item.id);
+    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
+  }
+
+  updateDraft(id: number, field: keyof MediaDraft, value: string | number): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: value } as MediaDraft })); }
+  draft(id: number): MediaDraft { return this.mediaDrafts()[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }; }
+
+  statusLabel(status: EventStatus): string { return { SCHEDULED: 'Scheduled', POSTPONED: 'Postponed', COMPLETED: 'Completed', CANCELLED: 'Cancelled' }[status]; }
+  statusTone(status: EventStatus): StatusBadgeTone { return ({ SCHEDULED: 'info', POSTPONED: 'warning', COMPLETED: 'success', CANCELLED: 'error' } as Record<EventStatus, StatusBadgeTone>)[status]; }
+  publicationLabel(status: EventRecord['publication_status']): string { return { UNPUBLISHED: 'Unpublished', SCHEDULED: 'Scheduled', PUBLISHED: 'Published' }[status]; }
+  publicationTone(status: EventRecord['publication_status']): StatusBadgeTone { return status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'warning' : 'muted'; }
+  actionTitle(): string { const action = this.confirmAction(); return action === 'delete' ? 'Delete draft' : action === 'cancelSchedule' ? 'Cancel publication schedule' : action === 'removeMedia' ? 'Remove media' : action === 'publish' ? 'Publish event' : action === 'unpublish' ? 'Unpublish event' : action === 'cancel' ? 'Cancel event' : action === 'postpone' ? 'Postpone event' : action === 'archive' ? 'Archive event' : 'Restore event'; }
+  actionMessage(): string { const action = this.confirmAction(); return action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run.' : action === 'removeMedia' ? 'The media item will be deactivated and removed from this event.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this event lifecycle change.'; }
+  requireReason(): boolean { return this.confirmAction() === 'cancel'; }
+  confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
+
+  private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
+  private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
+  private toDraft(item: EventMedia): MediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
+  private isDeletableDraft(item: EventRecord | null): boolean { return !!item && !item.is_archived && item.status === 'SCHEDULED' && item.publication_status === 'UNPUBLISHED' && !item.first_published_at; }
+  private idempotencyKey(): string { return globalThis.crypto?.randomUUID?.() ?? `crm-${this.id}-${Date.now()}`; }
 }

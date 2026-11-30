@@ -1,11 +1,35 @@
-<section class="page">
-  <header class="heading"><div><p class="eyebrow">Events</p><h1>{{ eventId ? 'Edit event' : 'Create event' }}</h1><p class="intro">Build the event draft before publication.</p></div><a routerLink="/events">Back to events</a></header>
-  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-  <form class="form-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <label>Name<input formControlName="name" autocomplete="off" /></label>
-    <label>Short description<textarea formControlName="short_description" rows="3"></textarea></label>
-    <label>Description HTML<textarea formControlName="description_html" rows="8" aria-describedby="description-help"></textarea><small id="description-help">Formatting is sanitized by the API.</small></label>
-    <div class="form-grid"><label>Starts<input type="datetime-local" formControlName="start_at" /></label><label>Ends<input type="datetime-local" formControlName="end_at" /></label><label>Timezone<input formControlName="timezone" /></label><label>Format<select formControlName="format"><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option></select></label><label>Visibility<select formControlName="visibility"><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></label></div>
-    <div class="actions"><a routerLink="/events">Cancel</a><button class="crm-button crm-button--brand" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Save draft' }}</button></div>
-  </form>
+<section class="crm-page page">
+  <header class="crm-page-heading">
+    <div class="crm-page-heading__copy">
+      <p class="eyebrow">Events</p>
+      <h1 class="crm-page-heading__title">{{ eventId ? 'Edit event' : 'Create event' }}</h1>
+      <p class="crm-page-heading__description">Build the event details before publication.</p>
+    </div>
+    <a class="crm-button crm-button--secondary" routerLink="/events">Back to events</a>
+  </header>
+
+  @if (loading()) { <app-state-message title="Loading event" message="Retrieving the event details..." /> }
+  @else if (!canWrite()) { <app-state-message tone="error" title="Read-only access" message="Your current Events permissions do not allow this change." /> }
+  @else {
+    @if (error()) { <p class="crm-error" role="alert">{{ error() }}</p> }
+    <form class="form-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="form-grid">
+        <div class="crm-field crm-field--wide"><label class="crm-label" for="event-name">Name <span aria-hidden="true">*</span></label><input class="crm-control" id="event-name" formControlName="name" autocomplete="off" [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched" /></div>
+        <div class="crm-field crm-field--wide"><label class="crm-label" for="event-short-description">Short description</label><textarea class="crm-control" id="event-short-description" formControlName="short_description" rows="3"></textarea></div>
+        <div class="crm-field crm-field--wide"><label class="crm-label" for="event-description">Description HTML</label><textarea class="crm-control" id="event-description" formControlName="description_html" rows="8" aria-describedby="description-help"></textarea><small class="crm-help" id="description-help">Formatting is sanitized by the API.</small></div>
+        <div class="crm-field"><label class="crm-label" for="event-start">Starts <span aria-hidden="true">*</span></label><input class="crm-control" id="event-start" type="datetime-local" formControlName="start_at" /></div>
+        <div class="crm-field"><label class="crm-label" for="event-end">Ends</label><input class="crm-control" id="event-end" type="datetime-local" formControlName="end_at" /></div>
+        <div class="crm-field"><label class="crm-label" for="event-timezone">Timezone <span aria-hidden="true">*</span></label><input class="crm-control" id="event-timezone" formControlName="timezone" /></div>
+        <div class="crm-field"><label class="crm-label" for="event-location">Location</label><input class="crm-control" id="event-location" formControlName="location_name" /></div>
+        <div class="crm-field"><label class="crm-label" for="event-format">Format</label><select class="crm-control" id="event-format" formControlName="format"><option value="IN_PERSON">In person</option>@if (canOnlineAccess()) { <option value="ONLINE">Online</option> }</select></div>
+        <div class="crm-field"><label class="crm-label" for="event-visibility">Visibility</label><select class="crm-control" id="event-visibility" formControlName="visibility"><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></div>
+      </div>
+      @if (canOnlineAccess() && form.controls.format.value === 'ONLINE') {
+        <fieldset class="online-fields"><legend>Online joining information</legend><div class="form-grid"><div class="crm-field"><label class="crm-label" for="online-platform">Platform</label><input class="crm-control" id="online-platform" formControlName="online_platform" /></div><div class="crm-field"><label class="crm-label" for="online-url">Join URL</label><input class="crm-control" id="online-url" type="url" formControlName="online_join_url" /></div><div class="crm-field crm-field--wide"><label class="crm-label" for="online-instructions">Access instructions</label><textarea class="crm-control" id="online-instructions" formControlName="online_access_instructions" rows="3"></textarea></div></div></fieldset>
+      } @else if (event()?.format === 'ONLINE' && !canOnlineAccess()) {
+        <p class="crm-banner crm-banner--warning">Online joining information is restricted by your current capability and will be preserved while you edit other fields.</p>
+      }
+      <div class="crm-actions crm-actions--end"><a class="crm-button crm-button--secondary" routerLink="/events">Cancel</a><button class="crm-button crm-button--primary" type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">{{ saving() ? 'Saving...' : 'Save draft' }}</button></div>
+    </form>
+  }
 </section>
