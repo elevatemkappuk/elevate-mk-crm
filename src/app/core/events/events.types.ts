@@ -1,5 +1,24 @@
 export type EventStatus = 'SCHEDULED' | 'POSTPONED' | 'COMPLETED' | 'CANCELLED';
 export type EventPublicationStatus = 'UNPUBLISHED' | 'SCHEDULED' | 'PUBLISHED';
+export type EventOrdering = 'name' | '-name' | 'start_at' | '-start_at' | 'updated_at' | '-updated_at';
+export type EventPageSize = 25 | 50 | 100;
+
+export interface EventDirectoryQuery {
+  q: string;
+  status: EventStatus | '';
+  publication_status: EventPublicationStatus | '';
+  format: EventRecord['format'] | '';
+  visibility: EventRecord['visibility'] | '';
+  category: number | null;
+  series: number | null;
+  from_date: string;
+  to_date: string;
+  ordering: EventOrdering;
+  page: number;
+  page_size: EventPageSize;
+}
+
+export interface PaginatedEvents { count: number; next: string | null; previous: string | null; results: EventRecord[]; }
 
 export interface EventRecord {
   id: number;
@@ -17,6 +36,9 @@ export interface EventRecord {
   location_name?: string;
   format: 'IN_PERSON' | 'ONLINE';
   venue_snapshot?: Record<string, unknown>;
+  series_title?: string | null;
+  category_name?: string | null;
+  venue_name?: string | null;
   online_platform?: string;
   online_join_url?: string;
   online_access_instructions?: string;

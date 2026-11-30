@@ -1,7 +1,6 @@
 <section class="crm-page page">
   <header class="crm-page-heading">
     <div class="crm-page-heading__copy">
-      <p class="eyebrow">Community operations</p>
       <h1 class="crm-page-heading__title">Events</h1>
       <p class="crm-page-heading__description">Create, schedule and manage the published event calendar.</p>
     </div>
@@ -10,6 +9,18 @@
       @if (canCreate()) { <a class="crm-button crm-button--brand" routerLink="/events/new">Create event</a> }
     </div>
   </header>
+
+  <section class="filters crm-filter-panel" aria-label="Event directory filters">
+    <label class="crm-label search-field">Search <input class="crm-control" type="search" [value]="query().q" (input)="update({ q: $any($event.target).value })" placeholder="Event name or description" /></label>
+    <label class="crm-label">Lifecycle <select class="crm-control" [value]="query().status" (change)="update({ status: $any($event.target).value })"><option value="">All lifecycles</option><option value="SCHEDULED">Scheduled</option><option value="POSTPONED">Postponed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></label>
+    <label class="crm-label">Publication <select class="crm-control" [value]="query().publication_status" (change)="update({ publication_status: $any($event.target).value })"><option value="">All publication states</option><option value="UNPUBLISHED">Unpublished</option><option value="SCHEDULED">Scheduled</option><option value="PUBLISHED">Published</option></select></label>
+    <label class="crm-label">Format <select class="crm-control" [value]="query().format" (change)="update({ format: $any($event.target).value })"><option value="">All formats</option><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option></select></label>
+    <label class="crm-label">Visibility <select class="crm-control" [value]="query().visibility" (change)="update({ visibility: $any($event.target).value })"><option value="">All visibility</option><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></label>
+    <label class="crm-label">From <input class="crm-control" type="date" [value]="query().from_date" (change)="update({ from_date: $any($event.target).value })" /></label>
+    <label class="crm-label">To <input class="crm-control" type="date" [value]="query().to_date" (change)="update({ to_date: $any($event.target).value })" /></label>
+    <button class="crm-button crm-button--secondary" type="button" (click)="clear()">Clear filters</button>
+  </section>
+  <div class="display-controls" aria-label="Event list display controls"><label class="crm-label">Order by <select class="crm-control" [value]="query().ordering" (change)="update({ ordering: $any($event.target).value })">@for (option of orderingOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label><label class="crm-label">Page size <select class="crm-control" [value]="query().page_size" (change)="update({ page_size: parsePageSize($any($event.target).value) })">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label></div>
 
   @if (loading()) {
     <app-state-message title="Loading Events" message="Retrieving event records..." />
@@ -21,23 +32,28 @@
     <app-state-message title="No events yet" message="Create a draft event to begin building the calendar." />
   } @else {
     <app-crm-section-card title="Event calendar">
+      <div class="results-meta"><span>{{ response()?.count ?? 0 }} events</span><span>Page {{ query().page }} of {{ totalPages() }}</span></div>
       <div class="crm-table-wrap">
         <table class="crm-table" aria-label="Events">
           <caption class="visually-hidden">Events and their current lifecycle and publication state</caption>
-          <thead><tr><th scope="col">Name</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Lifecycle</th><th scope="col">Publication</th></tr></thead>
+          <thead><tr><th scope="col">Name</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Lifecycle</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
             @for (event of events(); track event.id) {
-              <tr>
-                <th scope="row"><a class="crm-focusable" [routerLink]="['/events', event.id]">{{ event.name }}</a>@if (event.is_archived) { <span class="archived-note">Archived</span> }</th>
-                <td>{{ event.start_at | date:'medium' }}</td>
+              <tr class="event-row">
+                <th scope="row"><a class="row-link crm-focusable" [routerLink]="['/events', event.id]">{{ event.name }}</a>@if (event.is_archived) { <span class="archived-note">Archived</span> }@if (event.series_title) { <small>{{ event.series_title }}</small> }</th>
+                <td>{{ event.start_at | date:'mediumDate' }} {{ event.start_at | date:'shortTime' }}</td>
                 <td>{{ event.format === 'ONLINE' ? 'Online' : 'In person' }}</td>
+                <td>{{ event.category_name || '-' }}</td>
+                <td>{{ event.visibility === 'MEMBERS_ONLY' ? 'Members only' : event.visibility === 'INVITATION_ONLY' ? 'Invitation only' : 'Public' }}</td>
                 <td><app-status-badge [label]="statusLabel(event.status)" [tone]="statusTone(event.status)" /></td>
                 <td><app-status-badge [label]="publicationLabel(event.publication_status)" [tone]="publicationTone(event.publication_status)" /></td>
+                <td class="event-row-action"><span class="row-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 5 7 7-7 7" /></svg></span></td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+      <nav class="crm-pagination" aria-label="Events directory pagination"><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasPrevious()" (click)="goToPage(query().page - 1)">Previous</button><span>Page {{ query().page }}</span><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasNext()" (click)="goToPage(query().page + 1)">Next</button></nav>
     </app-crm-section-card>
   }
 </section>

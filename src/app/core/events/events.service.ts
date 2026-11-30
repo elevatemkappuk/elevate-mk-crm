@@ -1,9 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
-import { EventCategory, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+import { EventCategory, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -11,7 +11,17 @@ export class EventsService {
   private readonly apiConfig = inject(API_CONFIG);
   private readonly baseUrl = `${this.apiConfig.apiBaseUrl}/events`;
 
-  list(): Observable<EventRecord[]> { return this.http.get<EventRecord[]>(`${this.baseUrl}/`); }
+  list(): Observable<EventRecord[]>;
+  list(query: EventDirectoryQuery): Observable<PaginatedEvents>;
+  list(query?: EventDirectoryQuery): Observable<PaginatedEvents | EventRecord[]> {
+    if (!query) return this.http.get<EventRecord[]>(`${this.baseUrl}/`);
+    let params = new HttpParams().set('page', String(query.page)).set('page_size', String(query.page_size)).set('ordering', query.ordering);
+    for (const [key, value] of Object.entries(query)) {
+      if (['page', 'page_size', 'ordering'].includes(key) || value === '' || value === null) continue;
+      params = params.set(key, String(value));
+    }
+    return this.http.get<PaginatedEvents>(`${this.baseUrl}/`, { params });
+  }
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
   create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
   update(id: number, request: Partial<EventWriteRequest>): Observable<EventRecord> { return this.http.patch<EventRecord>(`${this.baseUrl}/${id}/`, request); }

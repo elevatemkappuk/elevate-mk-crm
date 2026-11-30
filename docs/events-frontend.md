@@ -1,9 +1,8 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Implemented in the committed reference; current working-tree
-workflow changes are unverified.** Historical production build evidence exists,
-but component tests and current runtime verification remain unverified. The
-committed CRM baseline is `3882104`.
+Status: **Working-tree UI integration updated; focused test execution remains
+environment-blocked.** The committed CRM baseline is `3882104`; current
+working-tree changes remain uncommitted pending Stage 1 acceptance.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
 records the CRM client surface and its current integration limits.
@@ -34,6 +33,11 @@ and occurrence-generation pages. These are source-inspected **Unverified**
 workflow work, not part of the committed baseline. The same worktree also has
 uncommitted Event detail-page changes, so it is not an accepted build baseline
 until the CRM owner reconciles and validates the change.
+
+The Events directory integration now follows the People and Staff directory
+patterns: full-width workspace layout, shared filter controls, server-backed
+search/filter/sort/date query parameters, result counts, pagination, shared
+status badges, responsive table overflow and keyboard-visible record links.
 
 The detail workflow currently provides:
 
@@ -91,9 +95,9 @@ Client-side hiding must not be documented or relied upon as authorization.
   `src/app/app.routes.ts`, the CRM shell, and staff-access projection code.
 - CRM Events implementation baseline is commit `3882104`, including the
   earlier Events commits `e156bbb` and `b39cb3f`.
-- The previous Stage 1 handoff records `npm run build` as passed on 30 November
-  2026 with existing CSS budget warnings; this documentation review did not
-  rerun the build.
+- `npm run build` passed on 30 November 2026 with existing unrelated CSS budget
+  warnings. The focused Angular test command remains blocked by local
+  `spawn EPERM`; no test result is claimed from that run.
 - Events component specs exist but have not been executed. No browser UAT or
   independent Frontend/QA/OWASP sign-off is available in the reviewed
   workspace evidence.
