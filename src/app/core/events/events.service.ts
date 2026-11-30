@@ -12,6 +12,7 @@ export class EventsService {
   private readonly baseUrl = `${this.apiConfig.apiBaseUrl}/events`;
 
   list(): Observable<EventRecord[]> { return this.http.get<EventRecord[]>(`${this.baseUrl}/`); }
+  get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
   create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
   update(id: number, request: Partial<EventWriteRequest>): Observable<EventRecord> { return this.http.patch<EventRecord>(`${this.baseUrl}/${id}/`, request); }
   transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {

@@ -1,0 +1,11 @@
+<section class="page">
+  <header class="heading"><div><p class="eyebrow">Events</p><h1>{{ eventId ? 'Edit event' : 'Create event' }}</h1><p class="intro">Build the event draft before publication.</p></div><a routerLink="/events">Back to events</a></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <form class="form-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>Name<input formControlName="name" autocomplete="off" /></label>
+    <label>Short description<textarea formControlName="short_description" rows="3"></textarea></label>
+    <label>Description HTML<textarea formControlName="description_html" rows="8" aria-describedby="description-help"></textarea><small id="description-help">Formatting is sanitized by the API.</small></label>
+    <div class="form-grid"><label>Starts<input type="datetime-local" formControlName="start_at" /></label><label>Ends<input type="datetime-local" formControlName="end_at" /></label><label>Timezone<input formControlName="timezone" /></label><label>Format<select formControlName="format"><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option></select></label><label>Visibility<select formControlName="visibility"><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></label></div>
+    <div class="actions"><a routerLink="/events">Cancel</a><button class="crm-button crm-button--brand" type="submit" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Save draft' }}</button></div>
+  </form>
+</section>
