@@ -36,6 +36,7 @@ export const routes: Routes = [
         redirectTo: 'people',
       },
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard-page.component').then(module => module.DashboardPageComponent) },
+      { path: 'events', loadComponent: () => import('./features/events/events-page.component').then(module => module.EventsPageComponent) },
       {
         path: 'marketing/audience-preview',
         loadComponent: () => import('./features/marketing/audience-preview-page.component').then((module) => module.AudiencePreviewPageComponent),
