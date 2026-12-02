@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -31,11 +31,23 @@ export class EventsPageComponent {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly filtersOpen = signal(false);
+  private requestVersion = 0;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
 
-  constructor() { this.load(); }
+  constructor() {
+    effect(() => {
+      const accessReady = this.access.status() === 'ready';
+      if (!accessReady || !this.canRead()) {
+        this.requestVersion += 1;
+        this.response.set(null);
+        this.loading.set(false);
+        this.error.set(accessReady ? 'You do not have permission to view Events.' : null);
+      }
+    });
+    this.load();
+  }
 
   load(): void {
     if (!this.canRead()) {
@@ -43,10 +55,11 @@ export class EventsPageComponent {
       this.error.set('You do not have permission to view Events.');
       return;
     }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.error.set(null);
     this.service.list(this.query()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => { this.response.set(Array.isArray(result) ? { count: result.length, next: null, previous: null, results: result } : result); this.loading.set(false); },
+      next: result => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.response.set(Array.isArray(result) ? { count: result.length, next: null, previous: null, results: result } : result); this.loading.set(false); },
       error: () => { this.error.set('Events could not be loaded right now.'); this.loading.set(false); },
     });
   }

@@ -7,6 +7,7 @@ import { forkJoin } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventMedia, EventRecord, EventSeries, RecurrenceOccurrence } from '../../core/events/events.types';
+import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -15,7 +16,7 @@ import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, RouterLink, CrmSectionCardComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })
@@ -38,6 +39,7 @@ export class EventSeriesDetailPageComponent {
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
   readonly generationLimit = signal(100);
+  readonly confirmGeneration = signal(false);
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
@@ -65,12 +67,16 @@ export class EventSeriesDetailPageComponent {
 
   applyOccurrences(): void {
     if (!this.canManage() || this.applying()) return;
+    this.confirmGeneration.set(false);
     this.applying.set(true); this.operationError.set(null);
     this.service.generateOccurrences(this.id, this.generationLimit()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: events => { this.applying.set(false); this.toast.success('Occurrences applied', `${events.length} new occurrence${events.length === 1 ? '' : 's'} generated.`); this.load(); },
       error: () => { this.applying.set(false); this.operationError.set('Occurrences could not be generated. Check the series boundary and your permissions.'); },
     });
   }
+
+  requestApplyOccurrences(): void { if (this.canManage() && !this.applying()) this.confirmGeneration.set(true); }
+  cancelApplyOccurrences(): void { if (!this.applying()) this.confirmGeneration.set(false); }
 
   setLimit(value: string): void { const parsed = Number(value); if (Number.isFinite(parsed)) this.generationLimit.set(Math.min(100, Math.max(1, Math.floor(parsed)))); }
 

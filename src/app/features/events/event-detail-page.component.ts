@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -66,6 +66,7 @@ export class EventDetailPageComponent {
   readonly confirmReason = signal('');
   readonly confirmMediaId = signal<number | null>(null);
   readonly confirmScheduleId = signal<number | null>(null);
+  private requestVersion = 0;
   readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
   readonly editingMedia = signal<EventMedia | null>(null);
   readonly previewMedia = signal<EventMedia | null>(null);
@@ -89,7 +90,25 @@ export class EventDetailPageComponent {
   readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
 
-  constructor() { this.load(); }
+  constructor() {
+    effect(() => {
+      const accessReady = this.access.status() === 'ready';
+      if (!accessReady || !this.canRead()) {
+        this.requestVersion += 1;
+        this.event.set(null);
+        this.media.set([]);
+        this.schedules.set([]);
+        this.activity.set([]);
+        this.previewMedia.set(null);
+        this.composerPurpose.set(null);
+        this.editingMedia.set(null);
+        this.confirmOpen.set(false);
+        this.loading.set(false);
+        this.error.set(accessReady ? 'You do not have permission to view this event.' : null);
+      }
+    });
+    this.load();
+  }
 
   load(): void {
     if (!Number.isInteger(this.id) || this.id < 1) {
@@ -98,9 +117,10 @@ export class EventDetailPageComponent {
       return;
     }
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: event => { this.event.set(event); this.loading.set(false); this.loadMedia(); this.loadSchedules(); this.loadActivity(); },
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set(event); this.loading.set(false); this.loadMedia(); this.loadSchedules(); this.loadActivity(); },
       error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
   }
@@ -132,18 +152,18 @@ export class EventDetailPageComponent {
   loadMedia(): void {
     this.mediaState.set('loading');
     this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: media => { this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
+      next: media => { if (!this.canRead()) return; this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
       error: (error: HttpErrorResponse) => { this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
     });
   }
   loadSchedules(): void {
     this.scheduleState.set('loading'); this.scheduleError.set(null);
     this.service.listSchedules(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: schedules => { this.schedules.set(schedules); this.scheduleState.set('success'); },
+      next: schedules => { if (!this.canRead()) return; this.schedules.set(schedules); this.scheduleState.set('success'); },
       error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
     });
   }
-  loadActivity(): void { this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
+  loadActivity(): void { this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { if (!this.canRead()) return; this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
 
   requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
     this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
@@ -228,6 +248,11 @@ export class EventDetailPageComponent {
   statusTone(status: EventStatus): StatusBadgeTone { return ({ SCHEDULED: 'info', POSTPONED: 'warning', COMPLETED: 'success', CANCELLED: 'error' } as Record<EventStatus, StatusBadgeTone>)[status]; }
   publicationLabel(status: EventRecord['publication_status']): string { return { UNPUBLISHED: 'Unpublished', SCHEDULED: 'Scheduled', PUBLISHED: 'Published' }[status]; }
   publicationTone(status: EventRecord['publication_status']): StatusBadgeTone { return status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'warning' : 'muted'; }
+  visibilityLabel(visibility: EventRecord['visibility']): string { return visibility === 'MEMBERS_ONLY' ? 'Members only' : visibility === 'INVITATION_ONLY' ? 'Invitation only' : 'Public'; }
+  publicationContext(event: EventRecord): string { return event.publication_status === 'PUBLISHED' ? 'This event is currently visible according to its visibility setting.' : event.publication_status === 'SCHEDULED' ? 'A publication action is scheduled; the current state remains unchanged until it runs.' : 'This event is not currently published.'; }
+  scheduleActionLabel(action: PublicationSchedule['action']): string { return action === 'PUBLISH' ? 'Publish' : 'Unpublish'; }
+  scheduleStatusLabel(status: PublicationSchedule['status']): string { return status.charAt(0) + status.slice(1).toLowerCase(); }
+  scheduleStatusTone(status: PublicationSchedule['status']): StatusBadgeTone { return status === 'COMPLETED' ? 'success' : status === 'FAILED' ? 'error' : status === 'CANCELLED' ? 'muted' : status === 'PROCESSING' ? 'info' : 'warning'; }
   actionTitle(): string { const action = this.confirmAction(); return action === 'delete' ? 'Delete draft' : action === 'cancelSchedule' ? 'Cancel publication schedule' : action === 'removeMedia' ? 'Remove media' : action === 'publish' ? 'Publish event' : action === 'unpublish' ? 'Unpublish event' : action === 'cancel' ? 'Cancel event' : action === 'postpone' ? 'Postpone event' : action === 'archive' ? 'Archive event' : 'Restore event'; }
   actionMessage(): string { const action = this.confirmAction(); return action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run.' : action === 'removeMedia' ? 'The media item will be deactivated and removed from this event.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this event lifecycle change.'; }
   requireReason(): boolean { return this.confirmAction() === 'cancel'; }
