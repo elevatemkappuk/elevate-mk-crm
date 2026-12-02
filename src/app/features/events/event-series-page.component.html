@@ -20,6 +20,7 @@
   } @else if (!series().length) {
     <app-state-message title="No Event Series yet" message="Create a series to preview and generate recurring event occurrences." />
   } @else {
+    <div class="directory-summary" aria-live="polite">{{ series().length }} series</div>
     <app-crm-section-card title="Recurring schedules">
       <div class="crm-table-wrap">
         <table class="crm-table" aria-label="Event Series">

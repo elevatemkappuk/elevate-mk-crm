@@ -6,13 +6,13 @@ import { RouterLink } from '@angular/router';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventDirectoryQuery, EventOrdering, EventPageSize, EventRecord, EventStatus, PaginatedEvents } from '../../core/events/events.types';
-import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 
 @Component({
   selector: 'app-events-page',
-  imports: [CommonModule, RouterLink, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './events-page.component.html',
   styleUrl: './events-page.component.css',
 })
@@ -21,15 +21,16 @@ export class EventsPageComponent {
   readonly access = inject(StaffAccessService);
   private readonly destroyRef = inject(DestroyRef);
   readonly response = signal<PaginatedEvents | null>(null);
-  readonly query = signal<EventDirectoryQuery>({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: '-start_at', page: 1, page_size: 25 });
+  readonly query = signal<EventDirectoryQuery>({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25 });
   readonly pageSizes: EventPageSize[] = [25, 50, 100];
   readonly orderingOptions: Array<{ label: string; value: EventOrdering }> = [
-    { label: 'Upcoming first', value: '-start_at' }, { label: 'Oldest first', value: 'start_at' },
+    { label: 'Upcoming first', value: 'start_at' }, { label: 'Latest first', value: '-start_at' },
     { label: 'Name A-Z', value: 'name' }, { label: 'Name Z-A', value: '-name' },
     { label: 'Recently updated', value: '-updated_at' },
   ];
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly filtersOpen = signal(false);
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
@@ -53,12 +54,18 @@ export class EventsPageComponent {
   events(): EventRecord[] { return this.response()?.results ?? []; }
   totalPages(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.query().page_size)); }
   update(patch: Partial<EventDirectoryQuery>): void { this.query.update(current => ({ ...current, ...patch, page: 1 })); this.load(); }
-  clear(): void { this.query.set({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: '-start_at', page: 1, page_size: 25 }); this.load(); }
+  clear(): void { this.query.set({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25 }); this.filtersOpen.set(false); this.load(); }
   goToPage(page: number): void { if (page < 1 || page > this.totalPages()) return; this.query.update(current => ({ ...current, page })); this.load(); }
   parsePageSize(value: string): EventPageSize { const size = Number(value); return ([25, 50, 100] as number[]).includes(size) ? size as EventPageSize : 25; }
   hasPrevious(): boolean { return !!this.response()?.previous; }
   hasNext(): boolean { return !!this.response()?.next; }
   trackEvent(_: number, event: EventRecord): number { return event.id; }
+  activeFilterCount(): number {
+    const current = this.query();
+    return [current.q, current.status, current.publication_status, current.format, current.visibility, current.from_date, current.to_date, current.category, current.series].filter(value => value !== '' && value !== null).length;
+  }
+
+  hasActiveFilters(): boolean { return this.activeFilterCount() > 0; }
 
   statusLabel(status: EventStatus): string {
     return { SCHEDULED: 'Scheduled', POSTPONED: 'Postponed', COMPLETED: 'Completed', CANCELLED: 'Cancelled' }[status];
@@ -75,4 +82,7 @@ export class EventsPageComponent {
   publicationTone(status: EventRecord['publication_status']): StatusBadgeTone {
     return ({ UNPUBLISHED: 'muted', SCHEDULED: 'warning', PUBLISHED: 'success' } as Record<EventRecord['publication_status'], StatusBadgeTone>)[status];
   }
+
+  formatLabel(format: EventRecord['format']): string { return format === 'ONLINE' ? 'Online' : 'In person'; }
+  visibilityLabel(visibility: EventRecord['visibility']): string { return visibility === 'MEMBERS_ONLY' ? 'Members only' : visibility === 'INVITATION_ONLY' ? 'Invitation only' : 'Public'; }
 }
