@@ -1,0 +1,13 @@
+<article class="media-card">
+  <button class="thumbnail" type="button" (click)="previewRequested.emit()" [attr.aria-label]="'Preview ' + label()">
+    @if (previewUrl() && item().media_kind === 'IMAGE') { <img [src]="previewUrl()" [alt]="item().alt_text || label()" /> }
+    @else if (previewUrl() && isUploadedVideo()) { <video [src]="previewUrl()" muted preload="metadata" aria-hidden="true"></video><span class="play-indicator" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg></span> }
+    @else if (isExternalVideo()) { <span class="media-placeholder"><span class="play-indicator" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg></span><span>External video</span></span> }
+    @else { <span class="media-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM7 16l3-3 2 2 2-3 3 4" /></svg><span>{{ kindLabel() }}</span></span> }
+  </button>
+  <div class="media-copy"><h3 [title]="label()">{{ label() }}</h3><p>{{ kindLabel() }} · {{ fileSize() }}</p><app-status-badge [label]="accessLabel()" tone="info" /></div>
+  <div class="media-card__actions">
+    @if (canManage()) { <div class="reorder-actions" aria-label="Reorder media"><button class="icon-button" type="button" [disabled]="isFirst()" [attr.aria-label]="'Move ' + label() + ' earlier'" [attr.title]="'Move earlier' + (isFirst() ? ' (already first)' : '')" (click)="moveRequested.emit('up')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6" /></svg></button><button class="icon-button" type="button" [disabled]="isLast()" [attr.aria-label]="'Move ' + label() + ' later'" [attr.title]="'Move later' + (isLast() ? ' (already last)' : '')" (click)="moveRequested.emit('down')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button></div> }
+    <details class="media-actions-menu"><summary class="icon-button" aria-label="More media actions"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg></summary><div class="media-actions-menu__panel"><button type="button" (click)="previewRequested.emit()">Preview</button>@if (canManage()) { <button type="button" (click)="editRequested.emit()">Edit details</button><button class="danger" type="button" (click)="removeRequested.emit()">Remove</button> }</div></details>
+  </div>
+</article>

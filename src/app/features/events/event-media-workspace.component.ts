@@ -3,10 +3,11 @@ import { Component, input, output } from '@angular/core';
 
 import { EventMedia } from '../../core/events/events.types';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { EventMediaCardComponent } from './event-media-card.component';
 
 @Component({
   selector: 'app-event-media-workspace',
-  imports: [CommonModule, CrmSectionCardComponent],
+  imports: [CommonModule, CrmSectionCardComponent, EventMediaCardComponent],
   templateUrl: './event-media-workspace.component.html',
   styleUrl: './event-media-workspace.component.css',
 })

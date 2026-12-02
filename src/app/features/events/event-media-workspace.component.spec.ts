@@ -10,6 +10,10 @@ describe('EventMediaWorkspaceComponent', () => {
     mime_type: 'image/png', file_size: 1024, title: 'Cover image', caption: '', alt_text: 'Event cover',
     display_order: 0, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
   };
+  const galleryVideo: EventMedia = {
+    ...image, id: 2, public_id: 'media-2', purpose: 'GALLERY', media_kind: 'VIDEO', source_type: 'EXTERNAL',
+    external_provider: 'YOUTUBE', external_video_id: 'video-2', original_filename: '', title: '',
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [EventMediaWorkspaceComponent] }).compileComponents();
@@ -28,5 +32,13 @@ describe('EventMediaWorkspaceComponent', () => {
     fixture.componentRef.setInput('previewUrl', () => null);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Cover image');
+  });
+
+  it('renders gallery cards without stretching the workspace into a single action layout', () => {
+    fixture.componentRef.setInput('media', [image, galleryVideo]);
+    fixture.componentRef.setInput('previewUrl', (item: EventMedia) => item.purpose === 'GALLERY' ? 'https://example.test/video' : '/api/media/1/preview/');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-event-media-card').length).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('External video');
   });
 });

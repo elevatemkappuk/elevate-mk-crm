@@ -25,7 +25,7 @@ let nextDrawerId = 0;
       <div class="body" [attr.inert]="discardOpen() ? '' : null">
         <ng-content />
       </div>
-      <footer [attr.inert]="discardOpen() ? '' : null"><ng-content select="[drawerFooter]" /></footer>
+      <footer class="drawer-footer" [attr.inert]="discardOpen() ? '' : null"><div class="footer-content"><ng-content select="[drawerFooter]" /></div></footer>
       <div (keydown.escape)="$event.preventDefault(); $event.stopPropagation()">
         <app-confirmation-dialog [open]="discardOpen()" title="Discard changes?"
           message="Your unsaved details will be lost." confirmLabel="Discard changes"
@@ -44,7 +44,9 @@ let nextDrawerId = 0;
     .close { min-width:2.75rem; min-height:2.75rem; padding:.6rem; }
     svg { width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
     .body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:1.5rem 1.5rem 0; }
-    footer { margin-top:auto; flex:none; padding:1rem 1.5rem; border-top:1px solid var(--crm-border); }
+    .drawer-footer { margin-top:auto; flex:none; box-sizing:border-box; padding:var(--crm-space-4) var(--crm-space-6); padding-bottom:var(--crm-space-6, 1.5rem); border-top:1px solid var(--crm-border); }
+    .footer-content { display:flex; justify-content:flex-end; width:100%; }
+    .footer-content > * { display:flex; align-items:center; justify-content:flex-end; gap:var(--crm-space-3); width:100%; }
     footer:empty { display:none; }
     @media(max-width:42.5rem) { dialog { width:100%; border:0; } header { padding:1.25rem; } .body { padding:1.25rem 1.25rem 0; } }
   `,
