@@ -1,7 +1,8 @@
 :host { display: block; }
 .page { display: grid; gap: var(--crm-space-5); }
 .crm-page-heading__description { margin: 0; }
-.back-link { color: var(--crm-action); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
+.back-link { justify-self: start; gap: var(--crm-space-2); padding-inline: 0; border: 0; background: transparent; }
+.back-link svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
 .editor-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .65fr); gap: var(--crm-space-4); align-items: start; }
 .editor-main, .editor-sidebar { display: grid; gap: var(--crm-space-4); min-width: 0; }
