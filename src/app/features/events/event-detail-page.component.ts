@@ -8,6 +8,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { formatAuditValue } from '../../shared/ui/audit-presentation';
+import { AuditTimelineChange, AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
@@ -24,7 +26,7 @@ interface MediaDraft { title: string; caption: string; alt_text: string; access_
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, CrmDrawerComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, CrmDrawerComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -164,6 +166,45 @@ export class EventDetailPageComponent {
     });
   }
   loadActivity(): void { this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { if (!this.canRead()) return; this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
+  activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
+  eventActivityTimeline(): AuditTimelineEvent[] {
+    return this.activity().map(entry => ({
+      id: entry.id,
+      event_type: entry.action,
+      title: this.eventActivityLabel(entry.action),
+      occurred_at: entry.occurred_at,
+      actor: entry.actor_name || 'System',
+      changes: this.eventActivityChanges(entry.changes),
+      icon_path: this.eventActivityIcon(entry.action),
+      tone: this.eventActivityTone(entry.action),
+    }));
+  }
+  eventActivityLabel(action: string): string {
+    return ({
+      EVENT_CREATED: 'Event created', EVENT_UPDATED: 'Event updated', EVENT_PUBLISHED: 'Event published',
+      EVENT_UNPUBLISHED: 'Event unpublished', EVENT_CANCELLED: 'Event cancelled', EVENT_POSTPONED: 'Event postponed',
+      EVENT_ARCHIVED: 'Event archived', EVENT_RESTORED: 'Event restored', EVENT_DELETED: 'Event deleted',
+      EVENT_PUBLICATION_SCHEDULED: 'Event publication scheduled', EVENT_PUBLICATION_CANCELLED: 'Event publication schedule cancelled',
+    } as Record<string, string>)[action] ?? 'Event activity recorded';
+  }
+  private eventActivityChanges(changes: Record<string, unknown>): AuditTimelineChange[] {
+    return Object.entries(changes ?? {}).flatMap(([field, value]) => {
+      if (this.isRedundantEventMetadata(field)) return [];
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        const formatted = this.safeAuditValue(value);
+        return formatted === undefined ? [] : [{ label: this.eventFieldLabel(field), to: formatted }];
+      }
+      const candidate = value as Record<string, unknown>;
+      const from = this.safeAuditValue(candidate['from']);
+      const to = this.safeAuditValue(candidate['to']);
+      return from === undefined && to === undefined ? [] : [{ label: this.eventFieldLabel(field), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }];
+    });
+  }
+  private isRedundantEventMetadata(field: string): boolean { return ['transition', 'event_transition'].includes(field.trim().toLowerCase()); }
+  private safeAuditValue(value: unknown): string | undefined { return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null ? formatAuditValue(value) : undefined; }
+  private eventFieldLabel(field: string): string { return field.replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase()); }
+  private eventActivityIcon(action: string): string { if (action === 'EVENT_CREATED') return 'M12 3v18M3 12h18'; if (action === 'EVENT_UPDATED') return 'm14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2'; if (action === 'EVENT_PUBLISHED') return 'M5 12 9 16 19 6'; if (action.includes('CANCELLED') || action.includes('DELETED')) return 'M6 6l12 12M18 6 6 18'; if (action.includes('ARCHIVED')) return 'M4 7h16v13H4zM8 7V4h8v3'; if (action.includes('RESTORED')) return 'M4 12a8 8 0 1 0 2.3-5.6M4 5v5h5'; return 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2'; }
+  private eventActivityTone(action: string): 'success' | 'warning' | 'danger' | 'info' { if (action === 'EVENT_PUBLISHED' || action.includes('CREATED') || action.includes('RESTORED')) return 'success'; if (action.includes('CANCELLED') || action.includes('DELETED')) return 'danger'; if (action.includes('SCHEDULED') || action.includes('POSTPONED') || action.includes('ARCHIVED') || action === 'EVENT_UNPUBLISHED') return 'warning'; return 'info'; }
 
   requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
     this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);

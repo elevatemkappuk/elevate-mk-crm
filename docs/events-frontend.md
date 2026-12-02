@@ -52,6 +52,11 @@ The detail workflow currently provides:
 - a compact permission-aware Actions menu and yellow Edit event action;
 - separate loading, empty, permission-denied and retry states for protected
   media and audit activity requests;
+- the shared `AuditTimelineComponent` for Event activity, with newest-first
+  date grouping, semantic markers, actor/timestamp presentation and safe
+  primitive before/after changes. Event action labels remain mapped in the
+  Event detail container; the shared component does not contain domain or
+  authorization logic;
 
 - publish/unpublish, cancel, postpone, archive, and restore confirmations;
 - eligible never-published draft deletion with the API confirmation text;
@@ -77,6 +82,13 @@ publication, and Scheduled actions sections. It retains the canonical
 publish/unpublish and scheduling handlers, displays visibility and first
 publication metadata where available, and provides human-readable schedule
 labels and status badges.
+
+People, Staff Management and Privacy Administration already use the shared
+audit timeline presentation. Events now uses the same component. Privacy
+governance detail remains a separate governed review workflow because it
+contains proposal-specific navigation, filtering and approval actions rather
+than a compatible read-only activity projection. No backend audit contract or
+permission boundary was changed.
 
 ## Current integration state
 
