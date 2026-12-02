@@ -8,7 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
-import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
@@ -250,11 +250,22 @@ export class EventDetailPageComponent {
   publicationTone(status: EventRecord['publication_status']): StatusBadgeTone { return status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'warning' : 'muted'; }
   visibilityLabel(visibility: EventRecord['visibility']): string { return visibility === 'MEMBERS_ONLY' ? 'Members only' : visibility === 'INVITATION_ONLY' ? 'Invitation only' : 'Public'; }
   publicationContext(event: EventRecord): string { return event.publication_status === 'PUBLISHED' ? 'This event is currently visible according to its visibility setting.' : event.publication_status === 'SCHEDULED' ? 'A publication action is scheduled; the current state remains unchanged until it runs.' : 'This event is not currently published.'; }
+  confirmationContextItems(): readonly ConfirmationContextItem[] {
+    const event = this.event();
+    const action = this.confirmAction();
+    if (!event || !['publish', 'unpublish'].includes(action ?? '')) return [];
+    return [
+      { label: 'Event', value: event.name },
+      { label: 'Date and time', value: this.formatDate(event.start_at, event.timezone) },
+      { label: 'Visibility', value: this.visibilityLabel(event.visibility) },
+    ];
+  }
+  private formatDate(value: string | null | undefined, timezone: string | null | undefined): string { return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', ...(timezone ? { timeZone: timezone } : {}) }).format(new Date(value)) : 'Date not specified'; }
   scheduleActionLabel(action: PublicationSchedule['action']): string { return action === 'PUBLISH' ? 'Publish' : 'Unpublish'; }
   scheduleStatusLabel(status: PublicationSchedule['status']): string { return status.charAt(0) + status.slice(1).toLowerCase(); }
   scheduleStatusTone(status: PublicationSchedule['status']): StatusBadgeTone { return status === 'COMPLETED' ? 'success' : status === 'FAILED' ? 'error' : status === 'CANCELLED' ? 'muted' : status === 'PROCESSING' ? 'info' : 'warning'; }
   actionTitle(): string { const action = this.confirmAction(); return action === 'delete' ? 'Delete draft' : action === 'cancelSchedule' ? 'Cancel publication schedule' : action === 'removeMedia' ? 'Remove media' : action === 'publish' ? 'Publish event' : action === 'unpublish' ? 'Unpublish event' : action === 'cancel' ? 'Cancel event' : action === 'postpone' ? 'Postpone event' : action === 'archive' ? 'Archive event' : 'Restore event'; }
-  actionMessage(): string { const action = this.confirmAction(); return action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run.' : action === 'removeMedia' ? 'The media item will be deactivated and removed from this event.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this event lifecycle change.'; }
+  actionMessage(): string { const action = this.confirmAction(); return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'removeMedia' ? 'The media item will be deactivated and removed from this event.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'Postponing records the event as postponed. Its existing event record and publication state remain otherwise unchanged.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.'; }
   requireReason(): boolean { return this.confirmAction() === 'cancel'; }
   confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
 
