@@ -41,6 +41,7 @@ export class EventsService {
     return this.http.post<{ id: number; status: PublicationSchedule['status'] }>(`${this.baseUrl}/${id}/publication-schedules/${scheduleId}/cancel/`, {});
   }
   listMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.baseUrl}/${id}/media/`); }
+  mediaPreviewUrl(id: number, mediaId: number): string { return `${this.baseUrl}/${id}/media/${mediaId}/preview/`; }
   addMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
     const body = new FormData();
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') body.append(key, value instanceof File ? value : String(value)); });
@@ -49,6 +50,7 @@ export class EventsService {
   updateMedia(id: number, mediaId: number, request: EventMediaUpdateRequest): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.baseUrl}/${id}/media/${mediaId}/`, request); }
   removeMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.baseUrl}/${id}/media/${mediaId}/`); }
   listSeriesMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.seriesUrl}/${id}/media/`); }
+  seriesMediaPreviewUrl(id: number, mediaId: number): string { return `${this.seriesUrl}/${id}/media/${mediaId}/preview/`; }
   addSeriesMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
     const data = new FormData();
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined) data.append(key, value instanceof File ? value : String(value)); });

@@ -1,0 +1,36 @@
+import { CommonModule } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+
+import { EventMedia } from '../../core/events/events.types';
+
+@Component({
+  selector: 'app-event-media-workspace',
+  imports: [CommonModule],
+  templateUrl: './event-media-workspace.component.html',
+  styleUrl: './event-media-workspace.component.css',
+})
+export class EventMediaWorkspaceComponent {
+  readonly media = input.required<readonly EventMedia[]>();
+  readonly canManage = input(false);
+  readonly previewUrl = input.required<(item: EventMedia) => string | null>();
+  readonly addRequested = output<EventMedia['purpose']>();
+  readonly previewRequested = output<EventMedia>();
+  readonly editRequested = output<EventMedia>();
+  readonly removeRequested = output<EventMedia>();
+  readonly moveRequested = output<{ item: EventMedia; direction: 'up' | 'down' }>();
+
+  byPurpose(purpose: EventMedia['purpose']): EventMedia[] {
+    return this.media().filter(item => item.purpose === purpose);
+  }
+
+  label(item: EventMedia): string {
+    return item.title || item.original_filename || (item.external_provider ? `${item.external_provider} video` : 'Untitled media');
+  }
+
+  accessLabel(value: EventMedia['access_mode']): string {
+    return ({ PUBLIC: 'Public', MEMBERS_ONLY: 'Members only', REGISTERED_ATTENDEES: 'Registered attendees', INVITATION_ONLY: 'Invitation only', STAFF_ONLY: 'Staff only' } as Record<EventMedia['access_mode'], string>)[value];
+  }
+
+  kindLabel(value: EventMedia['media_kind']): string { return ({ IMAGE: 'Image', VIDEO: 'Video', DOCUMENT: 'Document' } as Record<EventMedia['media_kind'], string>)[value]; }
+  fileSize(value: number | null): string { if (!value) return 'External reference'; const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0; while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; } return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`; }
+}

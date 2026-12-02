@@ -10,9 +10,12 @@ import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
+import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
 type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
@@ -21,7 +24,7 @@ interface MediaDraft { title: string; caption: string; alt_text: string; access_
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, CrmDrawerComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -63,6 +66,10 @@ export class EventDetailPageComponent {
   readonly confirmReason = signal('');
   readonly confirmMediaId = signal<number | null>(null);
   readonly confirmScheduleId = signal<number | null>(null);
+  readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
+  readonly editingMedia = signal<EventMedia | null>(null);
+  readonly previewMedia = signal<EventMedia | null>(null);
+  readonly previewError = signal(false);
 
   readonly mediaForm = this.fb.nonNullable.group({
     source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],
@@ -99,6 +106,28 @@ export class EventDetailPageComponent {
   }
 
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); }
+  mediaPreviewUrl(item: EventMedia): string | null {
+    if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
+    if (item.external_provider === 'YOUTUBE') return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.external_video_id)}?rel=0`;
+    if (item.external_provider === 'VIMEO') return `https://player.vimeo.com/video/${encodeURIComponent(item.external_video_id)}`;
+    return null;
+  }
+  openMediaComposer(purpose: EventMedia['purpose']): void {
+    this.composerPurpose.set(purpose);
+    this.mediaForm.patchValue({ purpose, media_kind: purpose === 'COVER' ? 'IMAGE' : purpose === 'RESOURCE' ? 'DOCUMENT' : 'IMAGE' });
+  }
+  closeMediaComposer(): void { if (!this.mediaSaving()) this.composerPurpose.set(null); }
+  openMediaEditor(item: EventMedia): void { this.editingMedia.set(item); }
+  closeMediaEditor(): void { if (!this.mediaBusyId()) this.editingMedia.set(null); }
+  openMediaPreview(item: EventMedia): void { this.previewError.set(false); this.previewMedia.set(item); }
+  closeMediaPreview(): void { this.previewMedia.set(null); }
+  moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
+    const ordered = [...this.media()].sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+    const index = ordered.findIndex(value => value.id === item.id); const target = direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= ordered.length || this.mediaBusyId()) return;
+    const other = ordered[target]; this.mediaBusyId.set(item.id);
+    this.service.updateMedia(this.id, item.id, { display_order: other.display_order }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => this.service.updateMedia(this.id, other.id, { display_order: item.display_order }).subscribe({ next: () => { this.mediaBusyId.set(null); this.loadMedia(); }, error: () => this.mediaBusyId.set(null) }), error: () => this.mediaBusyId.set(null) });
+  }
   mediaByPurpose(purpose: string): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
   loadMedia(): void {
     this.mediaState.set('loading');
@@ -180,7 +209,7 @@ export class EventDetailPageComponent {
     if (raw.source_type === 'UPLOAD' && raw.purpose === 'COVER' && raw.media_kind !== 'IMAGE') { this.mediaError.set('A cover must be an uploaded image.'); return; }
     this.mediaSaving.set(true); this.mediaError.set(null);
     this.service.addMedia(this.id, { file: raw.source_type === 'UPLOAD' ? file ?? undefined : undefined, purpose: raw.purpose, media_kind: raw.media_kind, title: raw.title, caption: raw.caption, alt_text: raw.alt_text, access_mode: raw.access_mode, external_provider: raw.external_provider, external_video_id: raw.external_video_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.mediaSaving.set(false); this.selectedFile.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
+      next: () => { this.mediaSaving.set(false); this.selectedFile.set(null); this.composerPurpose.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
       error: () => { this.mediaSaving.set(false); this.mediaError.set('The media item could not be added. Check its type, size and metadata.'); },
     });
   }
@@ -189,7 +218,7 @@ export class EventDetailPageComponent {
     if (!this.canManageMedia() || this.mediaBusyId()) return;
     const draft = this.mediaDrafts()[item.id] ?? this.toDraft(item);
     this.mediaBusyId.set(item.id);
-    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
+    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
   }
 
   updateDraft(id: number, field: keyof MediaDraft, value: string | number): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: value } as MediaDraft })); }
