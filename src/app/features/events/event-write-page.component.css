@@ -1,12 +1,18 @@
 :host { display: block; }
-.page { display: grid; gap: var(--crm-space-5); max-width: var(--crm-width-content); }
-.eyebrow { margin: 0 0 var(--crm-space-2); color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.page { display: grid; gap: var(--crm-space-5); }
 .crm-page-heading__description { margin: 0; }
-.form-card { display: grid; gap: var(--crm-space-5); padding: var(--crm-space-5); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-sm); }
+.back-link { color: var(--crm-action); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
+.crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
+.editor-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .65fr); gap: var(--crm-space-4); align-items: start; }
+.editor-main, .editor-sidebar { display: grid; gap: var(--crm-space-4); min-width: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); }
 .crm-field--wide { grid-column: 1 / -1; }
-.online-fields { display: grid; gap: var(--crm-space-4); margin: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
-.online-fields legend { padding: 0 var(--crm-space-2); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
-.crm-error { margin: 0; }
-.crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
+.description-editor { min-height: 13rem; }
+.tag-list { display: grid; gap: var(--crm-space-2); margin: var(--crm-space-4) 0 0; padding: 0; border: 0; }
+.tag-option, .visibility-options label { display: flex; gap: var(--crm-space-2); align-items: flex-start; color: var(--crm-text-secondary); }
+.visibility-options { display: grid; gap: var(--crm-space-3); }
+.visibility-options span { display: grid; gap: var(--crm-space-1); }
+.visibility-options small, .selected-file { color: var(--crm-text-muted); }
+.crm-error { margin: 0; color: var(--crm-error); }
+@media (max-width: 900px) { .editor-layout { grid-template-columns: 1fr; } }
 @media (max-width: 680px) { .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } .crm-actions .crm-button { flex: 1 1 100%; } }

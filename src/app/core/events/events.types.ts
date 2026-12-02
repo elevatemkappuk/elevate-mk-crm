@@ -53,6 +53,7 @@ export interface EventRecord {
   venue: number | null;
   category?: number | null;
   tags?: number[];
+  tag_names: string[];
   created_at?: string;
   updated_at?: string;
 }
@@ -67,6 +68,9 @@ export interface EventWriteRequest {
   location_name?: string;
   format: 'IN_PERSON' | 'ONLINE';
   visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
+  venue?: number | null;
+  category?: number | null;
+  tags?: number[];
   online_platform?: string;
   online_join_url?: string;
   online_access_instructions?: string;
@@ -152,3 +156,5 @@ export interface PublicationSchedule {
   processed_at: string | null;
   last_error_code: string;
 }
+
+export interface EventActivity { id: number; action: string; occurred_at: string; actor_name: string; changes: Record<string, unknown>; }

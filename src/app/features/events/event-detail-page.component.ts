@@ -4,11 +4,10 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
@@ -16,6 +15,7 @@ import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-ba
 import { ToastService } from '../../shared/ui/toast.service';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
+type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
 
 interface MediaDraft { title: string; caption: string; alt_text: string; access_mode: EventMedia['access_mode']; display_order: number; }
 
@@ -36,8 +36,18 @@ export class EventDetailPageComponent {
   private readonly id = Number(this.route.snapshot.paramMap.get('id'));
 
   readonly event = signal<EventRecord | null>(null);
+  readonly activeTab = signal<DetailTab>('overview');
+  readonly tabs: Array<{ id: DetailTab; label: string }> = [
+    { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
+    { id: 'publication', label: 'Publication' }, { id: 'activity', label: 'Activity history' },
+  ];
   readonly media = signal<EventMedia[]>([]);
+  readonly mediaState = signal<'loading' | 'success' | 'error'>('loading');
   readonly schedules = signal<PublicationSchedule[]>([]);
+  readonly scheduleState = signal<'loading' | 'success' | 'error'>('loading');
+  readonly scheduleError = signal<string | null>(null);
+  readonly activity = signal<EventActivity[]>([]);
+  readonly activityState = signal<'loading' | 'success' | 'error'>('loading');
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
@@ -82,23 +92,29 @@ export class EventDetailPageComponent {
     }
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
-    forkJoin({
-      event: this.service.get(this.id),
-      media: this.service.listMedia(this.id).pipe(catchError(() => { this.operationError.set('Event media could not be loaded; the event itself remains available.'); return of([] as EventMedia[]); })),
-      schedules: this.service.listSchedules(this.id).pipe(catchError(() => { this.operationError.set('Publication schedules could not be loaded; the event itself remains available.'); return of([] as PublicationSchedule[]); })),
-    })
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: result => {
-          this.event.set(result.event); this.media.set(result.media); this.schedules.set(result.schedules);
-          this.mediaDrafts.set(Object.fromEntries(result.media.map(item => [item.id, this.toDraft(item)])));
-          this.loading.set(false);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.');
-          this.loading.set(false);
-        },
-      });
+    this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => { this.event.set(event); this.loading.set(false); this.loadMedia(); this.loadSchedules(); this.loadActivity(); },
+      error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
+    });
   }
+
+  selectTab(tab: DetailTab): void { this.activeTab.set(tab); }
+  mediaByPurpose(purpose: string): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
+  loadMedia(): void {
+    this.mediaState.set('loading');
+    this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: media => { this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
+      error: (error: HttpErrorResponse) => { this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
+    });
+  }
+  loadSchedules(): void {
+    this.scheduleState.set('loading'); this.scheduleError.set(null);
+    this.service.listSchedules(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: schedules => { this.schedules.set(schedules); this.scheduleState.set('success'); },
+      error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
+    });
+  }
+  loadActivity(): void { this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
 
   requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
     this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
@@ -137,17 +153,17 @@ export class EventDetailPageComponent {
 
   submitSchedule(): void {
     if (!this.canPublish() || this.scheduleForm.invalid || this.saving()) { this.scheduleForm.markAllAsTouched(); return; }
-    this.saving.set(true); this.operationError.set(null);
+    this.saving.set(true); this.scheduleError.set(null);
     const raw = this.scheduleForm.getRawValue();
     const executeAt = this.toIso(raw.execute_at);
     if (!executeAt) {
       this.saving.set(false);
-      this.operationError.set('Enter a valid future date and time for the publication schedule.');
+      this.scheduleError.set('Enter a valid future date and time for the publication schedule.');
       return;
     }
     this.service.schedulePublication(this.id, raw.action, executeAt, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.saving.set(false); this.scheduleForm.reset({ action: raw.action, execute_at: '' }); this.toast.success('Publication scheduled'); this.load(); },
-      error: () => { this.saving.set(false); this.operationError.set('The publication schedule could not be saved.'); },
+      error: (error: HttpErrorResponse) => { this.saving.set(false); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to schedule publication.' : 'The publication schedule could not be saved.'); },
     });
   }
 

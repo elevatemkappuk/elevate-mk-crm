@@ -39,7 +39,20 @@ patterns: full-width workspace layout, shared filter controls, server-backed
 search/filter/sort/date query parameters, result counts, pagination, shared
 status badges, responsive table overflow and keyboard-visible record links.
 
+The Create/Edit Event editor now uses a responsive main/sidebar workspace with
+shared section cards, date/time, location, venue, taxonomy, visibility and
+publication guidance. Cover files are staged in the browser and uploaded only
+after the Event save succeeds; partial cover-upload failure preserves the saved
+Event and provides a retry path through Media. No rich-text editor dependency
+is installed, so the existing sanitized HTML contract remains a documented
+limitation rather than introducing an unsafe local editor.
+
 The detail workflow currently provides:
+
+- a structured Overview, Media, Publication and Activity history workspace;
+- a compact permission-aware Actions menu and yellow Edit event action;
+- separate loading, empty, permission-denied and retry states for protected
+  media and audit activity requests;
 
 - publish/unpublish, cancel, postpone, archive, and restore confirmations;
 - eligible never-published draft deletion with the API confirmation text;
@@ -51,6 +64,14 @@ The detail workflow currently provides:
 
 These client checks only control presentation. The API session and capability
 boundary remains authoritative.
+
+Publication schedule loading has an independent loading/error/empty state and
+retry action; schedule reads use `EVENTS_READ`, while schedule mutations remain
+`EVENTS_PUBLISH`. The shared Events service also exposes the source-aligned
+EventSeries media collection contract. A local live-server probe still showed
+the pre-refresh `POST`-only Allow header for event media and schedules, so the
+dev server must be reloaded before browser UAT can validate the source GET
+contracts.
 
 ## Current integration state
 
