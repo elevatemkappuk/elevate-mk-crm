@@ -1,8 +1,11 @@
-<div class="backdrop" (click)="closed.emit()">
+<div class="backdrop" (click)="close()" (keydown.escape)="close()">
   <section class="preview-dialog" role="dialog" aria-modal="true" [attr.aria-label]="media().title || 'Media preview'" (click)="$event.stopPropagation()">
-    <header><div><p class="eyebrow">{{ media().media_kind }} preview</p><h2>{{ media().title || media().original_filename || 'Media preview' }}</h2></div><button class="crm-button crm-button--quiet" type="button" aria-label="Close preview" (click)="closed.emit()">Close</button></header>
+    <header><div class="preview-heading"><span class="preview-heading__icon" aria-hidden="true">{{ isPdfDocument() ? 'PDF' : media().media_kind }}</span><div><p class="eyebrow">{{ isPdfDocument() ? 'DOCUMENT' : media().media_kind }} preview</p><h2>{{ media().title || media().original_filename || 'Media preview' }}</h2><p class="preview-meta">{{ fileSize() }} · <app-status-badge [label]="media().access_mode === 'STAFF_ONLY' ? 'Staff only' : media().access_mode" tone="info" /></p></div></div><button class="crm-button crm-button--quiet" type="button" aria-label="Close preview" (click)="close()">Close</button></header>
+    <main class="preview-content">
     @if (url(); as previewUrl) {
-      @if (media().source_type === 'EXTERNAL' && !externalLoaded()) {
+      @if (isPdfDocument()) {
+        <app-document-preview data-renderer="pdfjs" [url]="previewUrl" [loadData]="documentLoader()" (failed)="failed.emit()" />
+      } @else if (media().source_type === 'EXTERNAL' && !externalLoaded()) {
         <div class="preview-placeholder"><p>External media is hosted by {{ media().external_provider }}.</p><button class="crm-button crm-button--secondary" type="button" (click)="loadExternal()">Load external preview</button></div>
       } @else if (media().media_kind === 'IMAGE') {
         <img [src]="previewUrl" [alt]="media().alt_text || media().title || 'Media preview'" (error)="failed.emit()" />
@@ -10,10 +13,10 @@
         <video [src]="previewUrl" controls autoplay (error)="failed.emit()"></video>
       } @else if (media().media_kind === 'VIDEO' && media().source_type === 'EXTERNAL') {
         <iframe [attr.src]="previewUrl" title="External video preview" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      } @else {
-        <iframe [attr.src]="previewUrl" title="Resource preview" (error)="failed.emit()"></iframe>
-      }
+      } @else { <p class="preview-error" role="alert">This preview is unavailable.</p> }
     } @else { <p class="preview-error" role="alert">This preview is unavailable.</p> }
-    <footer><span>{{ media().access_mode === 'STAFF_ONLY' ? 'Staff only' : media().access_mode }}</span><button class="crm-button crm-button--primary" type="button" (click)="closed.emit()">Done</button></footer>
+    </main>
+    @if (actionError()) { <p class="preview-error" role="alert">{{ actionError() }}</p> }
+    <footer><span>{{ media().access_mode === 'STAFF_ONLY' ? 'Staff only' : media().access_mode }}</span><div class="preview-actions">@if (isPdfDocument() && url()) { <button class="crm-button crm-button--secondary" type="button" [disabled]="actionBusy() || !documentLoader()" [attr.aria-busy]="actionBusy()" (click)="openInNewTab()">Open in new tab</button><button class="crm-button crm-button--secondary" type="button" [disabled]="actionBusy() || !documentLoader()" [attr.aria-busy]="actionBusy()" (click)="download()">{{ actionBusy() ? 'Retrieving document...' : 'Download' }}</button> }<button class="crm-button crm-button--primary" type="button" (click)="close()">Done</button></div></footer>
   </section>
 </div>

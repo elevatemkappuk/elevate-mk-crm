@@ -3,12 +3,14 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
+import { ProtectedMediaService } from '../media/protected-media.service';
 import { EventActivity, EventCategory, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
   private readonly http = inject(HttpClient);
   private readonly apiConfig = inject(API_CONFIG);
+  private readonly protectedMedia = inject(ProtectedMediaService);
   private readonly baseUrl = `${this.apiConfig.apiBaseUrl}/events`;
   private readonly seriesUrl = `${this.apiConfig.apiBaseUrl}/event-series`;
 
@@ -42,6 +44,9 @@ export class EventsService {
   }
   listMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.baseUrl}/${id}/media/`); }
   mediaPreviewUrl(id: number, mediaId: number): string { return `${this.baseUrl}/${id}/media/${mediaId}/preview/`; }
+  mediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
+    return this.protectedMedia.load$(`${this.baseUrl}/${id}/media/${mediaId}/access/`, this.mediaPreviewUrl(id, mediaId), signal);
+  }
   addMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
     const body = new FormData();
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') body.append(key, value instanceof File ? value : String(value)); });
@@ -51,6 +56,9 @@ export class EventsService {
   removeMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.baseUrl}/${id}/media/${mediaId}/`); }
   listSeriesMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.seriesUrl}/${id}/media/`); }
   seriesMediaPreviewUrl(id: number, mediaId: number): string { return `${this.seriesUrl}/${id}/media/${mediaId}/preview/`; }
+  seriesMediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
+    return this.protectedMedia.load$(`${this.seriesUrl}/${id}/media/${mediaId}/access/`, this.seriesMediaPreviewUrl(id, mediaId), signal);
+  }
   addSeriesMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
     const data = new FormData();
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined) data.append(key, value instanceof File ? value : String(value)); });

@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { firstValueFrom, forkJoin } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -13,6 +13,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
+import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 
 @Component({
   selector: 'app-event-series-detail-page',
@@ -40,18 +41,42 @@ export class EventSeriesDetailPageComponent {
   readonly operationError = signal<string | null>(null);
   readonly generationLimit = signal(100);
   readonly confirmGeneration = signal(false);
+  private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
+  private readonly pdfRequests = new Set<AbortController>();
+  private requestVersion = 0;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
 
-  constructor() { this.load(); }
+  constructor() {
+    effect(() => {
+      const ready = this.access.status() === 'ready';
+      if (!ready || !this.canRead()) untracked(() => {
+        this.requestVersion++;
+        this.cancelPdfRequests(); this.pdfLoaders.clear();
+        this.series.set(null);
+        if (this.preview().length) this.preview.set([]);
+        if (this.generatedEvents().length) this.generatedEvents.set([]);
+        if (this.media().length) this.media.set([]);
+        this.previewMedia.set(null); this.previewError.set(false);
+        this.confirmGeneration.set(false); this.applying.set(false);
+        this.mediaError.set(null); this.operationError.set(null);
+        this.loading.set(false);
+        this.error.set(ready ? 'You do not have permission to view this Event Series.' : null);
+      });
+    });
+    this.destroyRef.onDestroy(() => { this.cancelPdfRequests(); this.pdfLoaders.clear(); });
+    this.load();
+  }
 
   load(): void {
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this Event Series.'); return; }
+    const version = ++this.requestVersion;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     forkJoin({ series: this.service.listSeries(), preview: this.service.recurrencePreview(this.id), events: this.service.list(), media: this.service.listSeriesMedia(this.id) })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
+          if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return;
           const series = result.series.find(item => item.id === this.id) ?? null;
           this.series.set(series);
           this.preview.set(result.preview);
@@ -61,7 +86,7 @@ export class EventSeriesDetailPageComponent {
           this.loading.set(false);
           if (!series) this.error.set('The Event Series could not be found.');
         },
-        error: () => { this.error.set('The Event Series details could not be loaded.'); this.mediaError.set('Series media could not be loaded.'); this.loading.set(false); },
+        error: () => { if (version !== this.requestVersion || !this.canRead()) return; this.error.set('The Event Series details could not be loaded.'); this.mediaError.set('Series media could not be loaded.'); this.loading.set(false); },
       });
   }
 
@@ -70,7 +95,7 @@ export class EventSeriesDetailPageComponent {
     this.confirmGeneration.set(false);
     this.applying.set(true); this.operationError.set(null);
     this.service.generateOccurrences(this.id, this.generationLimit()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: events => { this.applying.set(false); this.toast.success('Occurrences applied', `${events.length} new occurrence${events.length === 1 ? '' : 's'} generated.`); this.load(); },
+      next: events => { if (!this.canRead() || !this.canManage() || this.access.status() !== 'ready') return; this.applying.set(false); this.toast.success('Occurrences applied', `${events.length} new occurrence${events.length === 1 ? '' : 's'} generated.`); this.load(); },
       error: () => { this.applying.set(false); this.operationError.set('Occurrences could not be generated. Check the series boundary and your permissions.'); },
     });
   }
@@ -100,7 +125,33 @@ export class EventSeriesDetailPageComponent {
     if (item.external_provider === 'VIMEO') return `https://player.vimeo.com/video/${encodeURIComponent(item.external_video_id)}`;
     return null;
   }
+  pdfPreviewLoader(item: EventMedia): DocumentPreviewLoader | null {
+    if (!this.isPdfUpload(item)) return null;
+    const existing = this.pdfLoaders.get(item.id);
+    if (existing) return existing;
+    const loader: DocumentPreviewLoader = async signal => {
+      if (!this.canRead() || this.access.status() !== 'ready') throw { status: 403 };
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      signal.addEventListener('abort', abort, { once: true });
+      if (signal.aborted) controller.abort();
+      this.pdfRequests.add(controller);
+      try { return await firstValueFrom(this.service.seriesMediaPreviewData(this.id, item.id, controller.signal)); }
+      finally { signal.removeEventListener('abort', abort); this.pdfRequests.delete(controller); }
+    };
+    this.pdfLoaders.set(item.id, loader);
+    return loader;
+  }
+  private isPdfUpload(item: EventMedia): boolean {
+    return item.source_type === 'UPLOAD' && (
+      item.media_kind === 'DOCUMENT'
+      || item.mime_type?.toLowerCase() === 'application/pdf'
+      || item.original_filename?.toLowerCase().endsWith('.pdf')
+      || item.purpose === 'RESOURCE'
+    );
+  }
 
-  openMediaPreview(item: EventMedia): void { this.previewError.set(false); this.previewMedia.set(item); }
-  closeMediaPreview(): void { this.previewMedia.set(null); }
+  openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
+  private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
 }

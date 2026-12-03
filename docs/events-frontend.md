@@ -116,7 +116,8 @@ The current CRM reference does not currently provide a workflow for:
 - full Event Series editing, excluded-occurrence management, or a dedicated
   future-series update UI; the current worktree provides series list,
   creation, detail, recurrence preview and bounded occurrence generation;
-- media delivery; the workspace deliberately exposes no consumer delivery URL;
+- consumer media delivery; protected staff preview uses the API access contract
+  described below and does not create a public/consumer delivery workflow;
 - taxonomy or reusable-venue administration screens;
 - online-access administration beyond the capability-aware event form;
 - consumer/public event views, Community/Mobile integration, registration,
@@ -144,3 +145,145 @@ online-field coverage, live-server refresh before browser UAT, and final
 capability-projection verification. Outstanding product follow-ups include
 taxonomy/venue administration, consumer media delivery, and public/Community/
 Mobile workflows.
+
+## PDF preview runtime investigation (2026-12-02)
+
+**Verified with synthetic browser data:** the shared document viewer loads the
+locally bundled PDF.js 6.5.438 worker (`200 text/javascript`) and parses a valid
+two-page PDF supplied through the Event binary loader (`200 application/pdf`).
+The first-render defect was reproduced: the conditional template had not created
+the canvas when `renderCurrentPage()` ran, leaving a blank default 300×150 canvas.
+Keeping the render targets mounted corrects this lifecycle issue. Main and
+independent QA exercised `scripts/pdf-runtime-investigation.cjs` against the
+running CRM with intercepted synthetic API responses. First page, next/previous,
+zoom, close/reopen, failure/retry, and Event Series rendered painted PDF pixels.
+This evidence does not establish real authentication or storage-CORS correctness.
+The existing sidebar SVG parsing error was observed separately.
+
+**Historical delivery blocker; real browser fix Unverified:** stakeholder browser
+evidence shows the protected Event PDF request redirecting from the API to S3
+with `Origin: null`, alongside a
+reported CORS failure. The bytes are blocked before reaching PDF.js. The API's
+unauthenticated error responses allow the exact localhost CRM origin and
+credentials; management-command settings report S3 enabled. Neither check proves
+the protected storage response has valid CORS headers. Raw cookies, signed URLs,
+document contents and personal information are excluded from this record.
+
+**Approved / Implemented in the working tree; browser acceptance pending:**
+Event and Event Series binary loaders now request the
+additive JSON `/access/` route before reading bytes. The
+[API Events contract](../../elevate-mk-api/docs/EVENTS.md#protected-staff-media-access-2026-12-02)
+owns response fields, errors, authorization, audit and residual URL lifetime;
+the previous proposed-only status is **Superseded**. Existing `/preview/`
+URLs remain for image/video/open/download compatibility. Both API access and
+preview now use the shared signer, capped at 300 seconds or a shorter configured
+lifetime, with `ResponseCacheControl=private, no-store`. The earlier 900-second
+preview description is **Superseded**; previously issued URLs retain their
+original expiry.
+
+`EventsService` delegates to `ProtectedMediaService`. API JSON requests use the
+existing session-enabled HTTP client; local streams use native `fetch` with
+`credentials: 'include'` only after matching the expected API parent/media URL.
+Root-relative stream URLs resolve against the API origin. Signed requests use native
+`fetch` outside API interceptors, with `credentials: 'omit'`,
+`referrerPolicy: 'no-referrer'`, `cache: 'no-store'` and `redirect: 'error'`.
+No API cookies, Authorization or CSRF headers are copied. The full binary becomes
+an `ArrayBuffer`; no range request is made. Each binary retry/reopen obtains fresh
+access, without persistent signed URL caching. Aborts cancel active retrieval;
+close-during-load is now verified with synthetic browser responses as described
+below. Live authorization/revocation and broader late-response scenarios remain
+unverified.
+
+**Approved / Implemented deployment boundary; runtime Unverified:** exact HTTPS storage
+origins are configured using `environment.mediaStorageOrigins` and the build
+variable `MEDIA_STORAGE_ORIGINS`, defaulting to `[]` in production. A verified
+development bucket origin is configured separately. Build validation is present;
+final source inspection confirms the loader checks exact origin equality against
+`mediaStorageOrigins ?? []`, denying signed delivery when empty or absent. See
+[deployment configuration](DEPLOYMENT.md#protected-media-storage-origins).
+
+**Verified storage headers, supplied by Main:** actual signed GET returned
+`200 application/pdf`, `Accept-Ranges: bytes`, and no ACAO for localhost/null
+origins. Historical pre-change signing had no `Cache-Control`; the shared
+`ResponseCacheControl=private, no-store` parameter was verified against actual
+storage headers, still without ACAO. No document bodies were read or secret URLs
+retained. `GetBucketCors` was denied; existing rules are unknown. The architect
+confirmed the minimal localhost GET rule; the
+[API deployment procedure and exact JSON](../../elevate-mk-api/docs/DEPLOYMENT.md#events-protected-media-browser-cors)
+remain **Proposed / not applied**, requiring separate operational approval and
+preservation of existing rules. The production CRM browser origin is unconfirmed.
+
+**Diagnostics:** development builds emit only the viewer phase, allowlisted
+exception name and numeric HTTP status. They omit raw exceptions, messages,
+response payloads and URLs. To diagnose a real failure, collect that entry and the
+browser's redacted CORS error plus request status/content type and CORS response
+headers. The production build suppresses the development diagnostic.
+
+**Verified with synthetic browser data, final evidence supplied by Main:** a
+full Playwright Chromium run (`channel: 'chromium'`) passed local API-stream and
+mocked signed-storage scenarios for Event and Event Series: PDF page rendering,
+text selection, page navigation, zoom increase from fit, resize/fullscreen
+alignment, retry with a fresh grant, byte-identical download, open-in-new-tab
+Blob navigation, and abort on close. Source of the repeatable scenarios:
+[`pdf-runtime-investigation.cjs`](../scripts/pdf-runtime-investigation.cjs).
+These checks exercise synthetic responses, not actual S3 delivery.
+Actual S3 browser delivery remains **Blocked by missing
+`Access-Control-Allow-Origin`**. `GetBucketCors` returned `AccessDenied`, so
+existing bucket CORS rules are **Unknown / Unverified**; no storage configuration
+was changed. The bucket rule remains **Proposed / not applied**.
+
+**Zoom correction — Implemented / Verified with synthetic browser data:** leaving
+fit-width mode now increments/decrements from the last rendered viewport scale,
+rather than the stored manual zoom value. Previously, pressing Zoom in could
+shrink a fitted page whose rendered scale exceeded that stored value. The
+canvas and selectable text use the same viewport scale; the browser harness
+asserts that Zoom in increases rendered width. Source and regression assertion:
+[`document-preview.component.ts`](../src/app/shared/ui/document-preview.component.ts)
+and [`document-preview.component.spec.ts`](../src/app/shared/ui/document-preview.component.spec.ts).
+
+**Open in new tab — Verified with synthetic browser data:** the Chromium run
+verified Blob navigation using freshly retrieved bytes. Component specs also
+cover reservation of the tab, clearing its opener and Blob URL navigation; see
+[`media-preview-dialog.component.spec.ts`](../src/app/features/events/media-preview-dialog.component.spec.ts).
+
+Parent capability-loss handling clears protected Event/Event Series state and
+aborts in-flight media retrieval. The regression specs were added and spec
+type-checking passed, but the specs remain **Unexecuted**. Source security review
+is complete; automated authorization tests remain unexecuted. Full automated
+frontend suites remain deferred. Browser evidence does not establish actual
+browser-to-S3 CORS success. No code or test execution was performed for this
+documentation update.
+
+Backend reports 31 new media-access specs **Implemented / not executed** and a
+Django check with **0 issues**. Main's focused access-route schema script exited
+`0` with **no warnings or errors**, confirming both routes' session security,
+declared responses and exact projection. The separate repository-wide schema
+command exited `0` with **244 warnings (188 unique) and 189 errors (42 unique)**;
+it is not a clean global validation result. See the
+[API evidence record](../../elevate-mk-api/docs/EVENTS.md#protected-staff-media-access-2026-12-02)
+for authoritative backend validation scope and sources.
+
+Access-control acceptance for this investigation: least privilege, deny by
+default, backend authority, parent-resource scope, horizontal/vertical enforcement
+and permission-aware exposure remain **Implemented/source-inspected**, with live
+authorization **Unverified**; see the existing checks in
+[`events/views.py`](../../elevate-mk-api/events/views.py). Revocation, failure
+logging validation and functional authorization regression execution are
+**Unverified**. Source security review is complete; this does not verify live
+authorization or replace the unexecuted regression checks. Failure logging is
+present in the new API source. **Approved / Implemented:** these media reads require active CRM-role
+admission and ordinary effective `EVENTS_READ`, including restrictions, even for
+Django superusers. The API media helper intentionally suppresses the superuser
+flag during capability evaluation. The Events override is limited to Django
+Admin; no CRM superuser bypass is introduced. Privileged-operation auditing is
+**Not applicable to this additive read endpoint**, which introduces no privileged
+operation or override; generic audited systems remain unchanged. See the
+API contract for source evidence. Synthetic responses cannot verify live
+authorization. Main coordinates independent QA/OWASP review before acceptance.
+
+Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts),
+[`protected-media.service.ts`](../src/app/core/media/protected-media.service.ts),
+[`protected-media.types.ts`](../src/app/core/media/protected-media.types.ts),
+[`document-preview.component.ts`](../src/app/shared/ui/document-preview.component.ts),
+[`write-environment.mjs`](../scripts/write-environment.mjs), and
+[`environment.development.ts`](../src/environments/environment.development.ts).

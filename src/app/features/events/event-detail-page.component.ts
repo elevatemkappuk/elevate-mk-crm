@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, OnDestroy, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -16,6 +17,7 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { SelectedFilePreviewComponent } from '../../shared/ui/selected-file-preview.component';
+import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
@@ -71,6 +73,8 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly confirmMediaId = signal<number | null>(null);
   readonly confirmScheduleId = signal<number | null>(null);
   private requestVersion = 0;
+  private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
+  private readonly pdfRequests = new Set<AbortController>();
   readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
   readonly editingMedia = signal<EventMedia | null>(null);
   readonly previewMedia = signal<EventMedia | null>(null);
@@ -98,17 +102,23 @@ export class EventDetailPageComponent implements OnDestroy {
     effect(() => {
       const accessReady = this.access.status() === 'ready';
       if (!accessReady || !this.canRead()) {
+        untracked(() => {
         this.requestVersion += 1;
+        this.cancelPdfRequests();
+        this.pdfLoaders.clear();
         this.event.set(null);
-        this.media.set([]);
-        this.schedules.set([]);
-        this.activity.set([]);
+        if (this.media().length) this.media.set([]);
+        if (this.schedules().length) this.schedules.set([]);
+        if (this.activity().length) this.activity.set([]);
+        if (Object.keys(this.mediaDrafts()).length) this.mediaDrafts.set({});
+        this.clearSelectedFile();
         this.previewMedia.set(null);
         this.composerPurpose.set(null);
         this.editingMedia.set(null);
         this.confirmOpen.set(false);
         this.loading.set(false);
         this.error.set(accessReady ? 'You do not have permission to view this event.' : null);
+        });
       }
     });
     this.load();
@@ -136,6 +146,31 @@ export class EventDetailPageComponent implements OnDestroy {
     if (item.external_provider === 'VIMEO') return `https://player.vimeo.com/video/${encodeURIComponent(item.external_video_id)}`;
     return null;
   }
+  pdfPreviewLoader(item: EventMedia): DocumentPreviewLoader | null {
+    if (!this.isPdfUpload(item)) return null;
+    const existing = this.pdfLoaders.get(item.id);
+    if (existing) return existing;
+    const loader: DocumentPreviewLoader = async signal => {
+      if (!this.canRead() || this.access.status() !== 'ready') throw { status: 403 };
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      signal.addEventListener('abort', abort, { once: true });
+      if (signal.aborted) controller.abort();
+      this.pdfRequests.add(controller);
+      try { return await firstValueFrom(this.service.mediaPreviewData(this.id, item.id, controller.signal)); }
+      finally { signal.removeEventListener('abort', abort); this.pdfRequests.delete(controller); }
+    };
+    this.pdfLoaders.set(item.id, loader);
+    return loader;
+  }
+  private isPdfUpload(item: EventMedia): boolean {
+    return item.source_type === 'UPLOAD' && (
+      item.media_kind === 'DOCUMENT'
+      || item.mime_type?.toLowerCase() === 'application/pdf'
+      || item.original_filename?.toLowerCase().endsWith('.pdf')
+      || item.purpose === 'RESOURCE'
+    );
+  }
   openMediaComposer(purpose: EventMedia['purpose']): void {
     this.clearSelectedFile();
     this.composerPurpose.set(purpose);
@@ -144,8 +179,9 @@ export class EventDetailPageComponent implements OnDestroy {
   closeMediaComposer(): void { if (!this.mediaSaving()) { this.composerPurpose.set(null); this.clearSelectedFile(); } }
   openMediaEditor(item: EventMedia): void { this.editingMedia.set(item); }
   closeMediaEditor(): void { if (!this.mediaBusyId()) this.editingMedia.set(null); }
-  openMediaPreview(item: EventMedia): void { this.previewError.set(false); this.previewMedia.set(item); }
-  closeMediaPreview(): void { this.previewMedia.set(null); }
+  openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
+  private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
   moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
     const ordered = [...this.media()].sort((a, b) => a.display_order - b.display_order || a.id - b.id);
     const index = ordered.findIndex(value => value.id === item.id); const target = direction === 'up' ? index - 1 : index + 1;
@@ -155,20 +191,22 @@ export class EventDetailPageComponent implements OnDestroy {
   }
   mediaByPurpose(purpose: string): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
   loadMedia(): void {
+    const version = this.requestVersion;
     this.mediaState.set('loading');
     this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: media => { if (!this.canRead()) return; this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
+      next: media => { if (version !== this.requestVersion || !this.canRead()) return; this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
       error: (error: HttpErrorResponse) => { this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
     });
   }
   loadSchedules(): void {
+    const version = this.requestVersion;
     this.scheduleState.set('loading'); this.scheduleError.set(null);
     this.service.listSchedules(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: schedules => { if (!this.canRead()) return; this.schedules.set(schedules); this.scheduleState.set('success'); },
+      next: schedules => { if (version !== this.requestVersion || !this.canRead()) return; this.schedules.set(schedules); this.scheduleState.set('success'); },
       error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
     });
   }
-  loadActivity(): void { this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { if (!this.canRead()) return; this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
+  loadActivity(): void { const version = this.requestVersion; this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { if (version !== this.requestVersion || !this.canRead()) return; this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
   activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
   eventActivityTimeline(): AuditTimelineEvent[] {
     return this.activity().map(entry => ({
@@ -343,5 +381,5 @@ export class EventDetailPageComponent implements OnDestroy {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }
-  ngOnDestroy(): void { this.clearSelectedFile(); }
+  ngOnDestroy(): void { this.cancelPdfRequests(); this.pdfLoaders.clear(); this.clearSelectedFile(); }
 }

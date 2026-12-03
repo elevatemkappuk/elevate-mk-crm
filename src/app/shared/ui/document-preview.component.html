@@ -1,0 +1,12 @@
+<section class="document-preview" [class.document-preview--expanded]="expanded()" #documentViewport aria-label="PDF document viewer">
+  @if (loading()) { <div class="document-state" role="status"><span class="spinner" aria-hidden="true"></span><p>Loading document...</p></div> }
+  @else if (error(); as message) { <div class="document-state document-state--error" role="alert"><strong>Document preview unavailable</strong><p>{{ message }}</p><button class="crm-button crm-button--secondary" type="button" (click)="retry()">Retry preview</button></div> }
+  @else {
+    <div class="document-toolbar" aria-label="Document controls">
+      <div class="document-toolbar__group"><button class="icon-button" type="button" [disabled]="page() <= 1" aria-label="Previous page" title="Previous page" (click)="previousPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button><span aria-live="polite">Page {{ page() }} of {{ totalPages() }}</span><button class="icon-button" type="button" [disabled]="page() >= totalPages()" aria-label="Next page" title="Next page" (click)="nextPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button></div>
+      <div class="document-toolbar__group"><button class="icon-button" type="button" [disabled]="fitWidth()" aria-label="Zoom out" title="Zoom out" (click)="zoomOut()">−</button><span>{{ fitWidth() ? 'Fit width' : (zoom() * 100 | number:'1.0-0') + '%' }}</span><button class="icon-button" type="button" aria-label="Zoom in" title="Zoom in" (click)="zoomIn()">+</button><button class="crm-button crm-button--quiet" type="button" (click)="fitToWidth()">Fit width</button><button class="crm-button crm-button--quiet" type="button" (click)="resetZoom()">Reset zoom</button><button class="icon-button" type="button" aria-label="Expand document" title="Expand document" (click)="toggleExpanded()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4" /></svg></button></div>
+    </div>
+  }
+  <!-- Keep render targets mounted while loading; signal writes do not refresh ViewChild synchronously. -->
+  <div class="document-scroll" [hidden]="loading() || error() !== null"><div class="pdf-page"><canvas #canvas></canvas><div #textLayer class="text-layer"></div></div></div>
+</section>

@@ -163,3 +163,69 @@ frontend domains belong in CORS and CSRF configuration. Backend
 header settings should remain enabled for both environments.
 
 Run `npm run test:config` to validate the generator before deploying.
+
+## Protected media storage origins
+
+Status: **Implemented; protected PDF retrieval in UAT is user-reported working.**
+Main's independent browser verification covered mocked signed-storage delivery,
+not the user's live S3 bucket; see the evidence and limitations below.
+Deploy the additive API access routes before deploying their CRM consumer;
+[Events frontend](events-frontend.md#pdf-preview-runtime-investigation-2026-12-02)
+records integration and browser evidence. The production build generator accepts
+`MEDIA_STORAGE_ORIGINS` as a comma-separated list of **exact HTTPS storage
+origins**, without paths, trailing slashes, queries, fragments, credentials or
+wildcards. It writes `environment.mediaStorageOrigins`; omitted configuration
+defaults to `[]` and must fail closed for signed delivery. Local API streaming
+does not need a storage origin. Configure only the verified signer destinations
+for each environment, and rebuild when the list changes. This is public origin
+configuration, never AWS credentials or signed URLs.
+
+The development environment source contains the verified development bucket
+origin; production defaults to an empty list. Build-time validation is
+**Implemented** in [`write-environment.mjs`](../scripts/write-environment.mjs).
+Final source inspection confirms the loader checks exact origin equality against
+`mediaStorageOrigins ?? []`, so missing/empty lists reject signed delivery.
+The user's successful UAT reports that the configured storage origin is accepted;
+Main has not independently verified that live check. Runtime empty-list rejection
+remains unverified. See
+[`protected-media.service.ts`](../src/app/core/media/protected-media.service.ts)
+and [`api-config.ts`](../src/app/core/http/api-config.ts).
+
+Keep the two origin lists distinct: `MEDIA_STORAGE_ORIGINS` identifies storage
+destinations the CRM may fetch; the bucket's `AllowedOrigins` identifies the
+exact CRM browser origin allowed to read responses. The minimal local rule and
+JSON example live in
+[API deployment](../../elevate-mk-api/docs/DEPLOYMENT.md#events-protected-media-browser-cors).
+The durable requirement is the exact browser origin for the deployed CRM and
+`GET` only for the current full-binary retrieval. Storage fetches omit browser
+credentials and send no Authorization, CSRF, custom, or `Range` headers, so no
+`AllowedHeaders` or `ExposeHeaders` are required. Bucket CORS is separate from
+the CRM `MEDIA_STORAGE_ORIGINS` allowlist. Preserve all existing bucket CORS
+rules when changing the configuration: inspect and retain the complete current
+configuration, review the merged result, and keep the original for rollback.
+Rollback restores that reviewed original under the same operational controls.
+
+The production CRM browser origin is **Unverified**. Replace the unresolved
+`https://<confirmed-crm-origin>` placeholder only after operational confirmation
+and review; neither the historical staging Railway URL above nor the
+[illustrative authentication topology](../../elevate-mk-api/docs/AUTHENTICATION.md#illustrative-staging-topology)
+establishes it. API base URLs are not CRM browser origins.
+
+Actual storage-header evidence confirmed the signing cache override and earlier
+responses lacked ACAO. The user subsequently reported that protected PDF browser
+retrieval **works now in UAT**. Main did not independently inspect the final
+applied bucket configuration; `GetBucketCors` returned `AccessDenied`, so the
+exact applied origin/method rule and current bucket rules remain **Unknown /
+Unverified**. The production CRM browser origin remains **Unverified**. Main's
+full Playwright Chromium run (`channel: 'chromium'`) has
+**Verified** local streaming and mocked signed-storage flows for Event and Event
+Series, including PDF rendering, page navigation, text selection, zoom increase
+from fit, resize/fullscreen alignment, retry with a fresh grant, byte-identical
+download, open-in-new-tab Blob navigation, and abort on close. The zoom
+source/spec correction is complete. Parent capability-loss abort specs have
+passed spec type-checking only and remain unexecuted. Source security review is
+complete; automated authorization tests remain unexecuted.
+See the [Events evidence record](events-frontend.md#pdf-preview-runtime-investigation-2026-12-02)
+for the clean focused API schema check and separate non-clean global schema
+result. The focused schema validation and Django check with zero issues are
+previously supplied evidence; this documentation update ran no code or tests.

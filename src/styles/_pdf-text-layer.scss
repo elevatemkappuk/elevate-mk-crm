@@ -1,0 +1,39 @@
+// Adapted from installed pdfjs-dist 6.5.438 web/pdf_viewer.css (.textLayer).
+// Global scope is necessary: PDF.js creates these elements outside Angular.
+app-document-preview .text-layer {
+  color-scheme: only light;
+  text-align: initial;
+  opacity: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  caret-color: CanvasText;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+
+  :is(span, br) {
+    color: transparent;
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0 0;
+    user-select: text;
+  }
+  > :not(.markedContent), .markedContent span:not(.markedContent) {
+    z-index: 1;
+    --font-height: 0;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    --scale-x: 1;
+    --rotate: 0deg;
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  .markedContent { display: contents; }
+  span[role='img'] { user-select: none; cursor: default; }
+  ::selection { background: rgba(0, 0, 255, .25); color: transparent; }
+  br::selection { background: transparent; }
+  &[data-main-rotation='90'] { transform: rotate(90deg) translateY(-100%); }
+  &[data-main-rotation='180'] { transform: rotate(180deg) translate(-100%, -100%); }
+  &[data-main-rotation='270'] { transform: rotate(270deg) translateX(-100%); }
+}
