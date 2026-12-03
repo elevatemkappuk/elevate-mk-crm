@@ -56,11 +56,24 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     const page = fixture.componentInstance;
     expect(page.canManageSeriesMedia()).toBe(true);
     page.media.set([media(1), media(2), media(3)]);
+    events.listSeriesMedia.mockReturnValue(of([media(2), { ...media(1), display_order: 1 }, { ...media(3), display_order: 2 }]));
     page.moveMedia(media(1), 'down');
     expect(events.updateSeriesMedia).toHaveBeenCalledWith(9, 1, { display_order: 1 });
+    expect(events.listSeriesMedia).toHaveBeenCalledWith(9);
     expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
     expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('allows a consecutive series move from the latest refreshed position', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3)]);
+    events.listSeriesMedia.mockReturnValueOnce(of([media(2), { ...media(1), display_order: 1 }, { ...media(3), display_order: 2 }]));
+    page.moveMedia(media(1), 'down');
+    events.listSeriesMedia.mockReturnValueOnce(of([{ ...media(2), display_order: 0 }, { ...media(3), display_order: 1 }, { ...media(1), display_order: 2 }]));
+    page.moveMedia(page.media().find(item => item.id === 1)!, 'down');
+    expect(events.updateSeriesMedia).toHaveBeenNthCalledWith(2, 9, 1, { display_order: 2 });
+    expect(page.media().map(item => item.id)).toEqual([2, 3, 1]);
   });
 
   it('does not reorder when the media capability is absent and keeps confirmed order on failure', () => {

@@ -58,4 +58,29 @@ describe('EventMediaWorkspaceComponent', () => {
     laterButton.click();
     expect(moveEvents).toEqual([{ item: expect.objectContaining({ id: 3 }), direction: 'down' }]);
   });
+
+  it('sorts cards by confirmed display order and recalculates boundary controls after input changes', () => {
+    const first = { ...galleryVideo, id: 3, public_id: 'media-3', title: 'First video', display_order: 0 };
+    const middle = { ...galleryVideo, id: 4, public_id: 'media-4', title: 'Second video', display_order: 1 };
+    fixture.componentRef.setInput('media', [middle, first]);
+    fixture.componentRef.setInput('canReorder', true);
+    fixture.detectChanges();
+
+    let cards = Array.from(fixture.nativeElement.querySelectorAll('.media-card')) as HTMLElement[];
+    expect(cards.map(card => card.querySelector('.thumbnail')?.getAttribute('aria-label'))).toEqual(['Preview First video', 'Preview Second video']);
+    expect((cards[0].querySelector('.reorder-actions button') as HTMLButtonElement).disabled).toBe(true);
+    expect((cards[1].querySelector('.reorder-actions button:nth-child(2)') as HTMLButtonElement).disabled).toBe(true);
+
+    fixture.componentRef.setInput('media', [
+      { ...first, display_order: 1 },
+      { ...middle, display_order: 0 },
+    ]);
+    fixture.detectChanges();
+    cards = Array.from(fixture.nativeElement.querySelectorAll('.media-card')) as HTMLElement[];
+    expect(cards.map(card => card.querySelector('.thumbnail')?.getAttribute('aria-label'))).toEqual(['Preview Second video', 'Preview First video']);
+    expect((cards[0].querySelector('.reorder-actions button') as HTMLButtonElement).disabled).toBe(true);
+    expect((cards[0].querySelector('.reorder-actions button:nth-child(2)') as HTMLButtonElement).disabled).toBe(false);
+    expect((cards[1].querySelector('.reorder-actions button') as HTMLButtonElement).disabled).toBe(false);
+    expect((cards[1].querySelector('.reorder-actions button:nth-child(2)') as HTMLButtonElement).disabled).toBe(true);
+  });
 });

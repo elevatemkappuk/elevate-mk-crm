@@ -187,9 +187,24 @@ export class EventDetailPageComponent implements OnDestroy {
     const ordered = this.media().filter(value => value.purpose === 'GALLERY').sort((a, b) => a.display_order - b.display_order || a.id - b.id);
     const index = ordered.findIndex(value => value.id === item.id); const target = direction === 'up' ? index - 1 : index + 1;
     if (index < 0 || target < 0 || target >= ordered.length) return;
+    const requestVersion = this.requestVersion;
     this.mediaBusyId.set(item.id);
     this.service.updateMedia(this.id, item.id, { display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.applyGalleryOrder(ordered, index, target); this.mediaBusyId.set(null); this.toast.success('Gallery reordered', 'The new media order has been saved.'); },
+      next: () => {
+        if (requestVersion !== this.requestVersion || !this.canManageMedia() || this.access.status() !== 'ready') { this.mediaBusyId.set(null); return; }
+        this.applyGalleryOrder(ordered, index, target);
+        this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: media => {
+            if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.media.set(media);
+            this.mediaBusyId.set(null);
+            this.toast.success('Gallery reordered', 'The new media order has been saved.');
+          },
+          error: () => {
+            this.mediaBusyId.set(null);
+            this.toast.error('Gallery updated', 'The order was saved, but the gallery could not be refreshed.');
+          },
+        });
+      },
       error: () => { this.mediaBusyId.set(null); this.toast.error('Gallery order not saved', 'The media order could not be changed. Your existing order has been kept.'); },
     });
   }

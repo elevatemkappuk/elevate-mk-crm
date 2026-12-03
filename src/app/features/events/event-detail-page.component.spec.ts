@@ -142,15 +142,32 @@ describe('EventDetailPageComponent', () => {
     expect(page.mediaUploadAccept()).toBe('application/pdf');
   });
 
-  it('moves gallery items by target position even when legacy display orders are all equal', () => {
+  it('immediately reorders the gallery and reconciles sibling positions from the refreshed collection', () => {
     const page = fixture.componentInstance;
     page.media.set([media(1), media(2), media(3), media(4, 'RESOURCE')]);
+    events.listMedia.mockReturnValue(of([media(1, 'GALLERY', 0), media(3, 'GALLERY', 1), media(2, 'GALLERY', 2), media(4, 'RESOURCE', 0)]));
     page.moveMedia(media(3), 'up');
     expect(events.updateMedia).toHaveBeenCalledWith(5, 3, { display_order: 1 });
+    expect(events.listMedia).toHaveBeenCalledWith(5);
     expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.id)).toEqual([1, 3, 2]);
     expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.display_order)).toEqual([0, 1, 2]);
     expect(page.media().find(item => item.id === 4)?.display_order).toBe(0);
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('uses the latest confirmed order for consecutive moves without a reload', () => {
+    const page = fixture.componentInstance;
+    const afterFirst = [media(1, 'GALLERY', 0), media(3, 'GALLERY', 1), media(2, 'GALLERY', 2)];
+    const afterSecond = [media(3, 'GALLERY', 0), media(1, 'GALLERY', 1), media(2, 'GALLERY', 2)];
+    page.media.set([media(1), media(2), media(3)]);
+    events.listMedia.mockReturnValueOnce(of(afterFirst)).mockReturnValueOnce(of(afterSecond));
+
+    page.moveMedia(media(3), 'up');
+    page.moveMedia(page.media().find(item => item.id === 3)!, 'up');
+
+    expect(events.updateMedia).toHaveBeenNthCalledWith(1, 5, 3, { display_order: 1 });
+    expect(events.updateMedia).toHaveBeenNthCalledWith(2, 5, 3, { display_order: 0 });
+    expect(page.media().map(item => item.id)).toEqual([3, 1, 2]);
   });
 
   it('does not request movement beyond either boundary or while another media operation is active', () => {

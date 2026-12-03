@@ -24,7 +24,9 @@ export class EventMediaWorkspaceComponent {
   readonly moveRequested = output<{ item: EventMedia; direction: 'up' | 'down' }>();
 
   byPurpose(purpose: EventMedia['purpose']): EventMedia[] {
-    return this.media().filter(item => item.purpose === purpose);
+    return this.media()
+      .filter(item => item.purpose === purpose)
+      .sort((left, right) => left.display_order - right.display_order || left.id - right.id);
   }
 
   label(item: EventMedia): string {
