@@ -9,6 +9,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { EventSeriesDetailPageComponent } from './event-series-detail-page.component';
 
 describe('EventSeriesDetailPageComponent media ordering', () => {
+  afterEach(() => vi.useRealTimers());
   let fixture: ComponentFixture<EventSeriesDetailPageComponent>;
   let events: {
     listSeries: ReturnType<typeof vi.fn<EventsService['listSeries']>>;
@@ -16,6 +17,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     list: ReturnType<typeof vi.fn<EventsService['list']>>;
     listSeriesMedia: ReturnType<typeof vi.fn<EventsService['listSeriesMedia']>>;
     updateSeriesMedia: ReturnType<typeof vi.fn<EventsService['updateSeriesMedia']>>;
+    seriesMediaPreviewData: ReturnType<typeof vi.fn<EventsService['seriesMediaPreviewData']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   const capabilities = new Set(['EVENTS_READ', 'EVENTS_MEDIA_MANAGE']);
@@ -38,6 +40,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       list: vi.fn<EventsService['list']>((() => of([] as EventRecord[])) as EventsService['list']),
       listSeriesMedia: vi.fn<EventsService['listSeriesMedia']>(() => of([])),
       updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+      seriesMediaPreviewData: vi.fn<EventsService['seriesMediaPreviewData']>(() => of(new ArrayBuffer(4))),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
@@ -63,6 +66,23 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
     expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('downloads series resources through the authorized series media access flow', () => {
+    vi.useFakeTimers();
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:series-resource');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const page = fixture.componentInstance;
+    const resource = { ...media(18), purpose: 'RESOURCE' as const, media_kind: 'DOCUMENT' as const, source_type: 'UPLOAD' as const, external_provider: '', external_video_id: '', original_filename: 'series-agenda.pdf', mime_type: 'application/pdf', file_size: 512 };
+
+    page.downloadResource(resource);
+
+    expect(events.seriesMediaPreviewData).toHaveBeenCalledWith(9, 18);
+    expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(page.mediaDownloadingId()).toBeNull();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   it('allows a consecutive series move from the latest refreshed position', () => {

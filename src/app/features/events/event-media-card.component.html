@@ -5,7 +5,7 @@
     @else if (isExternalVideo()) { <span class="media-placeholder"><span class="play-indicator" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg></span><span>External video</span></span> }
     @else { <span class="media-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM7 16l3-3 2 2 2-3 3 4" /></svg><span>{{ kindLabel() }}</span></span> }
   </button>
-  <div class="media-copy"><h3 [title]="label()">{{ label() }}</h3><p>{{ kindLabel() }} · {{ fileSize() }}</p><app-status-badge [label]="accessLabel()" tone="info" /></div>
+  <div class="media-copy"><h3 [title]="item().original_filename || label()" [attr.aria-label]="label() + (item().original_filename && item().original_filename !== label() ? ', file ' + item().original_filename : '')">{{ label() }}</h3><p>{{ kindLabel() }} · {{ fileSize() }}</p><app-status-badge [label]="accessLabel()" tone="info" /></div>
   <app-event-media-actions
     layout="card"
     [label]="label()"

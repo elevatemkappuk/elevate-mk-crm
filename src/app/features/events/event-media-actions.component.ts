@@ -9,12 +9,15 @@ export class EventMediaActionsComponent {
   readonly label = input.required<string>();
   readonly canManage = input(false);
   readonly showReorder = input(false);
+  readonly showDownload = input(false);
+  readonly downloadBusy = input(false);
   readonly reorderBusy = input(false);
   readonly isFirst = input(false);
   readonly isLast = input(false);
-  readonly layout = input<'card' | 'cover'>('card');
+  readonly layout = input<'card' | 'cover' | 'resource'>('card');
   readonly previewRequested = output<void>();
   readonly editRequested = output<void>();
   readonly removeRequested = output<void>();
+  readonly downloadRequested = output<void>();
   readonly moveRequested = output<'up' | 'down'>();
 }

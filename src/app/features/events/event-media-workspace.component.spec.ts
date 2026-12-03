@@ -14,6 +14,10 @@ describe('EventMediaWorkspaceComponent', () => {
     ...image, id: 2, public_id: 'media-2', purpose: 'GALLERY', media_kind: 'VIDEO', source_type: 'EXTERNAL',
     external_provider: 'YOUTUBE', external_video_id: 'video-2', original_filename: '', title: '',
   };
+  const resource: EventMedia = {
+    ...image, id: 8, public_id: 'media-8', purpose: 'RESOURCE', media_kind: 'DOCUMENT',
+    original_filename: 'agenda.pdf', mime_type: 'application/pdf', file_size: 2048, title: 'Agenda',
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [EventMediaWorkspaceComponent] }).compileComponents();
@@ -31,6 +35,9 @@ describe('EventMediaWorkspaceComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('1.0 KB');
     expect(fixture.nativeElement.querySelector('app-status-badge')?.textContent).toContain('Staff only');
     expect(fixture.nativeElement.querySelector('.cover-preview')?.getAttribute('aria-label')).toBe('Preview Cover image');
+    const copy = fixture.nativeElement.querySelector('.cover-card .media-copy') as HTMLElement;
+    expect(copy.children[2].tagName.toLowerCase()).toBe('app-status-badge');
+    expect(copy.querySelector('.cover-media-actions')).toBeTruthy();
   });
 
   it('opens the cover preview from the image and shared icon action', () => {
@@ -49,6 +56,49 @@ describe('EventMediaWorkspaceComponent', () => {
     expect(buttons.length).toBe(3);
     expect(buttons[1].getAttribute('aria-label')).toBe('Edit details for Cover image');
     expect(buttons[2].classList.contains('crm-button--destructive-outline')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.resource-list .resource-media-actions')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.resource-list .media-card__actions')).toBeNull();
+  });
+
+  it('uses shared inline resource actions, human-readable type, metadata, and download event', () => {
+    fixture.componentRef.setInput('media', [resource]);
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('.resource-list app-event-media-actions button') as NodeListOf<HTMLButtonElement>;
+    expect(fixture.nativeElement.textContent).toContain('PDF document');
+    expect(fixture.nativeElement.textContent).not.toContain('application/pdf');
+    expect(fixture.nativeElement.textContent).toContain('2.0 KB');
+    expect(fixture.nativeElement.querySelector('.resource-icon svg')).toBeTruthy();
+    expect(buttons.length).toBe(2);
+    expect(buttons[1].getAttribute('aria-label')).toBe('Download Agenda');
+    expect(buttons[1].title).toBe('Download Agenda');
+    const downloads: EventMedia[] = [];
+    fixture.componentInstance.downloadRequested.subscribe(item => downloads.push(item));
+    buttons[1].click();
+    expect(downloads).toEqual([resource]);
+  });
+
+  it('hides download for non-upload resources and exposes management actions only with permission', () => {
+    fixture.componentRef.setInput('media', [{ ...resource, source_type: 'EXTERNAL' }]);
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('.resource-list app-event-media-actions button') as NodeListOf<HTMLButtonElement>;
+    expect(buttons.length).toBe(3);
+    expect(Array.from(buttons).some(button => button.getAttribute('aria-label')?.startsWith('Download '))).toBe(false);
+    expect(buttons[1].getAttribute('aria-label')).toBe('Edit details for Agenda');
+    expect(buttons[2].classList.contains('crm-button--destructive-outline')).toBe(true);
+  });
+
+  it('keeps section heading descriptions and actions grouped with the section title', () => {
+    expect(fixture.nativeElement.querySelectorAll('.section-heading h2').length).toBe(3);
+    expect(fixture.nativeElement.querySelector('#media-heading-RESOURCE')?.textContent).toContain('Resources');
+  });
+
+  it('keeps labeled section-level add and replace actions with icons when management is allowed', () => {
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+    const actions = Array.from(fixture.nativeElement.querySelectorAll('.section-action')) as HTMLButtonElement[];
+    expect(actions.map(button => button.textContent?.trim())).toEqual(['Replace image', 'Add gallery media', 'Add resource']);
+    expect(actions.every(button => button.querySelector('svg'))).toBe(true);
   });
 
   it('keeps the workspace usable when a media preview URL is unavailable', () => {

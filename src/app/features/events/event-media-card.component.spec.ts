@@ -42,4 +42,12 @@ describe('EventMediaCardComponent', () => {
     expect(actions).toHaveLength(1);
     expect(actions[0].getAttribute('aria-label')).toBe('Preview landscape.png');
   });
+  it('exposes the complete filename in a tooltip and accessible heading name when a title differs', () => {
+    const filename = 'Community partnership programme — supporting documents and notes.pdf';
+    fixture.componentRef.setInput('item', { ...item, title: 'Partnership materials', original_filename: filename });
+    fixture.detectChanges();
+    const heading = fixture.nativeElement.querySelector('.media-copy h3') as HTMLHeadingElement;
+    expect(heading.title).toBe(filename);
+    expect(heading.getAttribute('aria-label')).toContain(filename);
+  });
 });

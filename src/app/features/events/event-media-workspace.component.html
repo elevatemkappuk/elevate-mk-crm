@@ -1,13 +1,64 @@
 <div class="media-workspace">
   @for (section of [{ purpose: 'COVER', title: 'Cover image' }, { purpose: 'GALLERY', title: 'Gallery' }, { purpose: 'RESOURCE', title: 'Resources' }]; track section.purpose) {
     @let items = byPurpose($any(section.purpose));
-    <app-crm-section-card [title]="section.title + ' (' + items.length + ')'">
-      <section class="media-section" [attr.aria-labelledby]="'media-' + section.purpose">
-      <div class="section-heading"><div><p>{{ section.purpose === 'COVER' ? 'Primary landscape image for this event.' : section.purpose === 'GALLERY' ? 'Images, videos and external media.' : 'Downloadable documents and supporting resources.' }}</p></div>@if (canManage()) { <button class="crm-button crm-button--secondary" type="button" (click)="addRequested.emit($any(section.purpose))">{{ section.purpose === 'COVER' ? (items.length ? 'Replace image' : 'Upload cover') : section.purpose === 'GALLERY' ? 'Add gallery media' : 'Add resource' }}</button> }</div>
-      @if (!items.length) { <div class="media-empty"><span class="empty-icon" aria-hidden="true">{{ section.purpose === 'RESOURCE' ? 'DOC' : 'IMG' }}</span><p>No active {{ section.title.toLowerCase() }}.</p></div> }
-      @else if (section.purpose === 'COVER') { @let item = items[0]; <article class="cover-card"><button class="cover-preview" type="button" [attr.aria-label]="'Preview ' + label(item)" [attr.title]="'Preview ' + label(item)" (click)="previewRequested.emit(item)">@if (previewUrl()(item); as url) { <img [src]="url" [alt]="item.alt_text || label(item)" /> } @else { <span aria-hidden="true">IMAGE</span> }</button><div class="media-copy"><h3>{{ label(item) }}</h3><p>{{ coverMetadata(item) }}</p><app-status-badge [label]="accessLabel(item.access_mode)" tone="info" />@if (item.caption) { <p>{{ item.caption }}</p> }<app-event-media-actions layout="cover" [label]="label(item)" [canManage]="canManage()" (previewRequested)="previewRequested.emit(item)" (editRequested)="editRequested.emit(item)" (removeRequested)="removeRequested.emit(item)" /></div></article> }
-      @else if (section.purpose === 'GALLERY') { <div class="media-grid">@for (item of items; track item.id; let index = $index) { <app-event-media-card [item]="item" [previewUrl]="previewUrl()(item)" [canManage]="canManage()" [canReorder]="canReorder() || canManage()" [reorderBusy]="reorderBusy()" [isFirst]="index === 0" [isLast]="index === items.length - 1" (previewRequested)="previewRequested.emit(item)" (editRequested)="editRequested.emit(item)" (removeRequested)="removeRequested.emit(item)" (moveRequested)="moveRequested.emit({ item, direction: $event })" /> }</div> }
-      @else { <ul class="resource-list">@for (item of items; track item.id) { <li><div class="resource-icon" aria-hidden="true">PDF</div><div class="media-copy"><h3>{{ label(item) }}</h3><p>{{ item.mime_type || 'Document' }} · {{ accessLabel(item.access_mode) }} · {{ fileSize(item.file_size) }}</p></div><div class="media-actions"><button class="crm-button crm-button--quiet" type="button" (click)="previewRequested.emit(item)">Preview</button>@if (canManage()) { <button class="crm-button crm-button--quiet" type="button" (click)="editRequested.emit(item)">Edit</button><button class="crm-button crm-button--destructive-outline" type="button" (click)="removeRequested.emit(item)">Remove</button> }</div></li> }</ul> }
+    <app-crm-section-card>
+      <section class="media-section" [attr.aria-labelledby]="'media-heading-' + section.purpose">
+        <header class="section-heading">
+          <div class="section-heading__copy">
+            <h2 [id]="'media-heading-' + section.purpose">{{ section.title }} ({{ items.length }})</h2>
+            <p>{{ section.purpose === 'COVER' ? 'Primary landscape image for this event.' : section.purpose === 'GALLERY' ? 'Images, videos and external media.' : 'Downloadable documents and supporting resources.' }}</p>
+          </div>
+          @if (canManage()) {
+            <button class="crm-button crm-button--secondary section-action" type="button" (click)="addRequested.emit($any(section.purpose))">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                @if (section.purpose === 'COVER' && items.length) { <path d="m14 5 5 5-9 9H5v-5l9-9Zm0 0 2-2 5 5-2 2" /> }
+                @else if (section.purpose === 'RESOURCE') { <path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6" /><path d="M3 8v13h13" /> }
+                @else { <path d="M12 5v14M5 12h14" /> }
+              </svg>
+              <span>{{ section.purpose === 'COVER' ? (items.length ? 'Replace image' : 'Upload cover') : section.purpose === 'GALLERY' ? 'Add gallery media' : 'Add resource' }}</span>
+            </button>
+          }
+        </header>
+
+        @if (!items.length) {
+          <div class="media-empty"><span class="empty-icon" aria-hidden="true">{{ section.purpose === 'RESOURCE' ? 'DOC' : 'IMG' }}</span><p>No active {{ section.title.toLowerCase() }}.</p></div>
+        } @else if (section.purpose === 'COVER') {
+          @let item = items[0];
+          <article class="cover-card">
+            <button class="cover-preview" type="button" [attr.aria-label]="'Preview ' + label(item)" [attr.title]="'Preview ' + label(item)" (click)="previewRequested.emit(item)">
+              @if (previewUrl()(item); as url) { <img [src]="url" [alt]="item.alt_text || label(item)" /> }
+              @else { <span aria-hidden="true">IMAGE</span> }
+            </button>
+            <div class="media-copy">
+              <h3 [title]="label(item)">{{ label(item) }}</h3>
+              <p>{{ coverMetadata(item) }}</p>
+              <app-status-badge [label]="accessLabel(item.access_mode)" tone="info" />
+              <app-event-media-actions layout="cover" [label]="label(item)" [canManage]="canManage()" (previewRequested)="previewRequested.emit(item)" (editRequested)="editRequested.emit(item)" (removeRequested)="removeRequested.emit(item)" />
+              @if (item.caption) { <p>{{ item.caption }}</p> }
+            </div>
+          </article>
+        } @else if (section.purpose === 'GALLERY') {
+          <div class="media-grid">
+            @for (item of items; track item.id; let index = $index) {
+              <app-event-media-card [item]="item" [previewUrl]="previewUrl()(item)" [canManage]="canManage()" [canReorder]="canReorder() || canManage()" [reorderBusy]="reorderBusy()" [isFirst]="index === 0" [isLast]="index === items.length - 1" (previewRequested)="previewRequested.emit(item)" (editRequested)="editRequested.emit(item)" (removeRequested)="removeRequested.emit(item)" (moveRequested)="moveRequested.emit({ item, direction: $event })" />
+            }
+          </div>
+        } @else {
+          <ul class="resource-list">
+            @for (item of items; track item.id) {
+              <li>
+                <span class="resource-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6" /></svg></span>
+                <div class="media-copy">
+                  <h3 [title]="item.original_filename || label(item)">{{ label(item) }}</h3>
+                  @if (item.title && item.original_filename && item.title !== item.original_filename) { <p class="resource-filename" [title]="item.original_filename">{{ item.original_filename }}</p> }
+                  <p>{{ documentType(item) }} · {{ fileSize(item.file_size) }}</p>
+                  <app-status-badge [label]="accessLabel(item.access_mode)" tone="info" />
+                </div>
+                <app-event-media-actions layout="resource" [label]="label(item)" [canManage]="canManage()" [showDownload]="item.source_type === 'UPLOAD'" [downloadBusy]="downloadBusyId() === item.id" (previewRequested)="previewRequested.emit(item)" (downloadRequested)="downloadRequested.emit(item)" (editRequested)="editRequested.emit(item)" (removeRequested)="removeRequested.emit(item)" />
+              </li>
+            }
+          </ul>
+        }
       </section>
     </app-crm-section-card>
   }

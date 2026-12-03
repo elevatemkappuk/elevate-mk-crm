@@ -6,6 +6,7 @@ import { firstValueFrom, forkJoin } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
+import { downloadProtectedMedia } from '../../core/media/download-protected-media';
 import { EventMedia, EventRecord, EventSeries, RecurrenceOccurrence } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
@@ -38,6 +39,7 @@ export class EventSeriesDetailPageComponent {
   readonly loading = signal(true);
   readonly applying = signal(false);
   readonly mediaReordering = signal(false);
+  readonly mediaDownloadingId = signal<number | null>(null);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
   readonly generationLimit = signal(100);
@@ -45,6 +47,7 @@ export class EventSeriesDetailPageComponent {
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
   private requestVersion = 0;
+  private mediaDownloadVersion = 0;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
@@ -60,6 +63,8 @@ export class EventSeriesDetailPageComponent {
         if (this.preview().length) this.preview.set([]);
         if (this.generatedEvents().length) this.generatedEvents.set([]);
         if (this.media().length) this.media.set([]);
+        this.mediaDownloadingId.set(null);
+        this.mediaDownloadVersion++;
         this.previewMedia.set(null); this.previewError.set(false);
         this.confirmGeneration.set(false); this.applying.set(false);
         this.mediaError.set(null); this.operationError.set(null);
@@ -154,6 +159,24 @@ export class EventSeriesDetailPageComponent {
   }
 
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  downloadResource(item: EventMedia): void {
+    if (!this.canRead() || this.access.status() !== 'ready' || item.purpose !== 'RESOURCE' || item.source_type !== 'UPLOAD' || this.mediaDownloadingId() !== null) return;
+    const downloadVersion = ++this.mediaDownloadVersion;
+    this.mediaDownloadingId.set(item.id);
+    this.service.seriesMediaPreviewData(this.id, item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => {
+        if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
+        try { downloadProtectedMedia(data, item.original_filename || item.title || 'series-resource', item.mime_type); }
+        catch { this.toast.error('Download failed', 'The resource could not be prepared for download.'); }
+        finally { this.mediaDownloadingId.set(null); }
+      },
+      error: () => {
+        if (downloadVersion !== this.mediaDownloadVersion) return;
+        this.mediaDownloadingId.set(null);
+        this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
+      },
+    });
+  }
   moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
     if (!this.canManageSeriesMedia() || this.mediaReordering() || item.purpose !== 'GALLERY') return;
     const ordered = this.media().filter(value => value.purpose === 'GALLERY').sort((a, b) => a.display_order - b.display_order || a.id - b.id);

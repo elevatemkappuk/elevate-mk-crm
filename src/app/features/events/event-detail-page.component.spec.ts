@@ -10,6 +10,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { EventDetailPageComponent } from './event-detail-page.component';
 
 describe('EventDetailPageComponent', () => {
+  afterEach(() => vi.useRealTimers());
   let fixture: ComponentFixture<EventDetailPageComponent>;
   let events: {
     get: ReturnType<typeof vi.fn<EventsService['get']>>;
@@ -17,6 +18,7 @@ describe('EventDetailPageComponent', () => {
     listSchedules: ReturnType<typeof vi.fn<EventsService['listSchedules']>>;
     listActivity: ReturnType<typeof vi.fn<EventsService['listActivity']>>;
     updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
+    mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
@@ -33,6 +35,7 @@ describe('EventDetailPageComponent', () => {
       listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
       listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
       updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+      mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
@@ -49,6 +52,23 @@ describe('EventDetailPageComponent', () => {
   });
 
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
+
+  it('downloads resource bytes through the authorized Event media access flow', () => {
+    vi.useFakeTimers();
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:event-resource');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const page = fixture.componentInstance;
+    const resource = { ...media(12, 'RESOURCE'), media_kind: 'DOCUMENT' as const, mime_type: 'application/pdf', original_filename: 'minutes.pdf' };
+
+    page.downloadResource(resource);
+
+    expect(events.mediaPreviewData).toHaveBeenCalledWith(5, 12);
+    expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(page.mediaDownloadingId()).toBeNull();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
 
   it('presents publication state and schedule values with human-readable labels', () => {
     const page = fixture.componentInstance;

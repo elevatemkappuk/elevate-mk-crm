@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { downloadProtectedMedia } from '../../core/media/download-protected-media';
 import { formatAuditValue } from '../../shared/ui/audit-presentation';
 import { AuditTimelineChange, AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -66,6 +67,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly selectedFilePreviewUrl = signal<string | null>(null);
   readonly mediaDrafts = signal<Record<number, MediaDraft>>({});
   readonly mediaBusyId = signal<number | null>(null);
+  readonly mediaDownloadingId = signal<number | null>(null);
   readonly confirmOpen = signal(false);
   readonly confirmBusy = signal(false);
   readonly confirmAction = signal<ConfirmAction>(null);
@@ -73,6 +75,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly confirmMediaId = signal<number | null>(null);
   readonly confirmScheduleId = signal<number | null>(null);
   private requestVersion = 0;
+  private mediaDownloadVersion = 0;
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
   readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
@@ -108,6 +111,8 @@ export class EventDetailPageComponent implements OnDestroy {
         this.pdfLoaders.clear();
         this.event.set(null);
         if (this.media().length) this.media.set([]);
+        this.mediaDownloadingId.set(null);
+        this.mediaDownloadVersion++;
         if (this.schedules().length) this.schedules.set([]);
         if (this.activity().length) this.activity.set([]);
         if (Object.keys(this.mediaDrafts()).length) this.mediaDrafts.set({});
@@ -214,6 +219,24 @@ export class EventDetailPageComponent implements OnDestroy {
     reordered.splice(to, 0, moved);
     const positions = new Map(reordered.map((item, index) => [item.id, index]));
     this.media.update(items => items.map(item => positions.has(item.id) ? { ...item, display_order: positions.get(item.id)! } : item));
+  }
+  downloadResource(item: EventMedia): void {
+    if (!this.canRead() || this.access.status() !== 'ready' || item.purpose !== 'RESOURCE' || item.source_type !== 'UPLOAD' || this.mediaDownloadingId() !== null) return;
+    const downloadVersion = ++this.mediaDownloadVersion;
+    this.mediaDownloadingId.set(item.id);
+    this.service.mediaPreviewData(this.id, item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => {
+        if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
+        try { downloadProtectedMedia(data, item.original_filename || item.title || 'event-resource', item.mime_type); }
+        catch { this.toast.error('Download failed', 'The resource could not be prepared for download.'); }
+        finally { this.mediaDownloadingId.set(null); }
+      },
+      error: () => {
+        if (downloadVersion !== this.mediaDownloadVersion) return;
+        this.mediaDownloadingId.set(null);
+        this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
+      },
+    });
   }
   mediaByPurpose(purpose: string): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
   loadMedia(): void {

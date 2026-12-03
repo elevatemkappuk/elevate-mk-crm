@@ -1,15 +1,16 @@
-<div class="actions" [class.media-card__actions]="layout() === 'card'" [class.cover-media-actions]="layout() === 'cover'">
+<div class="actions" [class.media-card__actions]="layout() === 'card'" [class.cover-media-actions]="layout() === 'cover'" [class.resource-media-actions]="layout() === 'resource'">
   @if (showReorder()) {
     <div class="reorder-actions" aria-label="Reorder media">
-      <button class="icon-button" type="button" [disabled]="isFirst() || reorderBusy()" [attr.aria-label]="'Move ' + label() + ' earlier'" [attr.title]="'Move earlier' + (isFirst() ? ' (already first)' : '')" (click)="moveRequested.emit('up')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6" /></svg></button>
-      <button class="icon-button" type="button" [disabled]="isLast() || reorderBusy()" [attr.aria-label]="'Move ' + label() + ' later'" [attr.title]="'Move later' + (isLast() ? ' (already last)' : '')" (click)="moveRequested.emit('down')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
+      <button class="icon-button icon-button--neutral" type="button" [disabled]="isFirst() || reorderBusy()" [attr.aria-label]="'Move ' + label() + ' earlier'" [attr.title]="'Move earlier' + (isFirst() ? ' (already first)' : '')" (click)="moveRequested.emit('up')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6" /></svg></button>
+      <button class="icon-button icon-button--neutral" type="button" [disabled]="isLast() || reorderBusy()" [attr.aria-label]="'Move ' + label() + ' later'" [attr.title]="'Move later' + (isLast() ? ' (already last)' : '')" (click)="moveRequested.emit('down')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
     </div>
   }
-  <div class="media-card__item-actions" aria-label="Media actions">
-    <button class="icon-button" type="button" [attr.aria-label]="'Preview ' + label()" [attr.title]="'Preview ' + label()" (click)="previewRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg></button>
+  <div class="media-card__item-actions" role="group" aria-label="Media actions">
+    <button class="icon-button icon-button--primary" type="button" [attr.aria-label]="'Preview ' + label()" [attr.title]="'Preview ' + label()" (click)="previewRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg></button>
+    @if (showDownload()) { <button class="icon-button icon-button--primary" type="button" [disabled]="downloadBusy()" [attr.aria-busy]="downloadBusy()" [attr.aria-label]="downloadBusy() ? 'Downloading ' + label() : 'Download ' + label()" [attr.title]="downloadBusy() ? 'Downloading...' : 'Download ' + label()" (click)="downloadRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3" /></svg></button> }
     @if (canManage()) {
-      <button class="icon-button" type="button" [attr.aria-label]="'Edit details for ' + label()" [attr.title]="'Edit details for ' + label()" (click)="editRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2" /></svg></button>
-      <button class="icon-button crm-button--destructive-outline" type="button" [attr.aria-label]="'Remove ' + label()" [attr.title]="'Remove ' + label()" (click)="removeRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg></button>
+      <button class="icon-button icon-button--primary" type="button" [attr.aria-label]="'Edit details for ' + label()" [attr.title]="'Edit details for ' + label()" (click)="editRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2" /></svg></button>
+      <button class="icon-button icon-button--destructive crm-button--destructive-outline" type="button" [attr.aria-label]="'Remove ' + label()" [attr.title]="'Remove ' + label()" (click)="removeRequested.emit()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg></button>
     }
   </div>
 </div>
