@@ -104,6 +104,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
 
   constructor() {
+    this.activeTab.set(this.initialTabFromRoute());
     this.updateExternalVideoValidation();
     effect(() => {
       const accessReady = this.access.status() === 'ready';
@@ -153,6 +154,10 @@ export class EventDetailPageComponent implements OnDestroy {
   }
 
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  private initialTabFromRoute(): DetailTab {
+    const requested = this.route.snapshot.queryParamMap?.get('tab');
+    return requested === 'media' || requested === 'publication' || requested === 'activity' ? requested : 'overview';
+  }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
     if (item.external_provider === 'YOUTUBE') return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.external_video_id)}?rel=0`;

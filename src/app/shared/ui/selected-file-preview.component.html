@@ -14,7 +14,7 @@
     <span>{{ fileSize() }}</span>
   </div>
   <div class="selected-file-card__actions">
-    <label class="crm-button crm-button--secondary" [for]="inputId()">Change {{ file().type.startsWith('image/') ? 'image' : 'file' }}</label>
+    <button class="crm-button crm-button--secondary" type="button" (click)="changeRequested.emit()">Change {{ file().type.startsWith('image/') ? 'image' : 'file' }}</button>
     <button class="crm-button crm-button--quiet" type="button" (click)="removed.emit()">Remove</button>
   </div>
 </article>

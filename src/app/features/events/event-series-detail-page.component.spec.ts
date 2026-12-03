@@ -23,6 +23,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     removeSeriesMedia: ReturnType<typeof vi.fn<EventsService['removeSeriesMedia']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let routeTab: string | null;
   const capabilities = new Set(['EVENTS_READ', 'EVENTS_MEDIA_MANAGE']);
 
   const media = (id: number): EventMedia => ({
@@ -33,6 +34,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
   });
 
   beforeEach(async () => {
+    routeTab = null;
     capabilities.clear();
     capabilities.add('EVENTS_READ');
     capabilities.add('EVENTS_MEDIA_MANAGE');
@@ -53,7 +55,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       imports: [EventSeriesDetailPageComponent],
       providers: [
         { provide: EventsService, useValue: events },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '9' } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '9' }, queryParamMap: { get: () => routeTab } } } },
         { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: (code: string) => capabilities.has(code) } },
         { provide: ToastService, useValue: toast },
       ],
@@ -72,6 +74,12 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
     expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('opens the Event Series media workspace on a direct media-tab navigation', () => {
+    routeTab = 'media';
+    const directNavigation = TestBed.createComponent(EventSeriesDetailPageComponent);
+    expect(directNavigation.componentInstance.activeTab()).toBe('media');
   });
 
   it('creates external series videos as VIDEO and omits incompatible upload and image-only values', () => {

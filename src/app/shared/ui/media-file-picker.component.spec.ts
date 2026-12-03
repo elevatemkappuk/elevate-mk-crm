@@ -25,4 +25,22 @@ describe('MediaFilePickerComponent', () => {
     expect(fixture.nativeElement.querySelector('app-selected-file-preview')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.media-upload-area')).toBeNull();
   });
+
+  it('opens its owned file input from Change and accepts a second selection', () => {
+    const first = new File(['first'], 'first.png', { type: 'image/png' });
+    const second = new File(['second'], 'second.png', { type: 'image/png' });
+    fixture.componentRef.setInput('file', first);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    const click = vi.spyOn(input, 'click');
+    fixture.nativeElement.querySelector('.selected-file-card__actions button').click();
+    expect(click).toHaveBeenCalledOnce();
+
+    const selected: File[] = [];
+    fixture.componentInstance.selected.subscribe(file => { if (file) selected.push(file); });
+    Object.defineProperty(input, 'files', { configurable: true, value: [second] });
+    input.dispatchEvent(new Event('change'));
+    expect(selected).toEqual([second]);
+    expect(input.value).toBe('');
+  });
 });

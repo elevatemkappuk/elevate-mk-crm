@@ -8,4 +8,4 @@
 .selected-file-card__details strong, .selected-file-card__details span { min-width: 0; overflow-wrap: anywhere; }
 .selected-file-card__details span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .selected-file-card__actions { display: flex; justify-content: flex-end; gap: var(--crm-space-3); flex-wrap: wrap; }
-.selected-file-card__actions label { cursor: pointer; }
+.selected-file-card__actions button { cursor: pointer; }

@@ -15,6 +15,8 @@
 .visibility-options span { display: grid; gap: var(--crm-space-1); }
 .visibility-options small { color: var(--crm-text-muted); }
 .editor-cover { display:grid; gap:var(--crm-space-3); min-width:0; }
+.editor-cover__empty { display:grid; justify-items:start; gap:var(--crm-space-3); padding:var(--crm-space-4); border:1px dashed var(--crm-border); border-radius:var(--crm-radius-md); background:var(--crm-surface-subtle); }
+.editor-cover__empty p { margin:0; }
 .editor-cover__preview { display:grid; width:100%; aspect-ratio:16 / 9; place-items:center; overflow:hidden; padding:0; border:1px solid var(--crm-border); border-radius:var(--crm-radius-md); background:var(--crm-surface-subtle); color:var(--crm-text-muted); cursor:pointer; }
 .editor-cover__preview img { display:block; width:100%; height:100%; object-fit:cover; }
 .editor-cover__preview:hover img { filter:brightness(.96); }
@@ -23,7 +25,6 @@
 .editor-cover__details > strong,.editor-cover__details > span { overflow-wrap:anywhere; }
 .editor-cover__details > span { color:var(--crm-text-secondary); font-size:var(--crm-font-sm); }
 .editor-cover__filename { overflow-wrap:anywhere; }
-.replacement-picker { display:grid; gap:var(--crm-space-2); }
 .crm-banner p { margin:0 0 var(--crm-space-2); }
 .crm-error { margin: 0; color: var(--crm-error); }
 @media (max-width: 900px) { .editor-layout { grid-template-columns: 1fr; } }

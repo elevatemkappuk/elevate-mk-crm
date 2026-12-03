@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, input, output, ViewChild } from '@angular/core';
 
 import { SelectedFilePreviewComponent } from './selected-file-preview.component';
 
@@ -10,6 +10,7 @@ import { SelectedFilePreviewComponent } from './selected-file-preview.component'
   styleUrl: './media-file-picker.component.css',
 })
 export class MediaFilePickerComponent {
+  @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
   readonly inputId = input.required<string>();
   readonly accept = input.required<string>();
   readonly title = input.required<string>();
@@ -18,6 +19,8 @@ export class MediaFilePickerComponent {
   readonly file = input<File | null>(null);
   readonly previewUrl = input<string | null>(null);
   readonly selected = output<File | null>();
+
+  openFilePicker(): void { this.fileInput?.nativeElement.click(); }
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;

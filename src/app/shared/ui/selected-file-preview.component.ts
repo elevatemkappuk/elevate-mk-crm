@@ -10,8 +10,8 @@ import { Component, input, output } from '@angular/core';
 export class SelectedFilePreviewComponent {
   readonly file = input.required<File>();
   readonly previewUrl = input<string | null>(null);
-  readonly inputId = input.required<string>();
   readonly removed = output<void>();
+  readonly changeRequested = output<void>();
 
   fileType(): string {
     const type = this.file().type.toLowerCase();

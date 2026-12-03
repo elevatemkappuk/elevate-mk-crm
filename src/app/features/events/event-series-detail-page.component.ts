@@ -91,6 +91,7 @@ export class EventSeriesDetailPageComponent {
   readonly canManageSeriesMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !!this.series()?.is_active;
 
   constructor() {
+    this.activeTab.set(this.initialTabFromRoute());
     effect(() => {
       const ready = this.access.status() === 'ready';
       if (!ready || !this.canRead()) untracked(() => {
@@ -144,6 +145,10 @@ export class EventSeriesDetailPageComponent {
   }
 
   selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  private initialTabFromRoute(): SeriesDetailTab {
+    const requested = this.route.snapshot.queryParamMap?.get('tab');
+    return requested === 'media' || requested === 'recurrence' || requested === 'activity' ? requested : 'overview';
+  }
   loadActivity(): void {
     if (!this.canRead() || this.activityInFlight) return;
     const requestVersion = this.requestVersion;

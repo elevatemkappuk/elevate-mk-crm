@@ -38,15 +38,15 @@ export class EventWritePageComponent implements OnDestroy {
   readonly categories = signal<EventCategory[]>([]);
   readonly tags = signal<EventTag[]>([]);
   readonly venues = signal<Venue[]>([]);
-  readonly selectedCover = signal<File | null>(null);
-  readonly selectedCoverPreviewUrl = signal<string | null>(null);
+  readonly createCoverFile = signal<File | null>(null);
+  readonly createCoverPreviewUrl = signal<string | null>(null);
   readonly persistedCover = signal<EventMedia | null>(null);
   readonly coverLoading = signal(false);
   readonly coverError = signal<string | null>(null);
   readonly coverLoadFailed = signal(false);
-  readonly coverPickerOpen = signal(false);
   readonly previewCover = signal<EventMedia | null>(null);
   readonly discardOpen = signal(false);
+  private readonly pendingNavigation = signal<'events' | 'media' | null>(null);
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]],
     short_description: ['', Validators.maxLength(500)],
@@ -76,13 +76,13 @@ export class EventWritePageComponent implements OnDestroy {
       const accessReady = status === 'ready';
       const canReadMedia = accessReady && this.access.hasCapability('EVENTS_READ');
       const canManageMedia = accessReady && this.access.hasCapability('EVENTS_MEDIA_MANAGE');
-      const accessLost = status === 'unauthenticated' || status === 'forbidden'
-        || (accessReady && !canReadMedia);
-      if (accessLost) {
+      const authenticationLost = status === 'unauthenticated' || status === 'forbidden';
+      const mediaReadLost = authenticationLost || (accessReady && !canReadMedia);
+      if (mediaReadLost) {
         if (this.persistedCover() !== null) this.persistedCover.set(null);
         if (this.previewCover() !== null) this.previewCover.set(null);
       }
-      if (accessLost || (accessReady && !canManageMedia)) this.clearPendingCover();
+      if (authenticationLost || (accessReady && !canManageMedia)) this.clearPendingCover();
     });
     this.loadCatalogues();
     if (this.eventId) {
@@ -123,19 +123,26 @@ export class EventWritePageComponent implements OnDestroy {
   @HostListener('window:beforeunload', ['$event'])
   protectUnload(event: BeforeUnloadEvent): void { if (this.hasUnsavedChanges() && !this.saving()) { event.preventDefault(); event.returnValue = ''; } }
 
-  hasUnsavedChanges(): boolean { return this.form.dirty || this.selectedCover() !== null; }
-  cancel(): void { if (this.hasUnsavedChanges() && !this.saving()) this.discardOpen.set(true); else void this.router.navigateByUrl('/events'); }
-  confirmDiscard(): void { this.discardOpen.set(false); this.clearPendingCover(); void this.router.navigateByUrl('/events'); }
+  hasUnsavedChanges(): boolean { return this.form.dirty || this.createCoverFile() !== null; }
+  cancel(): void { this.requestNavigation('events'); }
+  requestMediaNavigation(): void { if (this.eventId && this.canReadMedia()) this.requestNavigation('media'); }
+  continueEditing(): void { this.discardOpen.set(false); this.pendingNavigation.set(null); }
+  confirmDiscard(): void {
+    this.discardOpen.set(false);
+    this.clearPendingCover();
+    const destination = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: { tab: 'media' } });
+    else void this.router.navigateByUrl('/events');
+  }
+  canReadMedia(): boolean { return this.access.hasCapability('EVENTS_READ'); }
   canManageCover(): boolean { return this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived; }
-  chooseReplacement(): void { if (this.canManageCover() && !this.saving()) this.coverPickerOpen.set(true); }
   setCoverFile(file: File | null): void {
+    if (this.eventId || !this.canManageCover() || this.saving()) return;
     this.releaseCoverPreview();
-    this.selectedCover.set(null);
+    this.createCoverFile.set(null);
     this.coverError.set(null);
-    if (!file) {
-      this.coverPickerOpen.set(!this.persistedCover());
-      return;
-    }
+    if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
       this.coverError.set('Choose a JPEG, PNG or WebP image.');
       return;
@@ -144,10 +151,10 @@ export class EventWritePageComponent implements OnDestroy {
       this.coverError.set('Cover images must be 10 MB or smaller.');
       return;
     }
-    this.selectedCover.set(file);
-    this.selectedCoverPreviewUrl.set(URL.createObjectURL(file));
+    this.createCoverFile.set(file);
+    this.createCoverPreviewUrl.set(URL.createObjectURL(file));
   }
-  clearPendingCover(): void { this.releaseCoverPreview(); this.selectedCover.set(null); this.coverPickerOpen.set(false); this.coverError.set(null); }
+  clearPendingCover(): void { this.releaseCoverPreview(); this.createCoverFile.set(null); this.coverError.set(null); }
   previewExistingCover(): void { const cover = this.persistedCover(); if (cover && this.event()) this.previewCover.set(cover); }
   closeCoverPreview(): void { this.previewCover.set(null); }
   coverPreviewUrl(item: EventMedia): string | null { const id = this.event()?.id; return id && item.source_type === 'UPLOAD' ? this.service.mediaPreviewUrl(id, item.id) : null; }
@@ -172,12 +179,9 @@ export class EventWritePageComponent implements OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
-    if (this.selectedCover() && !this.canManageCover()) {
+    const pendingCover = this.createCoverFile();
+    if (pendingCover && !this.canManageCover()) {
       this.coverError.set('You do not have permission to manage this event’s cover image.');
-      return;
-    }
-    if (this.selectedCover() && this.eventId && this.coverError() && !this.persistedCover() && !this.coverLoading()) {
-      this.error.set('The current cover could not be verified. Retry loading media before replacing it.');
       return;
     }
     this.saving.set(true);
@@ -192,19 +196,18 @@ export class EventWritePageComponent implements OnDestroy {
       next: event => {
         this.event.set(event);
         if (this.eventId && this.form.dirty) this.form.markAsPristine();
-        const cover = this.selectedCover();
+        const cover = this.eventId ? null : this.createCoverFile();
         if (cover) {
-          const currentCover = this.persistedCover();
           this.service.addMedia(event.id, {
-            file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: currentCover?.title || `${event.name} cover`,
-            caption: currentCover?.caption ?? '', alt_text: '', access_mode: currentCover?.access_mode ?? 'STAFF_ONLY',
+            file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: `${event.name} cover`,
+            caption: '', alt_text: '', access_mode: 'STAFF_ONLY',
           }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: media => { this.persistedCover.set(media); this.saving.set(false); this.clearPendingCover(); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details and cover image are saved.'); void this.router.navigate(['/events', event.id]); },
+            next: () => { this.saving.set(false); this.clearPendingCover(); this.toast.success('Event created', 'The event details and cover image are saved.'); void this.router.navigate(['/events', event.id]); },
             error: () => {
               this.saving.set(false);
-              this.coverError.set('Event details were saved, but the cover image was not uploaded or replaced. Retry the upload or cancel the replacement.');
-              if (!this.eventId) { this.toast.warning('Event saved', 'The event was created, but its cover image was not uploaded. You can add it from the Media workspace.'); void this.router.navigate(['/events', event.id]); }
-              else this.toast.warning('Event details saved', 'The cover image was not changed. You can retry the replacement or cancel it.');
+              this.coverError.set('Event details were saved, but the cover image was not uploaded. You can add it from the Media workspace.');
+              this.toast.warning('Event saved', 'The event was created, but its cover image was not uploaded. You can add it from the Media workspace.');
+              void this.router.navigate(['/events', event.id], { queryParams: { tab: 'media' } });
             },
           });
         } else {
@@ -223,13 +226,23 @@ export class EventWritePageComponent implements OnDestroy {
         this.persistedCover.set(media.filter(item => item.is_active && item.purpose === 'COVER').sort((a, b) => a.display_order - b.display_order || a.id - b.id)[0] ?? null);
         this.coverLoading.set(false);
         this.coverLoadFailed.set(false);
-        if (!this.persistedCover()) this.coverPickerOpen.set(this.canManageCover());
       },
-      error: () => { this.coverLoading.set(false); this.coverLoadFailed.set(true); this.coverError.set('The current cover image could not be loaded. Retry before replacing it.'); },
+      error: () => { this.coverLoading.set(false); this.coverLoadFailed.set(true); this.coverError.set('The current cover image could not be loaded.'); },
     });
   }
 
-  private releaseCoverPreview(): void { const url = this.selectedCoverPreviewUrl(); if (url) URL.revokeObjectURL(url); this.selectedCoverPreviewUrl.set(null); }
+  private requestNavigation(destination: 'events' | 'media'): void {
+    if (this.saving()) return;
+    if (destination === 'media' && (!this.eventId || !this.canReadMedia())) return;
+    if (this.hasUnsavedChanges()) {
+      this.pendingNavigation.set(destination);
+      this.discardOpen.set(true);
+      return;
+    }
+    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: { tab: 'media' } });
+    else void this.router.navigateByUrl('/events');
+  }
+  private releaseCoverPreview(): void { const url = this.createCoverPreviewUrl(); if (url) URL.revokeObjectURL(url); this.createCoverPreviewUrl.set(null); }
   private formatFileSize(value: number | null): string {
     if (!value) return 'Size unavailable';
     const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0;

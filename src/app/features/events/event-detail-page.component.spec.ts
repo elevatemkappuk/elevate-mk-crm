@@ -22,6 +22,7 @@ describe('EventDetailPageComponent', () => {
     mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let routeTab: string | null;
 
   const media = (id: number, purpose: EventMedia['purpose'] = 'GALLERY', displayOrder = 0): EventMedia => ({
     id, public_id: `media-${id}`, event: 5, series: null, purpose, media_kind: 'IMAGE', source_type: 'UPLOAD',
@@ -30,6 +31,7 @@ describe('EventDetailPageComponent', () => {
   });
 
   beforeEach(async () => {
+    routeTab = null;
     events = {
       get: vi.fn<EventsService['get']>(() => of({ id: 5 } as EventRecord)),
       listMedia: vi.fn<EventsService['listMedia']>(() => of([])),
@@ -45,7 +47,7 @@ describe('EventDetailPageComponent', () => {
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
         { provide: EventsService, useValue: events },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' }, queryParamMap: { get: () => routeTab } } } },
         { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } },
         { provide: ToastService, useValue: toast },
       ],
@@ -54,6 +56,12 @@ describe('EventDetailPageComponent', () => {
   });
 
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
+
+  it('opens the media workspace when directly navigated with the media tab query parameter', () => {
+    routeTab = 'media';
+    const directNavigation = TestBed.createComponent(EventDetailPageComponent);
+    expect(directNavigation.componentInstance.activeTab()).toBe('media');
+  });
 
   it('switches external video and upload state without carrying incompatible values into the request', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:selected-image');

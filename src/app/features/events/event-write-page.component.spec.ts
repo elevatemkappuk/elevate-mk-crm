@@ -1,11 +1,13 @@
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventMedia, EventRecord } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { ToastService } from '../../shared/ui/toast.service';
+import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
 import { EventWritePageComponent } from './event-write-page.component';
 
 const eventRecord: EventRecord = {
@@ -38,8 +40,10 @@ describe('EventWritePageComponent', () => {
   };
   let router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> };
   let access: { hasCapability: ReturnType<typeof vi.fn>; status: ReturnType<typeof vi.fn> };
+  let routeId: string | null;
 
   beforeEach(async () => {
+    routeId = '5';
     service = {
       get: vi.fn(() => of(eventRecord)), listMedia: vi.fn(() => of([coverMedia()])),
       addMedia: vi.fn((_id: number, _request: unknown) => of(coverMedia(13))),
@@ -54,7 +58,7 @@ describe('EventWritePageComponent', () => {
       providers: [
         { provide: EventsService, useValue: service },
         { provide: StaffAccessService, useValue: access },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { get paramMap() { return convertToParamMap(routeId ? { id: routeId } : {}); } } } },
         { provide: Router, useValue: router },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
       ],
@@ -69,7 +73,7 @@ describe('EventWritePageComponent', () => {
     expect(service.listMedia).toHaveBeenCalledWith(5);
     expect(page.persistedCover()).toMatchObject({ purpose: 'COVER', title: 'Community cover' });
     expect(fixture.nativeElement.textContent).toContain('Members only');
-    expect(fixture.nativeElement.textContent).toContain('WebP image');
+    expect(fixture.nativeElement.textContent).toContain('WebP image · 2 KB');
     expect(fixture.nativeElement.querySelector('.editor-cover__preview img').getAttribute('src')).toBe('/api/v1/events/5/media/12/preview/');
     expect(preview.getAttribute('aria-label')).toBe('Preview Community cover');
     expect(page.form.pristine).toBe(true);
@@ -79,30 +83,31 @@ describe('EventWritePageComponent', () => {
     expect(fixture.nativeElement.querySelector('app-media-preview-dialog')).toBeTruthy();
   });
 
-  it('shows the shared dropzone when no active cover exists', () => {
+  it('shows a read-authorized Media tab link when an edited event has no active cover', () => {
     service.listMedia.mockReturnValue(of([]));
     fixture = TestBed.createComponent(EventWritePageComponent);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-media-file-picker')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('input[type="file"].crm-control')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-media-file-picker')).toBeNull();
+    const manageLink = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Manage cover image');
+    expect(manageLink).toBeTruthy();
+    (manageLink as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['/events', 5], { queryParams: { tab: 'media' } });
   });
 
-  it('marks a selected replacement as unsaved and cancel restores the persisted image without changing it', () => {
+  it('routes edit-mode cover management through unsaved changes confirmation and preserves values on Continue editing', () => {
     const page = fixture.componentInstance;
-    const urlConstructor = URL as typeof URL & { createObjectURL: (value: Blob) => string; revokeObjectURL: (value: string) => void };
-    const create = vi.spyOn(urlConstructor, 'createObjectURL').mockReturnValue('blob:pending-cover');
-    const revoke = vi.spyOn(urlConstructor, 'revokeObjectURL').mockImplementation(() => undefined);
-    page.chooseReplacement();
-    const replacement = new File(['replacement'], 'new-cover.png', { type: 'image/png' });
-    page.setCoverFile(replacement);
-    expect(page.hasUnsavedChanges()).toBe(true);
-    expect(page.selectedCoverPreviewUrl()).toBe('blob:pending-cover');
-    page.setCoverFile(null);
-    expect(page.selectedCover()).toBeNull();
-    expect(page.persistedCover()?.id).toBe(12);
-    expect(page.hasUnsavedChanges()).toBe(false);
-    expect(revoke).toHaveBeenCalledWith('blob:pending-cover');
-    create.mockRestore(); revoke.mockRestore();
+    page.form.controls.name.setValue('Unsaved event name');
+    const manage = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Manage cover image') as HTMLButtonElement;
+    manage.click();
+    expect(page.discardOpen()).toBe(true);
+    expect(router.navigate).not.toHaveBeenCalled();
+    page.continueEditing();
+    expect(page.form.controls.name.value).toBe('Unsaved event name');
+    expect(page.form.dirty).toBe(true);
+    expect(page.discardOpen()).toBe(false);
+    manage.click();
+    page.confirmDiscard();
+    expect(router.navigate).toHaveBeenCalledWith(['/events', 5], { queryParams: { tab: 'media' } });
   });
 
   it('saves unrelated event details without uploading or replacing the cover', () => {
@@ -114,47 +119,82 @@ describe('EventWritePageComponent', () => {
     expect(page.persistedCover()?.id).toBe(12);
   });
 
-  it('uploads a pending replacement only after event details save and uses the cover replacement contract', () => {
+  it('does not offer a replacement picker or accept replacement state in edit mode', () => {
     const page = fixture.componentInstance;
-    page.chooseReplacement();
-    page.selectedCover.set(new File(['replacement'], 'new-cover.png', { type: 'image/png' }));
-    page.submit();
+    expect(fixture.nativeElement.querySelector('app-media-file-picker')).toBeNull();
+    page.setCoverFile(new File(['replacement'], 'new-cover.png', { type: 'image/png' }));
+    expect(page.createCoverFile()).toBeNull();
+    expect(page.hasUnsavedChanges()).toBe(false);
     expect(service.update).not.toHaveBeenCalled();
-    expect(service.addMedia).toHaveBeenCalledWith(5, expect.objectContaining({
-      purpose: 'COVER', media_kind: 'IMAGE', file: page.selectedCover(), access_mode: 'MEMBERS_ONLY',
-    }));
-    expect(page.persistedCover()?.id).toBe(13);
-    expect(page.selectedCover()).toBeNull();
   });
 
-  it('retains the existing cover and pending replacement after failure, then allows a guarded retry', () => {
+  it('allows create mode to select, preview, change and remove a pending cover', () => {
+    routeId = null;
+    fixture = TestBed.createComponent(EventWritePageComponent);
     const page = fixture.componentInstance;
-    const add = service.addMedia;
-    add.mockReturnValueOnce(throwError(() => new Error('upload failed'))).mockReturnValueOnce(of(coverMedia(14)));
-    page.selectedCover.set(new File(['replacement'], 'new-cover.png', { type: 'image/png' }));
-    page.submit();
-    expect(page.persistedCover()?.id).toBe(12);
-    expect(page.selectedCover()).not.toBeNull();
-    expect(page.coverError()).toContain('cover image was not uploaded or replaced');
-    expect(page.saving()).toBe(false);
-    page.submit();
-    expect(add).toHaveBeenCalledTimes(2);
-    expect(page.persistedCover()?.id).toBe(14);
-    expect(page.selectedCover()).toBeNull();
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    fixture.detectChanges();
+    const picker = fixture.debugElement.query(By.directive(MediaFilePickerComponent)).componentInstance as MediaFilePickerComponent;
+    picker.selected.emit(new File(['one'], 'first.png', { type: 'image/png' }));
+    fixture.detectChanges();
+    expect(page.createCoverFile()?.name).toBe('first.png');
+    expect(fixture.nativeElement.querySelector('.selected-file-card img').getAttribute('src')).toBe('blob:first');
+    const change = Array.from(fixture.nativeElement.querySelectorAll('.selected-file-card__actions button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.includes('Change image')) as HTMLButtonElement;
+    change.click();
+    picker.selected.emit(new File(['two'], 'second.png', { type: 'image/png' }));
+    fixture.detectChanges();
+    expect(page.createCoverFile()?.name).toBe('second.png');
+    expect(fixture.nativeElement.querySelector('.selected-file-card img').getAttribute('src')).toBe('blob:second');
+    expect(revoke).toHaveBeenCalledWith('blob:first');
+    const remove = Array.from(fixture.nativeElement.querySelectorAll('.selected-file-card__actions button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Remove') as HTMLButtonElement;
+    remove.click();
+    fixture.detectChanges();
+    expect(page.createCoverFile()).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-media-file-picker .media-upload-area')).toBeTruthy();
+    expect(revoke).toHaveBeenCalledWith('blob:second');
+    create.mockRestore(); revoke.mockRestore();
   });
 
-  it('includes a pending replacement in discard protection and preserves read-only cover presentation', () => {
+  it('uploads the selected create-mode cover only after event creation and directs partial failures to Media', () => {
+    routeId = null;
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    page.form.controls.name.setValue('New community event');
+    page.form.controls.start_at.setValue('2030-01-15T10:00');
+    const cover = new File(['cover'], 'cover.png', { type: 'image/png' });
+    page.setCoverFile(cover);
+    page.submit();
+    expect(service.create).toHaveBeenCalledOnce();
+    expect(service.addMedia).toHaveBeenCalledWith(5, expect.objectContaining({ purpose: 'COVER', media_kind: 'IMAGE', file: cover }));
+    expect(page.createCoverFile()).toBeNull();
+
+    service.addMedia.mockReturnValueOnce(throwError(() => new Error('upload failed')));
+    page.createCoverFile.set(new File(['retry'], 'retry.png', { type: 'image/png' }));
+    page.submit();
+    expect(router.navigate).toHaveBeenCalledWith(['/events', 5], { queryParams: { tab: 'media' } });
+    expect(page.coverError()).toContain('Event details were saved');
+  });
+
+  it('keeps the existing cover read-only when media management is unavailable', () => {
     const page = fixture.componentInstance;
     access.hasCapability.mockImplementation((capability: string) => capability !== 'EVENTS_MEDIA_MANAGE');
     expect(page.canManageCover()).toBe(false);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('read-only access');
-    page.selectedCover.set(new File(['x'], 'candidate.png', { type: 'image/png' }));
-    page.cancel();
-    expect(page.discardOpen()).toBe(true);
-    page.confirmDiscard();
+    expect(Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).some(button => button.textContent?.trim() === 'Manage cover image')).toBe(false);
     expect(page.persistedCover()?.id).toBe(12);
-    expect(page.selectedCover()).toBeNull();
+  });
+
+  it('does not expose cover metadata or a Media link when media read is unavailable', () => {
+    access.hasCapability.mockImplementation((capability: string) => capability !== 'EVENTS_READ');
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.persistedCover()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Cover image details are unavailable with your current permissions.');
+    expect(fixture.nativeElement.textContent).not.toContain('Community cover');
+    expect(Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).some(button => button.textContent?.includes('media'))).toBe(false);
   });
 
   it('uses lifecycle-neutral edit and publication copy', () => {
