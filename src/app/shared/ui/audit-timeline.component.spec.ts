@@ -34,4 +34,18 @@ describe('AuditTimelineComponent', () => {
     expect(element.textContent).toContain('Unknown');
     expect(element.textContent).toContain('Active');
   });
+
+  it('presents groups and events newest first even when the input is not ordered', () => {
+    const host = TestBed.createComponent(HostComponent);
+    host.componentInstance.events = [
+      { id: 1, event_type: 'OLDER', title: 'Older', occurred_at: '2026-08-30T10:00:00Z', actor: 'System' },
+      { id: 2, event_type: 'NEWER', title: 'Newer', occurred_at: '2026-08-31T10:00:00Z', actor: 'System' },
+    ];
+    host.detectChanges();
+    const days = Array.from(host.nativeElement.querySelectorAll('.audit-day h3')) as HTMLElement[];
+    const newestLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      .format(new Date('2026-08-31T10:00:00Z'));
+    expect(days[0].textContent).toContain(newestLabel);
+    expect(host.nativeElement.textContent.indexOf('Newer')).toBeLessThan(host.nativeElement.textContent.indexOf('Older'));
+  });
 });

@@ -1,0 +1,81 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { API_CONFIG } from '../http/api-config';
+import { ProtectedMediaService } from '../media/protected-media.service';
+import { EventActivity, EventCategory, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+
+@Injectable({ providedIn: 'root' })
+export class EventsService {
+  private readonly http = inject(HttpClient);
+  private readonly apiConfig = inject(API_CONFIG);
+  private readonly protectedMedia = inject(ProtectedMediaService);
+  private readonly baseUrl = `${this.apiConfig.apiBaseUrl}/events`;
+  private readonly seriesUrl = `${this.apiConfig.apiBaseUrl}/event-series`;
+
+  list(): Observable<EventRecord[]>;
+  list(query: EventDirectoryQuery): Observable<PaginatedEvents>;
+  list(query?: EventDirectoryQuery): Observable<PaginatedEvents | EventRecord[]> {
+    if (!query) return this.http.get<EventRecord[]>(`${this.baseUrl}/`);
+    let params = new HttpParams().set('page', String(query.page)).set('page_size', String(query.page_size)).set('ordering', query.ordering);
+    for (const [key, value] of Object.entries(query)) {
+      if (['page', 'page_size', 'ordering'].includes(key) || value === '' || value === null) continue;
+      params = params.set(key, String(value));
+    }
+    return this.http.get<PaginatedEvents>(`${this.baseUrl}/`, { params });
+  }
+  get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
+  listActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.baseUrl}/${id}/activity/`); }
+  listSeriesActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.seriesUrl}/${id}/activity/`); }
+  create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
+  update(id: number, request: Partial<EventWriteRequest>): Observable<EventRecord> { return this.http.patch<EventRecord>(`${this.baseUrl}/${id}/`, request); }
+  delete(id: number, confirmationText = 'DELETE EVENT'): Observable<{ deleted: boolean; evidence_id: number }> {
+    return this.http.delete<{ deleted: boolean; evidence_id: number }>(`${this.baseUrl}/${id}/delete/`, { body: { confirmation_text: confirmationText } });
+  }
+  transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
+    return this.http.post<EventRecord>(`${this.baseUrl}/${id}/${action}/`, reason ? { reason } : {});
+  }
+  listSchedules(id: number): Observable<PublicationSchedule[]> { return this.http.get<PublicationSchedule[]>(`${this.baseUrl}/${id}/publication-schedules/`); }
+  schedulePublication(id: number, action: 'PUBLISH' | 'UNPUBLISH', executeAt: string, idempotencyKey: string): Observable<PublicationSchedule> {
+    return this.http.post<PublicationSchedule>(`${this.baseUrl}/${id}/publication-schedules/`, { action, execute_at: executeAt, idempotency_key: idempotencyKey });
+  }
+  cancelSchedule(id: number, scheduleId: number): Observable<{ id: number; status: PublicationSchedule['status'] }> {
+    return this.http.post<{ id: number; status: PublicationSchedule['status'] }>(`${this.baseUrl}/${id}/publication-schedules/${scheduleId}/cancel/`, {});
+  }
+  listMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.baseUrl}/${id}/media/`); }
+  mediaPreviewUrl(id: number, mediaId: number): string { return `${this.baseUrl}/${id}/media/${mediaId}/preview/`; }
+  mediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
+    return this.protectedMedia.load$(`${this.baseUrl}/${id}/media/${mediaId}/access/`, this.mediaPreviewUrl(id, mediaId), signal);
+  }
+  addMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text?: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
+    const body = new FormData();
+    Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') body.append(key, value instanceof File ? value : String(value)); });
+    return this.http.post<EventMedia>(`${this.baseUrl}/${id}/media/`, body);
+  }
+  updateMedia(id: number, mediaId: number, request: EventMediaUpdateRequest): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.baseUrl}/${id}/media/${mediaId}/`, request); }
+  removeMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.baseUrl}/${id}/media/${mediaId}/`); }
+  listSeriesMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.seriesUrl}/${id}/media/`); }
+  seriesMediaPreviewUrl(id: number, mediaId: number): string { return `${this.seriesUrl}/${id}/media/${mediaId}/preview/`; }
+  seriesMediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
+    return this.protectedMedia.load$(`${this.seriesUrl}/${id}/media/${mediaId}/access/`, this.seriesMediaPreviewUrl(id, mediaId), signal);
+  }
+  addSeriesMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text?: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
+    const data = new FormData();
+    Object.entries(values).forEach(([key, value]) => { if (value !== undefined) data.append(key, value instanceof File ? value : String(value)); });
+    return this.http.post<EventMedia>(`${this.seriesUrl}/${id}/media/`, data);
+  }
+  updateSeriesMedia(id: number, mediaId: number, values: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.seriesUrl}/${id}/media/${mediaId}/`, values); }
+  removeSeriesMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.seriesUrl}/${id}/media/${mediaId}/`); }
+  listSeries(): Observable<EventSeries[]> { return this.http.get<EventSeries[]>(`${this.seriesUrl}/`); }
+  createSeries(request: EventSeriesWriteRequest): Observable<EventSeries> { return this.http.post<EventSeries>(`${this.seriesUrl}/`, request); }
+  recurrencePreview(seriesId: number): Observable<RecurrenceOccurrence[]> { return this.http.get<RecurrenceOccurrence[]>(`${this.seriesUrl}/${seriesId}/recurrence-preview/`); }
+  generateOccurrences(seriesId: number, limit = 100): Observable<EventRecord[]> { return this.http.post<EventRecord[]>(`${this.seriesUrl}/${seriesId}/generate/`, { limit }); }
+  updateSeries(id: number, request: Partial<EventSeriesWriteRequest>): Observable<EventSeries> { return this.http.patch<EventSeries>(`${this.seriesUrl}/${id}/`, request); }
+  applyFutureSeriesUpdate(id: number, fromOccurrenceKey: string, changes: Record<string, unknown>, includeCustomized = false): Observable<{ updated_count: number; updated_event_ids: number[] }> {
+    return this.http.post<{ updated_count: number; updated_event_ids: number[] }>(`${this.seriesUrl}/${id}/future-update/`, { from_occurrence_key: fromOccurrenceKey, changes, include_customized: includeCustomized });
+  }
+  listCategories(): Observable<EventCategory[]> { return this.http.get<EventCategory[]>(`${this.apiConfig.apiBaseUrl}/event-categories/`); }
+  listTags(): Observable<EventTag[]> { return this.http.get<EventTag[]>(`${this.apiConfig.apiBaseUrl}/event-tags/`); }
+  listVenues(): Observable<Venue[]> { return this.http.get<Venue[]>(`${this.apiConfig.apiBaseUrl}/venues/`); }
+}

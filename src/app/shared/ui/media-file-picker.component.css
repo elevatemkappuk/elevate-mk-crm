@@ -1,0 +1,7 @@
+:host { display:block; min-width:0; }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.media-upload-area { display:grid; align-content:center; min-height:10rem; gap:var(--crm-space-3); padding:var(--crm-space-4); border:1px dashed var(--crm-control-border); border-radius:var(--crm-radius-lg); background:var(--crm-surface-subtle); }
+.media-upload-area__label { display:grid; justify-items:center; gap:var(--crm-space-2); text-align:center; cursor:pointer; }
+.media-upload-area__label svg { width:2rem; height:2rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.media-upload-area__label small { color:var(--crm-text-muted); }
+input:focus-visible + .media-upload-area { outline:2px solid var(--crm-focus-ring); outline-offset:2px; }

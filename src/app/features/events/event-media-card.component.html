@@ -1,0 +1,22 @@
+<article class="media-card">
+  <button class="thumbnail" type="button" (click)="previewRequested.emit()" [attr.aria-label]="'Preview ' + label()">
+    @if (previewUrl() && item().media_kind === 'IMAGE') { <img [src]="previewUrl()" [alt]="item().alt_text || label()" /> }
+    @else if (previewUrl() && isUploadedVideo()) { <video [src]="previewUrl()" muted preload="metadata" aria-hidden="true"></video><span class="play-indicator" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg></span> }
+    @else if (isExternalVideo()) { <span class="media-placeholder"><span class="play-indicator" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg></span><span>External video</span></span> }
+    @else { <span class="media-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM7 16l3-3 2 2 2-3 3 4" /></svg><span>{{ kindLabel() }}</span></span> }
+  </button>
+  <div class="media-copy"><h3 [title]="item().original_filename || label()" [attr.aria-label]="label() + (item().original_filename && item().original_filename !== label() ? ', file ' + item().original_filename : '')">{{ label() }}</h3><p>{{ kindLabel() }} · {{ fileSize() }}</p><app-status-badge [label]="accessLabel()" tone="info" /></div>
+  <app-event-media-actions
+    layout="card"
+    [label]="label()"
+    [canManage]="canManage()"
+    [canEdit]="canEdit()"
+    [showReorder]="canReorder()"
+    [reorderBusy]="reorderBusy()"
+    [isFirst]="isFirst()"
+    [isLast]="isLast()"
+    (previewRequested)="previewRequested.emit()"
+    (editRequested)="editRequested.emit()"
+    (removeRequested)="removeRequested.emit()"
+    (moveRequested)="moveRequested.emit($event)" />
+</article>

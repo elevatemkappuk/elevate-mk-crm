@@ -26,18 +26,18 @@ export interface ConfirmationContextItem {
           (keydown.escape)="cancel()"
           (keydown)="trapTab($event)"
         >
-          @if (iconPath() ?? (title() === 'Deactivate staff access?' ? 'M15 11h6M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8' : title() === 'Request Administrator access?' ? 'M12 3 5 6v5c0 4.6 2.9 8.4 7 10 4.1-1.6 7-5.4 7-10V6l-7-3Z' : null); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
-          <h2 [id]="titleId">{{ title() }}</h2>
+          @if (resolvedIconPath(); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
+          <h2 [id]="titleId">{{ resolvedTitle() }}</h2>
           @if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
           @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
-          <p [id]="messageId">{{ message() }}</p>
+          <p [id]="messageId">{{ resolvedMessage() }}</p>
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
           <div class="crm-actions crm-actions--end">
-            <button type="button" class="button-secondary crm-button crm-button--secondary" [disabled]="busy()" (click)="cancel()">{{ cancelLabel() }}</button>
-            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="actionVariant() === 'primary'" [class.crm-button--destructive]="actionVariant() === 'destructive'" [class.crm-button--destructive-outline]="actionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="actionVariant() === 'destructive'" [class.confirm-button--caution]="actionVariant() === 'caution'" [class.confirm-button--neutral]="actionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim())" (click)="confirmed.emit()">
-              @if (actionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span>{{ confirmLabel() }}</span>
+            <button type="button" class="button-secondary crm-button crm-button--secondary" [disabled]="busy()" (click)="cancelButtonClick()">{{ resolvedCancelLabel() }}</button>
+            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim())" (click)="confirmButtonClick()">
+              @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span>{{ resolvedConfirmLabel() }}</span>
             </button>
           </div>
         </section>
@@ -80,9 +80,11 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly reasonId = `${this.titleId}-reason`;
   readonly contextId = `${this.titleId}-context`;
   readonly open = input(false);
+  readonly preset = input<'standard' | 'unsaved-changes'>('standard');
   readonly title = input.required<string>();
   readonly message = input.required<string>();
   readonly iconPath = input<string | null>(null);
+  readonly actionIconPath = input<string | null>(null);
   readonly context = input<string | null>(null);
   readonly contextItems = input<readonly ConfirmationContextItem[]>([]);
   readonly confirmLabel = input('Confirm');
@@ -90,11 +92,14 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly reasonLabel = input('Reason');
   readonly reasonPlaceholder = input('Enter a reason');
   readonly actionVariant = input<'primary' | 'destructive' | 'destructive-outline' | 'caution' | 'neutral'>('primary');
+  readonly showActionIcon = input(true);
   readonly busy = input(false);
   readonly requireReason = input(false);
   readonly reason = input('');
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
+  readonly discardRequested = output<void>();
+  readonly continueEditing = output<void>();
   readonly reasonChanged = output<string>();
 
   constructor() {
@@ -157,13 +162,40 @@ export class ConfirmationDialogComponent implements OnDestroy {
 
   ngOnDestroy(): void { this.restoreFocus(); }
 
+  resolvedTitle(): string { return this.preset() === 'unsaved-changes' ? 'Discard unsaved changes?' : this.title(); }
+  resolvedMessage(): string { return this.preset() === 'unsaved-changes' ? 'You have unsaved changes. If you leave now, your changes will be lost.' : this.message(); }
+  resolvedConfirmLabel(): string { return this.preset() === 'unsaved-changes' ? 'Continue editing' : this.confirmLabel(); }
+  resolvedCancelLabel(): string { return this.preset() === 'unsaved-changes' ? 'Discard changes' : this.cancelLabel(); }
+  resolvedActionVariant(): 'primary' | 'destructive' | 'destructive-outline' | 'caution' | 'neutral' {
+    return this.preset() === 'unsaved-changes' ? 'primary' : this.actionVariant();
+  }
+  resolvedIconPath(): string | null {
+    if (this.preset() === 'unsaved-changes') return 'M12 8v4m0 4h.01M10.3 4.5 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0Z';
+    return this.iconPath() ?? (this.title() === 'Deactivate staff access?' ? 'M15 11h6M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8' : this.title() === 'Request Administrator access?' ? 'M12 3 5 6v5c0 4.6 2.9 8.4 7 10 4.1-1.6 7-5.4 7-10V6l-7-3Z' : null);
+  }
+
+  cancelButtonClick(): void {
+    if (this.busy()) return;
+    if (this.preset() === 'unsaved-changes') this.discardRequested.emit();
+    else this.cancel();
+  }
+
+  confirmButtonClick(): void {
+    if (this.busy() || (this.requireReason() && !this.reason().trim())) return;
+    if (this.preset() === 'unsaved-changes') this.continueEditing.emit();
+    else this.confirmed.emit();
+  }
+
   cancel(): void {
     if (!this.busy()) {
-      this.cancelled.emit();
+      if (this.preset() === 'unsaved-changes') this.continueEditing.emit();
+      else this.cancelled.emit();
     }
   }
 
   confirmIconPath(): string {
+    const explicitPath = this.actionIconPath();
+    if (explicitPath) return explicitPath;
     return this.actionVariant() === 'destructive' || this.actionVariant() === 'destructive-outline'
       ? 'M6 6l12 12M18 6 6 18'
       : this.actionVariant() === 'caution'

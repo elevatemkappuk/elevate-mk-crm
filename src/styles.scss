@@ -1,6 +1,7 @@
 @use './styles/tokens';
 @use './styles/fonts';
 @use './styles/patterns';
+@use './styles/pdf-text-layer';
 
 :root {
   color-scheme: light;

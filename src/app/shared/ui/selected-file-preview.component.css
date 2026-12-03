@@ -1,0 +1,11 @@
+:host { display: block; }
+.selected-file-card { display: grid; gap: var(--crm-space-3); padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface-subtle); }
+.selected-file-card__preview { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--crm-radius-md); background: var(--crm-surface-muted); }
+.selected-file-card__preview :is(img, video) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.selected-file-card__icon { display: grid; place-items: center; width: 100%; height: 100%; color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
+.selected-file-card__icon svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.selected-file-card__details { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.selected-file-card__details strong, .selected-file-card__details span { min-width: 0; overflow-wrap: anywhere; }
+.selected-file-card__details span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.selected-file-card__actions { display: flex; justify-content: flex-end; gap: var(--crm-space-3); flex-wrap: wrap; }
+.selected-file-card__actions button { cursor: pointer; }

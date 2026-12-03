@@ -61,6 +61,9 @@ The Staff CRM now renders inside a persistent shell:
 - the signed-in user area shows the linked person name and account email
 - logout is available from the shell on desktop and mobile layouts
 
+Events frontend scope, API integration, limitations, and verification status
+are documented in [Events V1 — Staff CRM frontend](docs/events-frontend.md).
+
 Routing intent:
 
 - unauthenticated users go to `/login`

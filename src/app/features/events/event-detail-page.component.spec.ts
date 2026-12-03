@@ -1,0 +1,303 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { EventsService } from '../../core/events/events.service';
+import { EventMedia, EventMediaUpdateRequest, EventRecord } from '../../core/events/events.types';
+import { ToastService } from '../../shared/ui/toast.service';
+import { EventDetailPageComponent } from './event-detail-page.component';
+
+describe('EventDetailPageComponent', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+  let fixture: ComponentFixture<EventDetailPageComponent>;
+  let events: {
+    get: ReturnType<typeof vi.fn<EventsService['get']>>;
+    listMedia: ReturnType<typeof vi.fn<EventsService['listMedia']>>;
+    listSchedules: ReturnType<typeof vi.fn<EventsService['listSchedules']>>;
+    listActivity: ReturnType<typeof vi.fn<EventsService['listActivity']>>;
+    addMedia: ReturnType<typeof vi.fn<EventsService['addMedia']>>;
+    updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
+    mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
+  };
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let routeTab: string | null;
+
+  const media = (id: number, purpose: EventMedia['purpose'] = 'GALLERY', displayOrder = 0): EventMedia => ({
+    id, public_id: `media-${id}`, event: 5, series: null, purpose, media_kind: 'IMAGE', source_type: 'UPLOAD',
+    external_provider: '', external_video_id: '', original_filename: `image-${id}.png`, mime_type: 'image/png', file_size: 1024,
+    title: '', caption: '', alt_text: '', display_order: displayOrder, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+  });
+
+  beforeEach(async () => {
+    routeTab = null;
+    events = {
+      get: vi.fn<EventsService['get']>(() => of({ id: 5 } as EventRecord)),
+      listMedia: vi.fn<EventsService['listMedia']>(() => of([])),
+      listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
+      listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
+      addMedia: vi.fn<EventsService['addMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
+      updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+      mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
+    await TestBed.configureTestingModule({
+      imports: [EventDetailPageComponent],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: EventsService, useValue: events },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' }, queryParamMap: { get: () => routeTab } } } },
+        { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } },
+        { provide: ToastService, useValue: toast },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(EventDetailPageComponent);
+  });
+
+  it('creates', () => expect(fixture.componentInstance).toBeTruthy());
+
+  it('opens the media workspace when directly navigated with the media tab query parameter', () => {
+    routeTab = 'media';
+    const directNavigation = TestBed.createComponent(EventDetailPageComponent);
+    expect(directNavigation.componentInstance.activeTab()).toBe('media');
+  });
+
+  it('switches external video and upload state without carrying incompatible values into the request', () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:selected-image');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const page = fixture.componentInstance;
+    page.openMediaComposer('GALLERY');
+    page.mediaForm.patchValue({ title: 'Community talk', caption: 'Useful context', access_mode: 'PUBLIC', alt_text: 'Image-only text' });
+    page.setSelectedFile(new File(['image'], 'photo.png', { type: 'image/png' }));
+    page.mediaSourceChanged('EXTERNAL');
+    expect(page.mediaForm.controls.media_kind.value).toBe('VIDEO');
+    expect(page.selectedFile()).toBeNull();
+    page.mediaProviderChanged('YOUTUBE');
+    page.mediaForm.controls.external_video_id.setValue('https://youtu.be/abc123XYZ_0');
+    expect(page.normalizedExternalVideoId()).toBe('abc123XYZ_0');
+    page.mediaSourceChanged('UPLOAD');
+    expect(page.mediaForm.controls.title.value).toBe('Community talk');
+    expect(page.mediaForm.controls.access_mode.value).toBe('PUBLIC');
+    page.mediaSourceChanged('EXTERNAL');
+    page.mediaProviderChanged('YOUTUBE');
+    page.mediaForm.controls.external_video_id.setValue('https://youtu.be/abc123XYZ_0');
+    page.submitMedia();
+    expect(events.addMedia).toHaveBeenCalledWith(5, expect.objectContaining({
+      purpose: 'GALLERY', media_kind: 'VIDEO', title: 'Community talk', caption: 'Useful context', access_mode: 'PUBLIC',
+      external_provider: 'YOUTUBE', external_video_id: 'abc123XYZ_0',
+    }));
+    const request = events.addMedia.mock.calls[0][1];
+    expect(request).not.toHaveProperty('file');
+    expect(request).not.toHaveProperty('alt_text');
+
+    expect(page.mediaForm.controls.title.value).toBe('');
+  });
+
+  it('does not submit unsupported external provider and reference combinations', () => {
+    const page = fixture.componentInstance;
+    page.openMediaComposer('GALLERY');
+    page.mediaSourceChanged('EXTERNAL');
+    page.mediaForm.controls.external_video_id.setValue('https://example.com/not-a-video');
+    page.submitMedia();
+    expect(events.addMedia).not.toHaveBeenCalled();
+    expect(page.mediaForm.controls.external_video_id.touched).toBe(true);
+  });
+
+  it('downloads resource bytes through the authorized Event media access flow', () => {
+    vi.useFakeTimers();
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:event-resource');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const page = fixture.componentInstance;
+    const resource = { ...media(12, 'RESOURCE'), media_kind: 'DOCUMENT' as const, mime_type: 'application/pdf', original_filename: 'minutes.pdf' };
+
+    page.downloadResource(resource);
+
+    expect(events.mediaPreviewData).toHaveBeenCalledWith(5, 12);
+    expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(page.mediaDownloadingId()).toBeNull();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  it('presents publication state and schedule values with human-readable labels', () => {
+    const page = fixture.componentInstance;
+    expect(page.visibilityLabel('MEMBERS_ONLY')).toBe('Members only');
+    expect(page.scheduleActionLabel('PUBLISH')).toBe('Publish');
+    expect(page.scheduleStatusLabel('PENDING')).toBe('Pending');
+    expect(page.scheduleStatusTone('FAILED')).toBe('error');
+    expect(page.publicationContext({ publication_status: 'UNPUBLISHED' } as never)).toContain('not currently published');
+  });
+
+  it('uses action-specific copy and event context for publication confirmation', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ name: 'Community Breakfast', start_at: '2030-01-15T09:30:00Z', timezone: 'Europe/London', visibility: 'MEMBERS_ONLY', publication_status: 'UNPUBLISHED' } as never);
+    page.confirmAction.set('publish');
+    expect(page.actionMessage()).toContain('configured visibility');
+    expect(page.actionMessage()).not.toContain('lifecycle change');
+    expect(page.confirmationContextItems()).toEqual([
+      { label: 'Event', value: 'Community Breakfast' },
+      { label: 'Date and time', value: expect.stringContaining('2030') },
+      { label: 'Visibility', value: 'Members only' },
+    ]);
+  });
+
+  it('maps governed lifecycle actions to the shared confirmation variants', () => {
+    const page = fixture.componentInstance;
+    page.confirmAction.set('delete');
+    expect(page.confirmVariant()).toBe('destructive');
+    page.confirmAction.set('archive');
+    expect(page.confirmVariant()).toBe('caution');
+  });
+
+  it('uses clear, item-specific removal confirmations for covers, gallery media and resources', () => {
+    const page = fixture.componentInstance;
+    const items = [
+      { ...media(1, 'COVER'), title: 'Community cover' },
+      { ...media(2, 'GALLERY'), title: '', original_filename: 'speaker.jpg' },
+      { ...media(3, 'RESOURCE'), title: 'Meeting minutes' },
+    ];
+    page.media.set(items);
+    page.confirmAction.set('removeMedia');
+    for (const [item, title, phrase] of [
+      [items[0], 'Remove cover image?', 'Community cover'],
+      [items[1], 'Remove gallery media?', 'speaker.jpg'],
+      [items[2], 'Remove resource?', 'Meeting minutes'],
+    ] as const) {
+      page.confirmMediaId.set(item.id);
+      expect(page.actionTitle()).toBe(title);
+      expect(page.actionMessage()).toContain(phrase);
+      expect(page.actionMessage()).toContain('does not permanently delete');
+      expect(page.actionMessage()).not.toContain('deactivated');
+      expect(page.confirmVariant()).toBe('destructive');
+      expect(page.actionConfirmLabel()).toBe('Remove media');
+    }
+  });
+
+  it('maps Event audit actions and only renders safe projected field changes', () => {
+    const page = fixture.componentInstance;
+    page.activity.set([
+      { id: 1, action: 'EVENT_PUBLISHED', occurred_at: '2030-01-15T09:30:00Z', actor_name: 'Ada Lovelace', changes: {} },
+      { id: 2, action: 'EVENT_UPDATED', occurred_at: '2030-01-14T09:30:00Z', actor_name: 'Ada Lovelace', changes: { visibility: { from: 'PUBLIC', to: 'MEMBERS_ONLY' }, transition: 'publish', secret: { token: 'restricted' } } },
+      { id: 3, action: 'EVENT_VENDOR_EXTENSION', occurred_at: '2030-01-13T09:30:00Z', actor_name: 'System', changes: {} },
+    ]);
+    const timeline = page.eventActivityTimeline();
+    expect(timeline[0].title).toBe('Event published');
+    expect(timeline[1].changes).toEqual([{ label: 'Visibility', from: 'Public', to: 'Members only' }]);
+    expect(timeline[2].title).toBe('Event activity recorded');
+    expect(timeline[2].changes).toEqual([]);
+    expect(timeline[0].icon_path).toBe('M5 12 9 16 19 6');
+    expect(page.eventActivityTimeline().find(event => event.event_type === 'EVENT_UPDATED')?.icon_path).toContain('m14 6');
+  });
+
+  it('loads Event history when its tab opens and maps media audit records through the shared timeline', () => {
+    const page = fixture.componentInstance;
+    expect(events.listActivity).not.toHaveBeenCalled();
+    events.listActivity.mockReturnValue(of([{
+      id: 77, action: 'EVENT_UPDATED', entity_type: 'EventMedia', operation: 'access_level_changed',
+      occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace',
+      media: { title: 'Minutes', filename: 'minutes.pdf', media_kind: 'DOCUMENT', purpose: 'RESOURCE', source_type: 'UPLOAD', external_provider: '', access_mode: 'PUBLIC', display_order: null },
+      previous_media: null, changes: { access_mode: { from: 'STAFF_ONLY', to: 'PUBLIC' } },
+    }]));
+    page.selectTab('activity');
+    expect(events.listActivity).toHaveBeenCalledTimes(1);
+    expect(page.eventActivityTimeline()[0].title).toBe('Resource access level changed');
+    expect(page.eventActivityTimeline()[0].target).toBe('Minutes · Document');
+    page.selectTab('activity');
+    expect(events.listActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('only exposes the timeline error message after an activity request fails', () => {
+    const page = fixture.componentInstance;
+    expect(page.activityErrorMessage()).toBeNull();
+    page.activityState.set('error');
+    expect(page.activityErrorMessage()).toBe('Activity history could not be loaded.');
+  });
+
+  it('keeps cover uploads constrained to uploaded images and exposes media metadata labels', () => {
+    const page = fixture.componentInstance;
+    page.openMediaComposer('COVER');
+    expect(page.mediaForm.getRawValue()).toMatchObject({ source_type: 'UPLOAD', purpose: 'COVER', media_kind: 'IMAGE' });
+    expect(page.mediaKindLabel('IMAGE')).toBe('Image');
+    expect(page.fileSize(1024 * 2)).toBe('2.0 KB');
+    expect(page.mediaUploadLimit()).toContain('Images up to 10 MB');
+  });
+
+  it('clears a selected media file without changing the protected media contract', () => {
+    const page = fixture.componentInstance;
+    const file = new File(['image'], 'cover.webp', { type: 'image/webp' });
+    page.selectedFile.set(file);
+    page.clearSelectedFile();
+    expect(page.selectedFile()).toBeNull();
+    expect(page.selectedFilePreviewUrl()).toBeNull();
+  });
+
+  it('keeps projected media actions associated with the independently scrolling form body', () => {
+    const page = fixture.componentInstance;
+    page.openMediaComposer('COVER');
+    fixture.detectChanges();
+    const submit = fixture.nativeElement.querySelector('[drawerFooter] button[type="submit"]') as HTMLButtonElement;
+    expect(fixture.nativeElement.querySelector('#event-media-composer-form')).not.toBeNull();
+    expect(submit.getAttribute('form')).toBe('event-media-composer-form');
+  });
+
+  it('uses source-specific media formats and clears incompatible selections', () => {
+    const page = fixture.componentInstance;
+    page.mediaForm.controls.media_kind.setValue('VIDEO');
+    expect(page.mediaUploadAccept()).toBe('video/mp4');
+    expect(page.mediaUploadDescription()).toContain('100 MB');
+    page.selectedFile.set(new File(['video'], 'clip.mp4', { type: 'video/mp4' }));
+    page.mediaSourceChanged('EXTERNAL');
+    expect(page.selectedFile()).toBeNull();
+    page.mediaForm.controls.media_kind.setValue('DOCUMENT');
+    expect(page.mediaUploadAccept()).toBe('application/pdf');
+  });
+
+  it('immediately reorders the gallery and reconciles sibling positions from the refreshed collection', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3), media(4, 'RESOURCE')]);
+    events.listMedia.mockReturnValue(of([media(1, 'GALLERY', 0), media(3, 'GALLERY', 1), media(2, 'GALLERY', 2), media(4, 'RESOURCE', 0)]));
+    page.moveMedia(media(3), 'up');
+    expect(events.updateMedia).toHaveBeenCalledWith(5, 3, { display_order: 1 });
+    expect(events.listMedia).toHaveBeenCalledWith(5);
+    expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.id)).toEqual([1, 3, 2]);
+    expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.display_order)).toEqual([0, 1, 2]);
+    expect(page.media().find(item => item.id === 4)?.display_order).toBe(0);
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('uses the latest confirmed order for consecutive moves without a reload', () => {
+    const page = fixture.componentInstance;
+    const afterFirst = [media(1, 'GALLERY', 0), media(3, 'GALLERY', 1), media(2, 'GALLERY', 2)];
+    const afterSecond = [media(3, 'GALLERY', 0), media(1, 'GALLERY', 1), media(2, 'GALLERY', 2)];
+    page.media.set([media(1), media(2), media(3)]);
+    events.listMedia.mockReturnValueOnce(of(afterFirst)).mockReturnValueOnce(of(afterSecond));
+
+    page.moveMedia(media(3), 'up');
+    page.moveMedia(page.media().find(item => item.id === 3)!, 'up');
+
+    expect(events.updateMedia).toHaveBeenNthCalledWith(1, 5, 3, { display_order: 1 });
+    expect(events.updateMedia).toHaveBeenNthCalledWith(2, 5, 3, { display_order: 0 });
+    expect(page.media().map(item => item.id)).toEqual([3, 1, 2]);
+  });
+
+  it('does not request movement beyond either boundary or while another media operation is active', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3)]);
+    page.moveMedia(media(1), 'up');
+    page.moveMedia(media(3), 'down');
+    page.mediaBusyId.set(2);
+    page.moveMedia(media(2), 'down');
+    expect(events.updateMedia).not.toHaveBeenCalled();
+  });
+
+  it('keeps the confirmed order and shows an error toast when the reorder request fails', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3)]);
+    events.updateMedia.mockReturnValue(throwError(() => ({ status: 500 })));
+    page.moveMedia(media(3), 'up');
+    expect(page.media().map(item => item.id)).toEqual([1, 2, 3]);
+    expect(toast.error).toHaveBeenCalled();
+  });
+});
