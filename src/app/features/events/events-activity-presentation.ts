@@ -103,6 +103,8 @@ function projectChanges(value: Record<string, unknown>, isMedia: boolean): Audit
 function safeValue(value: unknown, field: string): string | undefined {
   if (!(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null)) return undefined;
   if (field === 'display_order' && typeof value === 'number') return String(value + 1);
+  if (field === 'visibility') return ({ PUBLIC: 'Public', MEMBERS_ONLY: 'Members only', INVITATION_ONLY: 'Invitation only' } as Record<string, string>)[String(value)] ?? formatAuditValue(value);
+  if (field === 'access_mode') return ({ STAFF_ONLY: 'Staff only', MEMBERS_ONLY: 'Members only', REGISTERED_ATTENDEES: 'Registered attendees', INVITATION_ONLY: 'Invitation only', PUBLIC: 'Public' } as Record<string, string>)[String(value)] ?? formatAuditValue(value);
   return formatAuditValue(value);
 }
 

@@ -91,7 +91,9 @@ export class CrmDrawerComponent implements OnDestroy {
   }
 
   discard(): void {
-    if (!this.busy()) this.closed.emit();
+    if (this.busy()) return;
+    this.discardOpen.set(false);
+    this.closed.emit();
   }
 
   ngOnDestroy(): void {

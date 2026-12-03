@@ -80,7 +80,7 @@ export class EventSeriesDetailPageComponent {
 
   readonly mediaForm = this.fb.nonNullable.group({
     source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],
-    purpose: ['GALLERY' as 'GALLERY'],
+    purpose: ['GALLERY' as 'COVER' | 'GALLERY'],
     media_kind: ['IMAGE' as 'IMAGE' | 'VIDEO'],
     title: [''], caption: [''], alt_text: [''], access_mode: ['STAFF_ONLY' as EventMedia['access_mode']],
     external_provider: ['YOUTUBE'], external_video_id: [''],
@@ -234,9 +234,9 @@ export class EventSeriesDetailPageComponent {
 
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
   openMediaComposer(purpose: EventMedia['purpose']): void {
-    if (purpose !== 'GALLERY' || !this.canManageSeriesMedia()) return;
+    if ((purpose !== 'COVER' && purpose !== 'GALLERY') || !this.canManageSeriesMedia()) return;
     this.clearSelectedFile(); this.mediaComposerError.set(null); this.composerPurpose.set(purpose);
-    this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' });
+    this.mediaForm.reset({ source_type: 'UPLOAD', purpose, media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' });
     this.updateExternalVideoValidation();
   }
   closeMediaComposer(): void { if (!this.mediaSaving()) { this.composerPurpose.set(null); this.clearSelectedFile(); } }
@@ -284,7 +284,9 @@ export class EventSeriesDetailPageComponent {
     if (raw.source_type === 'EXTERNAL' && !externalId) { this.mediaForm.controls.external_video_id.markAsTouched(); this.mediaForm.controls.external_video_id.updateValueAndValidity(); return; }
     if (raw.source_type === 'EXTERNAL' && !['YOUTUBE', 'VIMEO'].includes(raw.external_provider)) { this.mediaForm.controls.external_provider.markAsTouched(); return; }
     this.mediaSaving.set(true); this.mediaComposerError.set(null);
-    this.service.addSeriesMedia(this.id, { ...(raw.source_type === 'UPLOAD' ? { file: file ?? undefined } : {}), purpose: 'GALLERY', media_kind: raw.source_type === 'EXTERNAL' ? 'VIDEO' : raw.media_kind, title: raw.title, caption: raw.caption, ...(raw.media_kind === 'IMAGE' && raw.source_type === 'UPLOAD' ? { alt_text: raw.alt_text } : {}), access_mode: raw.access_mode, ...(raw.source_type === 'EXTERNAL' ? { external_provider: raw.external_provider, external_video_id: externalId! } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const purpose = raw.purpose;
+    const sourceType = purpose === 'COVER' ? 'UPLOAD' : raw.source_type;
+    this.service.addSeriesMedia(this.id, { ...(sourceType === 'UPLOAD' ? { file: file ?? undefined } : {}), purpose, media_kind: purpose === 'COVER' ? 'IMAGE' : sourceType === 'EXTERNAL' ? 'VIDEO' : raw.media_kind, title: raw.title, caption: raw.caption, ...(purpose === 'COVER' || (raw.media_kind === 'IMAGE' && sourceType === 'UPLOAD') ? { alt_text: raw.alt_text } : {}), access_mode: raw.access_mode, ...(sourceType === 'EXTERNAL' ? { external_provider: raw.external_provider, external_video_id: externalId! } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
         if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') { this.mediaSaving.set(false); return; }
         this.media.update(items => [...items, created]); this.mediaDrafts.update(drafts => ({ ...drafts, [created.id]: this.toMediaDraft(created) }));

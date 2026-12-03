@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthenticatedUser } from '../../core/auth/auth.types';
+import { API_CONFIG } from '../../core/http/api-config';
 import { StaffCrmShellPageComponent } from './staff-crm-shell-page.component';
 
 @Component({
@@ -68,6 +69,7 @@ describe('StaffCrmShellPageComponent', () => {
           { path: 'login', component: DummyRouteComponent },
         ]),
         { provide: AuthService, useClass: MockAuthService },
+        { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
       ],
     }).compileComponents();
 

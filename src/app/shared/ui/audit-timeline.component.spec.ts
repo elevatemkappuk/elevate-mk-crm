@@ -43,7 +43,9 @@ describe('AuditTimelineComponent', () => {
     ];
     host.detectChanges();
     const days = Array.from(host.nativeElement.querySelectorAll('.audit-day h3')) as HTMLElement[];
-    expect(days[0].textContent).toContain('August 31, 2026');
+    const newestLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      .format(new Date('2026-08-31T10:00:00Z'));
+    expect(days[0].textContent).toContain(newestLabel);
     expect(host.nativeElement.textContent.indexOf('Newer')).toBeLessThan(host.nativeElement.textContent.indexOf('Older'));
   });
 });

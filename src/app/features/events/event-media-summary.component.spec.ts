@@ -52,7 +52,7 @@ describe('EventMediaSummaryComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('video')).toBeNull();
     expect(fixture.nativeElement.querySelector('img')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('YOUTUBE video');
+    expect(fixture.nativeElement.textContent).toContain('YouTube video');
   });
 
   it('uses a document icon and readable PDF label without mounting a PDF renderer', () => {

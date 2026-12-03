@@ -8,7 +8,6 @@ describe('SelectedFilePreviewComponent', () => {
     await TestBed.configureTestingModule({ imports: [SelectedFilePreviewComponent] }).compileComponents();
     fixture = TestBed.createComponent(SelectedFilePreviewComponent);
     fixture.componentRef.setInput('file', new File(['image'], 'cover.webp', { type: 'image/webp' }));
-    fixture.componentRef.setInput('inputId', 'cover-file');
   });
 
   it('presents human-readable image metadata', () => {

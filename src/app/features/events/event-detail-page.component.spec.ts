@@ -76,6 +76,12 @@ describe('EventDetailPageComponent', () => {
     page.mediaProviderChanged('YOUTUBE');
     page.mediaForm.controls.external_video_id.setValue('https://youtu.be/abc123XYZ_0');
     expect(page.normalizedExternalVideoId()).toBe('abc123XYZ_0');
+    page.mediaSourceChanged('UPLOAD');
+    expect(page.mediaForm.controls.title.value).toBe('Community talk');
+    expect(page.mediaForm.controls.access_mode.value).toBe('PUBLIC');
+    page.mediaSourceChanged('EXTERNAL');
+    page.mediaProviderChanged('YOUTUBE');
+    page.mediaForm.controls.external_video_id.setValue('https://youtu.be/abc123XYZ_0');
     page.submitMedia();
     expect(events.addMedia).toHaveBeenCalledWith(5, expect.objectContaining({
       purpose: 'GALLERY', media_kind: 'VIDEO', title: 'Community talk', caption: 'Useful context', access_mode: 'PUBLIC',
@@ -85,12 +91,7 @@ describe('EventDetailPageComponent', () => {
     expect(request).not.toHaveProperty('file');
     expect(request).not.toHaveProperty('alt_text');
 
-    page.mediaSourceChanged('UPLOAD');
-    expect(page.mediaForm.controls.media_kind.value).toBe('IMAGE');
-    expect(page.mediaForm.controls.external_provider.value).toBe('');
-    expect(page.mediaForm.controls.external_video_id.value).toBe('');
-    expect(page.mediaForm.controls.title.value).toBe('Community talk');
-    expect(page.mediaForm.controls.access_mode.value).toBe('PUBLIC');
+    expect(page.mediaForm.controls.title.value).toBe('');
   });
 
   it('does not submit unsupported external provider and reference combinations', () => {

@@ -38,7 +38,7 @@
       @if (mediaError()) {
         <app-state-message tone="error" title="Media unavailable" [message]="mediaError() || 'Series media could not be loaded.'" />
       } @else {
-        <app-event-media-workspace [media]="media()" [canEdit]="canManageSeriesMedia()" [canAddGallery]="canManageSeriesMedia()" [canReorder]="canManageSeriesMedia()" [reorderBusy]="mediaReordering() || mediaEditingBusyId() !== null || mediaSaving()" [downloadBusyId]="mediaDownloadingId()" [previewUrl]="mediaPreviewUrl.bind(this)" (addRequested)="openMediaComposer($event)" (previewRequested)="openMediaPreview($event)" (editRequested)="openMediaEditor($event)" (removeRequested)="requestMediaRemoval($event.id)" (moveRequested)="moveMedia($event.item, $event.direction)" (downloadRequested)="downloadResource($event)" />
+        <app-event-media-workspace [media]="media()" [canManage]="canManageSeriesMedia()" [canEdit]="canManageSeriesMedia()" [canAddGallery]="canManageSeriesMedia()" [canReorder]="canManageSeriesMedia()" [reorderBusy]="mediaReordering() || mediaEditingBusyId() !== null || mediaSaving()" [downloadBusyId]="mediaDownloadingId()" [previewUrl]="mediaPreviewUrl.bind(this)" (addRequested)="openMediaComposer($event)" (previewRequested)="openMediaPreview($event)" (editRequested)="openMediaEditor($event)" (removeRequested)="requestMediaRemoval($event.id)" (moveRequested)="moveMedia($event.item, $event.direction)" (downloadRequested)="downloadResource($event)" />
       }
     }
 

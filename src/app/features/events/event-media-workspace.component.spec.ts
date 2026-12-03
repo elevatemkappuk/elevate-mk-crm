@@ -29,7 +29,7 @@ describe('EventMediaWorkspaceComponent', () => {
 
   it('renders a clickable cover preview, filename metadata, and the shared access badge', () => {
     expect(fixture.nativeElement.textContent).toContain('Cover image');
-    expect(fixture.nativeElement.textContent).toContain('Preview');
+    expect(fixture.nativeElement.querySelector('.cover-preview')?.getAttribute('aria-label')).toBe('Preview Cover image');
     expect(fixture.nativeElement.textContent).toContain('cover.png');
     expect(fixture.nativeElement.textContent).toContain('Image');
     expect(fixture.nativeElement.textContent).toContain('1.0 KB');
@@ -56,6 +56,8 @@ describe('EventMediaWorkspaceComponent', () => {
     expect(buttons.length).toBe(3);
     expect(buttons[1].getAttribute('aria-label')).toBe('Edit details for Cover image');
     expect(buttons[2].classList.contains('crm-button--destructive-outline')).toBe(true);
+    fixture.componentRef.setInput('media', [image, resource]);
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.resource-list .resource-media-actions')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.resource-list .media-card__actions')).toBeNull();
   });

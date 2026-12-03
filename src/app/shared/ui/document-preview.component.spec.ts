@@ -37,7 +37,11 @@ describe('DocumentPreviewComponent', () => {
   let warn: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    // A canceled load can leave a one-shot mock response queued. Reset both
+    // calls and implementations so suite ordering cannot leak PDF outcomes.
+    pdf.getDocument.mockReset();
+    pdf.renderText.mockReset();
+    pdf.cancelText.mockReset();
     pdf.renderText.mockResolvedValue(undefined);
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
@@ -56,12 +60,16 @@ describe('DocumentPreviewComponent', () => {
     fixture.componentRef.setInput('loadData', async () => new ArrayBuffer(4));
     fixture.detectChanges();
     await fixture.whenStable();
+    // Settle the initial unavailable-URL state deterministically before each
+    // test starts an explicit synthetic-document load.
+    await fixture.componentInstance.loadDocument(null);
+    fixture.detectChanges();
   });
 
   afterEach(() => { fixture.destroy(); vi.restoreAllMocks(); });
 
   it('keeps the same canvas mounted while loading and starts page one without a second action', async () => {
-    expect(fixture.nativeElement.textContent).toContain('Document preview unavailable');
+    expect(fixture.nativeElement.textContent).toContain('This document preview is unavailable.');
     const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
     expect(canvas).toBeTruthy();
     fixture.componentInstance.loading.set(true);

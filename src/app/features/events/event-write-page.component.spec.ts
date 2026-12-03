@@ -73,7 +73,7 @@ describe('EventWritePageComponent', () => {
     expect(service.listMedia).toHaveBeenCalledWith(5);
     expect(page.persistedCover()).toMatchObject({ purpose: 'COVER', title: 'Community cover' });
     expect(fixture.nativeElement.textContent).toContain('Members only');
-    expect(fixture.nativeElement.textContent).toContain('WebP image · 2 KB');
+    expect(fixture.nativeElement.textContent).toContain('WebP image · 2.0 KB');
     expect(fixture.nativeElement.querySelector('.editor-cover__preview img').getAttribute('src')).toBe('/api/v1/events/5/media/12/preview/');
     expect(preview.getAttribute('aria-label')).toBe('Preview Community cover');
     expect(page.form.pristine).toBe(true);
@@ -97,6 +97,9 @@ describe('EventWritePageComponent', () => {
   it('routes edit-mode cover management through unsaved changes confirmation and preserves values on Continue editing', () => {
     const page = fixture.componentInstance;
     page.form.controls.name.setValue('Unsaved event name');
+    // Programmatic Reactive Forms updates do not emulate the dirty transition
+    // performed by Angular's value accessor after real user input.
+    page.form.controls.name.markAsDirty();
     const manage = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Manage cover image') as HTMLButtonElement;
     manage.click();
     expect(page.discardOpen()).toBe(true);
@@ -113,6 +116,7 @@ describe('EventWritePageComponent', () => {
   it('saves unrelated event details without uploading or replacing the cover', () => {
     const page = fixture.componentInstance;
     page.form.controls.name.setValue('Updated meeting');
+    page.form.controls.name.markAsDirty();
     page.submit();
     expect(service.update).toHaveBeenCalledTimes(1);
     expect(service.addMedia).not.toHaveBeenCalled();
@@ -178,17 +182,21 @@ describe('EventWritePageComponent', () => {
   });
 
   it('keeps the existing cover read-only when media management is unavailable', () => {
-    const page = fixture.componentInstance;
     access.hasCapability.mockImplementation((capability: string) => capability !== 'EVENTS_MEDIA_MANAGE');
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
     expect(page.canManageCover()).toBe(false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('read-only access');
+    expect(fixture.nativeElement.textContent).toContain('View media');
     expect(Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).some(button => button.textContent?.trim() === 'Manage cover image')).toBe(false);
     expect(page.persistedCover()?.id).toBe(12);
   });
 
   it('does not expose cover metadata or a Media link when media read is unavailable', () => {
     access.hasCapability.mockImplementation((capability: string) => capability !== 'EVENTS_READ');
+    fixture.destroy();
     fixture = TestBed.createComponent(EventWritePageComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance.persistedCover()).toBeNull();

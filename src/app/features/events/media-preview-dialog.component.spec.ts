@@ -32,7 +32,7 @@ describe('MediaPreviewDialogComponent', () => {
 
   it('keeps the authorized access metadata visible in the shared dialog', () => {
     expect(fixture.nativeElement.textContent).toContain('Staff only');
-    expect(fixture.nativeElement.textContent).toContain('2 KB');
+    expect(fixture.nativeElement.textContent).toContain('2.0 KB');
   });
 
   it('selects PDF.js when the MIME contract identifies a PDF', () => {
