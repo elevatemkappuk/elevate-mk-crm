@@ -4,7 +4,20 @@ export type StaffCapabilityCode =
   | 'LEGAL_HOLD_ADMIN'
   | 'PERSON_CONTACT_READ'
   | 'PERSON_DEMOGRAPHIC_READ'
-  | 'PERSON_EXPORT';
+  | 'PERSON_EXPORT'
+  | 'EVENTS_READ'
+  | 'EVENTS_CREATE'
+  | 'EVENTS_EDIT'
+  | 'EVENTS_SERIES_MANAGE'
+  | 'EVENTS_MEDIA_MANAGE'
+  | 'EVENTS_VENUE_MANAGE'
+  | 'EVENTS_ONLINE_ACCESS_READ'
+  | 'EVENTS_TAXONOMY_MANAGE'
+  | 'EVENTS_PUBLISH'
+  | 'EVENTS_CANCEL'
+  | 'EVENTS_ARCHIVE'
+  | 'EVENTS_RESTORE'
+  | 'EVENTS_DELETE';
 
 export interface StaffAccessProjection {
   readonly capability_codes: readonly StaffCapabilityCode[];

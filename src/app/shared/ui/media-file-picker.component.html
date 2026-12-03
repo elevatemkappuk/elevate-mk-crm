@@ -1,0 +1,11 @@
+<input #fileInput [id]="inputId()" class="visually-hidden" type="file" [accept]="accept()" (change)="onFileSelected($event)" />
+@if (file(); as selectedFile) {
+  <app-selected-file-preview [file]="selectedFile" [previewUrl]="previewUrl()" (changeRequested)="openFilePicker()" (removed)="selected.emit(null)" />
+} @else {
+  <div class="media-upload-area" (dragover)="$event.preventDefault()" (drop)="onFileDropped($event)">
+    <label class="media-upload-area__label" [for]="inputId()">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4h14v-4" /></svg>
+      <strong>{{ title() }}</strong><span>{{ instructions() }}</span><small>{{ supportedFormats() }}</small>
+    </label>
+  </div>
+}

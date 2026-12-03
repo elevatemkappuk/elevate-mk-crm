@@ -1,0 +1,22 @@
+<section class="media-summary" aria-label="Current media">
+  <button class="media-summary__preview" type="button" [disabled]="!previewUrl()" [attr.aria-label]="'Preview ' + displayName()" [attr.title]="previewUrl() ? 'Preview ' + displayName() : 'Preview unavailable'" (click)="previewRequested.emit()">
+    @if (isImage() && previewUrl()) {
+      <img [src]="previewUrl()" [alt]="media().alt_text || displayName()" />
+    } @else if (isUploadedVideo() && previewUrl()) {
+      <video [src]="previewUrl()" muted preload="metadata" aria-hidden="true"></video>
+      <span class="play-indicator" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg></span>
+    } @else if (isExternalVideo()) {
+      <span class="placeholder"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 9 6-9 6V6Z" /></svg><span>{{ providerName() }} video</span></span>
+    } @else if (isDocument()) {
+      <span class="placeholder document-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6" /></svg><span>{{ mediaType() }}</span></span>
+    } @else {
+      <span class="placeholder"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM7 16l3-3 2 2 2-3 3 4" /></svg><span>Preview unavailable</span></span>
+    }
+  </button>
+  <div class="media-summary__details">
+    <strong class="media-summary__title" [title]="displayName()">{{ displayName() }}</strong>
+    @if (hasDistinctFilename()) { <span class="media-summary__filename" [title]="media().original_filename">{{ media().original_filename }}</span> }
+    <p class="media-summary__metadata">{{ mediaType() }} <span aria-hidden="true">·</span> {{ sizeLabel() }}</p>
+    <app-status-badge [label]="accessLabel()" tone="info" />
+  </div>
+</section>

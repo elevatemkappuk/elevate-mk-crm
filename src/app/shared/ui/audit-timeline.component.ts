@@ -47,7 +47,11 @@ export class AuditTimelineComponent {
 
   groups(): Array<{ date: string; label: string; events: readonly AuditTimelineEvent[] }> {
     const groups = new Map<string, AuditTimelineEvent[]>();
-    for (const event of this.events()) {
+    const events = [...this.events()].sort((left, right) => {
+      const timeDifference = new Date(right.occurred_at).getTime() - new Date(left.occurred_at).getTime();
+      return timeDifference || String(right.id).localeCompare(String(left.id));
+    });
+    for (const event of events) {
       const date = new Date(event.occurred_at);
       const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
       const entries = groups.get(key) ?? [];

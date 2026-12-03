@@ -1,0 +1,354 @@
+# Events V1 — Staff CRM frontend
+
+Status: **Working-tree UI integration and polish updated; automated frontend
+tests remain deferred for final hardening.** This document records source and
+build evidence for the current uncommitted Events workspace; no commit or
+deployment is implied.
+The API contract and authorization rules are authoritative in
+[the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
+records the CRM client surface and its current integration limits.
+
+## Implemented frontend surface
+
+The committed CRM Events work adds:
+
+- lazy-loaded `/events`, `/events/new`, `/events/:id/edit`, and `/events/:id`
+  routes;
+- `EventsService` calls for list, detail, create, update, and lifecycle
+  transition operations;
+- list, write, and detail components using separate TypeScript, HTML, CSS, and
+  component-spec files;
+- forms for event name, descriptions, start/end time, timezone, format, and
+  visibility; the API remains responsible for rich-text sanitization and all
+  authorization;
+- detail actions for publish/unpublish and archive/restore when the backend
+  capability projection permits them, plus loading/error feedback.
+
+The current committed CRM head also provides Events capability codes in the
+client allowlist and types, plus service methods for deletion, publication
+schedules, event media, series, recurrence preview, and occurrence generation.
+
+The current CRM worktree also provides `/event-series`, `/event-series/new`,
+and `/event-series/:id` routes with list, create, preview, and
+occurrence-generation pages. These workflows are **Implemented / Unverified**
+until final hardening and browser acceptance are complete.
+
+The Events directory integration now follows the People and Staff directory
+patterns: full-width workspace layout, shared filter controls, server-backed
+search/filter/sort/date query parameters, result counts, pagination, shared
+status badges, responsive table overflow and keyboard-visible record links.
+
+The Create/Edit Event editor now uses a responsive main/sidebar workspace with
+shared section cards, date/time, location, venue, taxonomy, visibility and
+publication guidance. Cover files are staged in the browser and uploaded only
+after the Event save succeeds; partial cover-upload failure preserves the saved
+Event and provides a retry path through Media. No rich-text editor dependency
+is installed, so the existing sanitized HTML contract remains a documented
+limitation rather than introducing an unsafe local editor.
+
+The detail workflow currently provides:
+
+- a structured Overview, Media, Publication and Activity history workspace;
+- a compact permission-aware Actions menu and yellow Edit event action;
+- separate loading, empty, permission-denied and retry states for protected
+  media and audit activity requests;
+- the shared `AuditTimelineComponent` for Event and Event Series activity,
+  with newest-first date grouping, semantic markers, actor/timestamp
+  presentation and safe before/after changes. Domain labels and projection
+  rules live in `events-activity-presentation.ts`; the generic timeline does
+  not contain Events business or authorization logic;
+
+- publish/unpublish, cancel, postpone, archive, and restore confirmations;
+- eligible never-published draft deletion with the API confirmation text;
+- publication schedule creation, listing, and cancellation for pending or
+  failed schedules, using a client-generated idempotency key;
+- event media listing, upload or YouTube/Vimeo reference creation, and removal;
+- user-facing media metadata editing for title, caption, alternative text and
+  access level; Event and Event Series gallery ordering is now available to
+  staff with the media-management capability. Series media remains
+  preview-oriented for unrelated management actions.
+
+These client checks only control presentation. The API session and capability
+boundary remains authoritative.
+
+Publication schedule loading has an independent loading/error/empty state and
+retry action; schedule reads use `EVENTS_READ`, while schedule mutations remain
+`EVENTS_PUBLISH`. The shared Events service also exposes the source-aligned
+EventSeries media collection contract. A local live-server probe still showed
+the pre-refresh `POST`-only Allow header for event media and schedules, so the
+dev server must be reloaded before browser UAT can validate the source GET
+contracts.
+
+The Publication tab is presented as separate Publication status, Schedule
+publication, and Scheduled actions sections. It retains the canonical
+publish/unpublish and scheduling handlers, displays visibility and first
+publication metadata where available, and provides human-readable schedule
+labels and status badges.
+
+People, Staff Management and Privacy Administration already use the shared
+audit timeline presentation. Events now uses the same component. Privacy
+governance detail remains a separate governed review workflow because it
+contains proposal-specific navigation, filtering and approval actions rather
+than a compatible read-only activity projection. No backend audit contract or
+permission boundary was changed.
+
+## Current integration state
+
+The frontend uses the existing Django CRM session and CSRF-enabled HTTP client.
+`StaffAccessService.hasCapability()` controls navigation and action visibility
+only; it is not a security boundary. The API must enforce `EVENTS_*` capability
+checks on every request.
+
+The API source now includes the Events capability codes in
+`CRM_EFFECTIVE_ACCESS_DISCLOSURE_ALLOWLIST`, matching the CRM capability
+types. The API `0013_events_capabilities` migration seeds the event
+capabilities and role defaults; runtime projection authorization coverage
+remains outstanding.
+
+The current worktree includes the Events list, write, detail, and Event Series
+screens. Final automated frontend tests and browser UAT remain deferred.
+
+### Event and Event Series activity history (2026-12-03)
+
+**Implemented / source-inspected; automated tests not executed.** Event activity
+is loaded when its tab is opened and invalidated after successful media add,
+edit, reorder, and removal. Event Series now has a dedicated Activity history
+tab using the additive `/event-series/{id}/activity/` API contract; it displays
+Series and Series-owned media history only, not generated-occurrence history.
+Opening a stale tab fetches fresh rows without a full-page reload. Request
+versions and capability-state checks prevent late activity responses from
+repopulating state after access loss.
+
+The Events adapter maps audited media operations to human-readable labels,
+semantic shared-timeline icons/colours, safe target names/types and approved
+field deltas. It uses only fields in the API projection; missing legacy media
+snapshots are not reconstructed from current state. The generic shared timeline
+and People Audit History presentation are unchanged. Media preview, playback,
+and download are not shown as operational activity.
+
+Focused specs cover Event/Series mapping, lazy loading, media removal refresh,
+and authorization-sensitive screen behavior. They are **implemented but not
+executed**. Browser UAT for historical records and newly generated media events
+remains required during final hardening.
+
+Access-control checklist: **Implemented** — least-privilege UI visibility and
+backend-authoritative session capability enforcement are preserved; each API
+read rechecks access and parent ownership; late responses are invalidated on
+access loss; the adapter renders only fields explicitly projected by the API.
+No frontend bypass, superuser exception, or privileged mutation is introduced.
+**Unverified** — executed functional authorization/revocation regression and
+runtime confirmation remain deferred to final hardening. **Not applicable** —
+the CRM presentation does not authorize or persist audit operations; privileged
+operation audit is owned by the API/Admin service layer. Source: Event/Series
+detail components, `events-activity-presentation.ts`, and the API
+[`EVENTS.md`](../../elevate-mk-api/docs/EVENTS.md#media-audit-activity-projection-2026-12-03).
+
+Validation on 2026-12-03: application and spec TypeScript checks passed and the
+Angular production build completed (existing component stylesheet budget
+warnings remain). Frontend automated specs were not executed.
+
+## Scope limits
+
+The current CRM reference does not currently provide a workflow for:
+
+- series editing or excluded-occurrence management; the uncommitted worktree
+  adds series creation, preview, and occurrence-generation pages, but those
+  pages remain unverified and unaccepted;
+- full Event Series editing, excluded-occurrence management, or a dedicated
+  future-series update UI; the current worktree provides series list,
+  creation, detail, recurrence preview and bounded occurrence generation;
+- consumer media delivery; protected staff preview uses the API access contract
+  described below and does not create a public/consumer delivery workflow;
+- taxonomy or reusable-venue administration screens;
+- online-access administration beyond the capability-aware event form;
+- consumer/public event views, Community/Mobile integration, registration,
+  ticketing, attendance, or payments.
+
+Direct API calls remain subject to the API’s session and capability boundary.
+Client-side hiding must not be documented or relied upon as authorization.
+
+### Media gallery ordering
+
+**Implemented / source-inspected; validation Unverified.** Event and Event
+Series gallery cards expose earlier/later controls when the effective
+`EVENTS_MEDIA_MANAGE` capability permits media management. Series ordering is
+also limited to an active series. The series capability gate is used only for
+the reorder controls; it does not expose add, edit, or remove actions.
+Resource items have no reorder control.
+
+The client sorts gallery neighbors by `display_order` and then item ID, which
+deterministically handles legacy rows with equal order values. It sends the
+target zero-based insertion position in the existing media `PATCH` request,
+serializes reorder requests so another move cannot start while one is pending,
+and updates local positions only after the request succeeds. Success produces a
+confirmation toast. On failure, the last confirmed order is retained and an
+error toast is shown. The client filters neighbors to gallery items so covers
+and resources are not included. The authoritative request semantics and
+backend authorization are documented in the [API Events media ordering
+contract](../../elevate-mk-api/docs/EVENTS.md#media-gallery-ordering).
+
+Component specs cover the ordering cases in source, but automated tests have
+not been executed. Browser UAT, including final interaction and failure-path
+acceptance, is outstanding and remains a blocker to frontend validation.
+
+## Verification and review evidence
+
+- Source review covered `src/app/core/events/`, `src/app/features/events/`,
+  `src/app/app.routes.ts`, the CRM shell, and staff-access projection code.
+- CRM Events implementation baseline is commit `3882104`, including the
+  earlier Events commits `e156bbb` and `b39cb3f`.
+- The current polish-stage `npm run build`, TypeScript validation and
+  `git diff --check` results are recorded in the coordinated handoff; existing
+  CSS budget warnings remain and automated frontend tests are intentionally
+  deferred.
+- Events component specs exist but have not been executed. No browser UAT or
+  independent Frontend/QA/OWASP sign-off is available in the reviewed
+  workspace evidence.
+
+Cross-repository acceptance remains dependent on API authorization and series
+online-field coverage, live-server refresh before browser UAT, and final
+capability-projection verification. Outstanding product follow-ups include
+taxonomy/venue administration, consumer media delivery, and public/Community/
+Mobile workflows.
+
+## PDF preview runtime investigation (2026-12-02)
+
+**Verified with synthetic browser data:** the shared document viewer loads the
+locally bundled PDF.js 6.5.438 worker (`200 text/javascript`) and parses a valid
+two-page PDF supplied through the Event binary loader (`200 application/pdf`).
+The first-render defect was reproduced: the conditional template had not created
+the canvas when `renderCurrentPage()` ran, leaving a blank default 300×150 canvas.
+Keeping the render targets mounted corrects this lifecycle issue. Main and
+independent QA exercised `scripts/pdf-runtime-investigation.cjs` against the
+running CRM with intercepted synthetic API responses. First page, next/previous,
+zoom, close/reopen, failure/retry, and Event Series rendered painted PDF pixels.
+This evidence does not establish real authentication or storage-CORS correctness.
+The existing sidebar SVG parsing error was observed separately.
+
+**Historical delivery blocker; real browser fix Unverified:** stakeholder browser
+evidence shows the protected Event PDF request redirecting from the API to S3
+with `Origin: null`, alongside a
+reported CORS failure. The bytes are blocked before reaching PDF.js. The API's
+unauthenticated error responses allow the exact localhost CRM origin and
+credentials; management-command settings report S3 enabled. Neither check proves
+the protected storage response has valid CORS headers. Raw cookies, signed URLs,
+document contents and personal information are excluded from this record.
+
+**Approved / Implemented in the working tree; browser acceptance pending:**
+Event and Event Series binary loaders now request the
+additive JSON `/access/` route before reading bytes. The
+[API Events contract](../../elevate-mk-api/docs/EVENTS.md#protected-staff-media-access-2026-12-02)
+owns response fields, errors, authorization, audit and residual URL lifetime;
+the previous proposed-only status is **Superseded**. Existing `/preview/`
+URLs remain for image/video/open/download compatibility. Both API access and
+preview now use the shared signer, capped at 300 seconds or a shorter configured
+lifetime, with `ResponseCacheControl=private, no-store`. The earlier 900-second
+preview description is **Superseded**; previously issued URLs retain their
+original expiry.
+
+`EventsService` delegates to `ProtectedMediaService`. API JSON requests use the
+existing session-enabled HTTP client; local streams use native `fetch` with
+`credentials: 'include'` only after matching the expected API parent/media URL.
+Root-relative stream URLs resolve against the API origin. Signed requests use native
+`fetch` outside API interceptors, with `credentials: 'omit'`,
+`referrerPolicy: 'no-referrer'`, `cache: 'no-store'` and `redirect: 'error'`.
+No API cookies, Authorization or CSRF headers are copied. The full binary becomes
+an `ArrayBuffer`; no range request is made. Each binary retry/reopen obtains fresh
+access, without persistent signed URL caching. Aborts cancel active retrieval;
+close-during-load is now verified with synthetic browser responses as described
+below. Live authorization/revocation and broader late-response scenarios remain
+unverified.
+
+**Approved / Implemented deployment boundary; runtime Unverified:** exact HTTPS storage
+origins are configured using `environment.mediaStorageOrigins` and the build
+variable `MEDIA_STORAGE_ORIGINS`, defaulting to `[]` in production. A verified
+development bucket origin is configured separately. Build validation is present;
+final source inspection confirms the loader checks exact origin equality against
+`mediaStorageOrigins ?? []`, denying signed delivery when empty or absent. See
+[deployment configuration](DEPLOYMENT.md#protected-media-storage-origins).
+
+**Verified storage headers, supplied by Main:** actual signed GET returned
+`200 application/pdf`, `Accept-Ranges: bytes`, and no ACAO for localhost/null
+origins. Historical pre-change signing had no `Cache-Control`; the shared
+`ResponseCacheControl=private, no-store` parameter was verified against actual
+storage headers, still without ACAO. No document bodies were read or secret URLs
+retained. `GetBucketCors` was denied; existing rules are unknown. The architect
+confirmed the minimal localhost GET rule; the
+[API deployment procedure and exact JSON](../../elevate-mk-api/docs/DEPLOYMENT.md#events-protected-media-browser-cors)
+remain **Proposed / not applied**, requiring separate operational approval and
+preservation of existing rules. The production CRM browser origin is unconfirmed.
+
+**Diagnostics:** development builds emit only the viewer phase, allowlisted
+exception name and numeric HTTP status. They omit raw exceptions, messages,
+response payloads and URLs. To diagnose a real failure, collect that entry and the
+browser's redacted CORS error plus request status/content type and CORS response
+headers. The production build suppresses the development diagnostic.
+
+**Verified with synthetic browser data, final evidence supplied by Main:** a
+full Playwright Chromium run (`channel: 'chromium'`) passed local API-stream and
+mocked signed-storage scenarios for Event and Event Series: PDF page rendering,
+text selection, page navigation, zoom increase from fit, resize/fullscreen
+alignment, retry with a fresh grant, byte-identical download, open-in-new-tab
+Blob navigation, and abort on close. Source of the repeatable scenarios:
+[`pdf-runtime-investigation.cjs`](../scripts/pdf-runtime-investigation.cjs).
+These checks exercise synthetic responses, not actual S3 delivery.
+Actual S3 browser delivery remains **Blocked by missing
+`Access-Control-Allow-Origin`**. `GetBucketCors` returned `AccessDenied`, so
+existing bucket CORS rules are **Unknown / Unverified**; no storage configuration
+was changed. The bucket rule remains **Proposed / not applied**.
+
+**Zoom correction — Implemented / Verified with synthetic browser data:** leaving
+fit-width mode now increments/decrements from the last rendered viewport scale,
+rather than the stored manual zoom value. Previously, pressing Zoom in could
+shrink a fitted page whose rendered scale exceeded that stored value. The
+canvas and selectable text use the same viewport scale; the browser harness
+asserts that Zoom in increases rendered width. Source and regression assertion:
+[`document-preview.component.ts`](../src/app/shared/ui/document-preview.component.ts)
+and [`document-preview.component.spec.ts`](../src/app/shared/ui/document-preview.component.spec.ts).
+
+**Open in new tab — Verified with synthetic browser data:** the Chromium run
+verified Blob navigation using freshly retrieved bytes. Component specs also
+cover reservation of the tab, clearing its opener and Blob URL navigation; see
+[`media-preview-dialog.component.spec.ts`](../src/app/features/events/media-preview-dialog.component.spec.ts).
+
+Parent capability-loss handling clears protected Event/Event Series state and
+aborts in-flight media retrieval. The regression specs were added and spec
+type-checking passed, but the specs remain **Unexecuted**. Source security review
+is complete; automated authorization tests remain unexecuted. Full automated
+frontend suites remain deferred. Browser evidence does not establish actual
+browser-to-S3 CORS success. No code or test execution was performed for this
+documentation update.
+
+Backend reports 31 new media-access specs **Implemented / not executed** and a
+Django check with **0 issues**. Main's focused access-route schema script exited
+`0` with **no warnings or errors**, confirming both routes' session security,
+declared responses and exact projection. The separate repository-wide schema
+command exited `0` with **244 warnings (188 unique) and 189 errors (42 unique)**;
+it is not a clean global validation result. See the
+[API evidence record](../../elevate-mk-api/docs/EVENTS.md#protected-staff-media-access-2026-12-02)
+for authoritative backend validation scope and sources.
+
+Access-control acceptance for this investigation: least privilege, deny by
+default, backend authority, parent-resource scope, horizontal/vertical enforcement
+and permission-aware exposure remain **Implemented/source-inspected**, with live
+authorization **Unverified**; see the existing checks in
+[`events/views.py`](../../elevate-mk-api/events/views.py). Revocation, failure
+logging validation and functional authorization regression execution are
+**Unverified**. Source security review is complete; this does not verify live
+authorization or replace the unexecuted regression checks. Failure logging is
+present in the new API source. **Approved / Implemented:** these media reads require active CRM-role
+admission and ordinary effective `EVENTS_READ`, including restrictions, even for
+Django superusers. The API media helper intentionally suppresses the superuser
+flag during capability evaluation. The Events override is limited to Django
+Admin; no CRM superuser bypass is introduced. Privileged-operation auditing is
+**Not applicable to this additive read endpoint**, which introduces no privileged
+operation or override; generic audited systems remain unchanged. See the
+API contract for source evidence. Synthetic responses cannot verify live
+authorization. Main coordinates independent QA/OWASP review before acceptance.
+
+Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts),
+[`protected-media.service.ts`](../src/app/core/media/protected-media.service.ts),
+[`protected-media.types.ts`](../src/app/core/media/protected-media.types.ts),
+[`document-preview.component.ts`](../src/app/shared/ui/document-preview.component.ts),
+[`write-environment.mjs`](../scripts/write-environment.mjs), and
+[`environment.development.ts`](../src/environments/environment.development.ts).

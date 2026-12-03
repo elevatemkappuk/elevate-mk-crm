@@ -1,0 +1,65 @@
+<section class="crm-page page">
+  <header class="crm-page-heading">
+    <div class="crm-page-heading__copy">
+      <h1 class="crm-page-heading__title">Events</h1>
+      <p class="crm-page-heading__description">Create, schedule and manage your events.</p>
+    </div>
+    @if (canCreate()) { <a class="crm-button crm-button--brand" routerLink="/events/new">Create event</a> }
+  </header>
+
+  <section class="filters crm-filter-panel" aria-label="Event directory filters">
+    <label class="crm-label search-field">Search <input class="crm-control" type="search" [value]="query().q" (input)="update({ q: $any($event.target).value })" placeholder="Event name or description" /></label>
+    <label class="crm-label primary-filter">Lifecycle <select class="crm-control" [value]="query().status" (change)="update({ status: $any($event.target).value })"><option value="">All lifecycles</option><option value="SCHEDULED">Scheduled</option><option value="POSTPONED">Postponed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></label>
+    <label class="crm-label primary-filter">Publication <select class="crm-control" [value]="query().publication_status" (change)="update({ publication_status: $any($event.target).value })"><option value="">All states</option><option value="UNPUBLISHED">Unpublished</option><option value="SCHEDULED">Scheduled</option><option value="PUBLISHED">Published</option></select></label>
+    <label class="crm-label primary-filter">Order by <select class="crm-control" [value]="query().ordering" (change)="update({ ordering: $any($event.target).value })">@for (option of orderingOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
+    <label class="crm-label primary-filter">Page size <select class="crm-control" [value]="query().page_size" (change)="update({ page_size: parsePageSize($any($event.target).value) })">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label>
+    <button class="crm-button crm-button--secondary filters-button" type="button" aria-haspopup="dialog" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(true)">Filters ({{ activeFilterCount() }})</button>
+    @if (hasActiveFilters()) { <button class="crm-button crm-button--quiet clear-button" type="button" (click)="clear()">Clear filters</button> }
+  </section>
+
+  @if (loading()) {
+    <app-state-message title="Loading Events" message="Retrieving event records..." />
+  } @else if (error()) {
+    <app-state-message tone="error" title="Events unavailable" [message]="error() || ''">
+      @if (canRead()) { <button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button> }
+    </app-state-message>
+  } @else if (!events().length) {
+    <app-state-message title="No events found" message="No events match the current filters." />
+  } @else {
+    <div class="directory-results">
+      <div class="results-meta" aria-live="polite"><span>{{ response()?.count ?? 0 }} events</span><span>Page {{ query().page }} of {{ totalPages() }}</span></div>
+      <div class="crm-table-wrap">
+        <table class="crm-table" aria-label="Events">
+          <caption class="visually-hidden">Events and their current lifecycle and publication state</caption>
+          <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Lifecycle</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+          <tbody>
+            @for (event of events(); track event.id) {
+              <tr class="event-row">
+                <th scope="row"><span class="event-identity"><span class="event-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16" /></svg></span><span class="event-identity__copy"><a class="row-link crm-focusable" [routerLink]="['/events', event.id]">{{ event.name }}</a>@if (event.venue_name || event.location_name) { <small>{{ event.venue_name || event.location_name }}</small> } @if (event.is_archived) { <small>Archived</small> }@if (event.series_title) { <small>{{ event.series_title }}</small> }</span></span></th>
+                <td>{{ event.start_at | date:'mediumDate' }}<small class="cell-secondary">{{ event.start_at | date:'h:mm a' }}</small></td>
+                <td>{{ formatLabel(event.format) }}</td>
+                <td>{{ event.category_name || '-' }}</td>
+                <td>{{ visibilityLabel(event.visibility) }}</td>
+                <td><app-status-badge [label]="statusLabel(event.status)" [tone]="statusTone(event.status)" /></td>
+                <td><app-status-badge [label]="publicationLabel(event.publication_status)" [tone]="publicationTone(event.publication_status)" /></td>
+                <td class="event-row-action"><span class="row-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 5 7 7-7 7" /></svg></span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nav class="crm-pagination" aria-label="Events directory pagination"><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasPrevious()" (click)="goToPage(query().page - 1)">Previous</button><span>Page {{ query().page }} of {{ totalPages() }}</span><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasNext()" (click)="goToPage(query().page + 1)">Next</button></nav>
+    </div>
+  }
+</section>
+@if (filtersOpen()) {
+  <app-crm-drawer title="Event filters" description="Refine the Events directory." dialogId="event-directory-filters" (closed)="filtersOpen.set(false)">
+    <div class="filter-drawer-form">
+      <label class="crm-label">Format <select class="crm-control" [value]="query().format" (change)="update({ format: $any($event.target).value })"><option value="">All formats</option><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option></select></label>
+      <label class="crm-label">Visibility <select class="crm-control" [value]="query().visibility" (change)="update({ visibility: $any($event.target).value })"><option value="">All visibility</option><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></label>
+      <label class="crm-label">From <input class="crm-control" type="date" [value]="query().from_date" (change)="update({ from_date: $any($event.target).value })" /></label>
+      <label class="crm-label">To <input class="crm-control" type="date" [value]="query().to_date" (change)="update({ to_date: $any($event.target).value })" /></label>
+    </div>
+    <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clear()">Clear filters</button><button class="crm-button crm-button--secondary" type="button" (click)="filtersOpen.set(false)">Done</button></div>
+  </app-crm-drawer>
+}

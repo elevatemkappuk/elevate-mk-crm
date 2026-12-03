@@ -1,0 +1,491 @@
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { EventsService } from '../../core/events/events.service';
+import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { downloadProtectedMedia } from '../../core/media/download-protected-media';
+import { AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
+import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { StateMessageComponent } from '../../shared/ui/state-message.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
+import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer.component';
+import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
+import { normalizeExternalVideoReference } from './external-video-reference';
+import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
+import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
+import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
+
+type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
+type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
+
+@Component({
+  selector: 'app-event-detail-page',
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
+  templateUrl: './event-detail-page.component.html',
+  styleUrl: './event-detail-page.component.css',
+})
+export class EventDetailPageComponent implements OnDestroy {
+  private readonly service = inject(EventsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+  readonly access = inject(StaffAccessService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly id = Number(this.route.snapshot.paramMap.get('id'));
+
+  readonly event = signal<EventRecord | null>(null);
+  readonly activeTab = signal<DetailTab>('overview');
+  readonly tabs: Array<{ id: DetailTab; label: string }> = [
+    { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
+    { id: 'publication', label: 'Publication' }, { id: 'activity', label: 'Activity history' },
+  ];
+  readonly media = signal<EventMedia[]>([]);
+  readonly mediaState = signal<'loading' | 'success' | 'error'>('loading');
+  readonly schedules = signal<PublicationSchedule[]>([]);
+  readonly scheduleState = signal<'loading' | 'success' | 'error'>('loading');
+  readonly scheduleError = signal<string | null>(null);
+  readonly activity = signal<EventActivity[]>([]);
+  readonly activityState = signal<'loading' | 'success' | 'error'>('loading');
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly operationError = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly mediaSaving = signal(false);
+  readonly mediaError = signal<string | null>(null);
+  readonly selectedFile = signal<File | null>(null);
+  readonly selectedFilePreviewUrl = signal<string | null>(null);
+  readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
+  readonly mediaBusyId = signal<number | null>(null);
+  readonly mediaDownloadingId = signal<number | null>(null);
+  readonly confirmOpen = signal(false);
+  readonly confirmBusy = signal(false);
+  readonly confirmAction = signal<ConfirmAction>(null);
+  readonly confirmReason = signal('');
+  readonly confirmMediaId = signal<number | null>(null);
+  readonly confirmScheduleId = signal<number | null>(null);
+  private requestVersion = 0;
+  private activityRequestVersion = 0;
+  private activityInFlight = false;
+  private activityStale = true;
+  private mediaDownloadVersion = 0;
+  private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
+  private readonly pdfRequests = new Set<AbortController>();
+  readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
+  readonly editingMedia = signal<EventMedia | null>(null);
+  readonly previewMedia = signal<EventMedia | null>(null);
+  readonly previewError = signal(false);
+
+  readonly mediaForm = this.fb.nonNullable.group({
+    source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],
+    purpose: ['GALLERY' as 'COVER' | 'GALLERY' | 'RESOURCE', Validators.required],
+    media_kind: ['IMAGE' as 'IMAGE' | 'VIDEO' | 'DOCUMENT', Validators.required],
+    title: [''], caption: [''], alt_text: [''], access_mode: ['STAFF_ONLY' as EventMedia['access_mode']],
+    external_provider: ['YOUTUBE'], external_video_id: [''],
+  });
+  readonly scheduleForm = this.fb.nonNullable.group({ action: ['PUBLISH' as 'PUBLISH' | 'UNPUBLISH'], execute_at: ['', Validators.required] });
+
+  readonly canRead = () => this.access.hasCapability('EVENTS_READ');
+  readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT') && !this.event()?.is_archived;
+  readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH') && !this.event()?.is_archived;
+  readonly canCancel = () => this.access.hasCapability('EVENTS_CANCEL') && !this.event()?.is_archived;
+  readonly canArchive = () => this.access.hasCapability('EVENTS_ARCHIVE') && !this.event()?.is_archived;
+  readonly canRestore = () => this.access.hasCapability('EVENTS_RESTORE') && !!this.event()?.is_archived;
+  readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
+  readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
+
+  constructor() {
+    this.activeTab.set(this.initialTabFromRoute());
+    this.updateExternalVideoValidation();
+    effect(() => {
+      const accessReady = this.access.status() === 'ready';
+      if (!accessReady || !this.canRead()) {
+        untracked(() => {
+        this.requestVersion += 1;
+        this.cancelPdfRequests();
+        this.pdfLoaders.clear();
+        this.event.set(null);
+        if (this.media().length) this.media.set([]);
+        this.mediaDownloadingId.set(null);
+        this.mediaDownloadVersion++;
+        if (this.schedules().length) this.schedules.set([]);
+        if (this.activity().length) this.activity.set([]);
+        this.activityRequestVersion++;
+        this.activityInFlight = false;
+        this.activityStale = true;
+        this.activityState.set('loading');
+        if (Object.keys(this.mediaDrafts()).length) this.mediaDrafts.set({});
+        this.clearSelectedFile();
+        this.previewMedia.set(null);
+        this.composerPurpose.set(null);
+        this.editingMedia.set(null);
+        this.confirmOpen.set(false);
+        this.loading.set(false);
+        this.error.set(accessReady ? 'You do not have permission to view this event.' : null);
+        });
+      }
+    });
+    this.load();
+  }
+
+  load(): void {
+    if (!Number.isInteger(this.id) || this.id < 1) {
+      this.loading.set(false);
+      this.error.set('The event URL is invalid.');
+      return;
+    }
+    if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
+    const requestVersion = ++this.requestVersion;
+    this.activityStale = true;
+    this.loading.set(true); this.error.set(null); this.operationError.set(null);
+    this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
+      error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
+    });
+  }
+
+  selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  private initialTabFromRoute(): DetailTab {
+    const requested = this.route.snapshot.queryParamMap?.get('tab');
+    return requested === 'media' || requested === 'publication' || requested === 'activity' ? requested : 'overview';
+  }
+  mediaPreviewUrl(item: EventMedia): string | null {
+    if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
+    if (item.external_provider === 'YOUTUBE') return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.external_video_id)}?rel=0`;
+    if (item.external_provider === 'VIMEO') return `https://player.vimeo.com/video/${encodeURIComponent(item.external_video_id)}`;
+    return null;
+  }
+  pdfPreviewLoader(item: EventMedia): DocumentPreviewLoader | null {
+    if (!this.isPdfUpload(item)) return null;
+    const existing = this.pdfLoaders.get(item.id);
+    if (existing) return existing;
+    const loader: DocumentPreviewLoader = async signal => {
+      if (!this.canRead() || this.access.status() !== 'ready') throw { status: 403 };
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      signal.addEventListener('abort', abort, { once: true });
+      if (signal.aborted) controller.abort();
+      this.pdfRequests.add(controller);
+      try { return await firstValueFrom(this.service.mediaPreviewData(this.id, item.id, controller.signal)); }
+      finally { signal.removeEventListener('abort', abort); this.pdfRequests.delete(controller); }
+    };
+    this.pdfLoaders.set(item.id, loader);
+    return loader;
+  }
+  private isPdfUpload(item: EventMedia): boolean {
+    return item.source_type === 'UPLOAD' && (
+      item.media_kind === 'DOCUMENT'
+      || item.mime_type?.toLowerCase() === 'application/pdf'
+      || item.original_filename?.toLowerCase().endsWith('.pdf')
+      || item.purpose === 'RESOURCE'
+    );
+  }
+  openMediaComposer(purpose: EventMedia['purpose']): void {
+    this.clearSelectedFile();
+    this.composerPurpose.set(purpose);
+    this.mediaForm.reset({ source_type: purpose === 'COVER' ? 'UPLOAD' : 'UPLOAD', purpose, media_kind: purpose === 'COVER' ? 'IMAGE' : purpose === 'RESOURCE' ? 'DOCUMENT' : 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' });
+    this.updateExternalVideoValidation();
+  }
+  closeMediaComposer(): void { if (!this.mediaSaving()) { this.composerPurpose.set(null); this.clearSelectedFile(); } }
+  openMediaEditor(item: EventMedia): void { if (this.canManageMedia()) this.editingMedia.set(item); }
+  previewMediaFromEditor(item: EventMedia): void { if (this.mediaBusyId()) return; this.editingMedia.set(null); this.openMediaPreview(item); }
+  closeMediaEditor(): void { if (!this.mediaBusyId()) this.editingMedia.set(null); }
+  openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
+  private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
+  moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
+    if (!this.canManageMedia() || this.mediaBusyId() !== null || item.purpose !== 'GALLERY') return;
+    const ordered = this.media().filter(value => value.purpose === 'GALLERY').sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+    const index = ordered.findIndex(value => value.id === item.id); const target = direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    const requestVersion = this.requestVersion;
+    this.mediaBusyId.set(item.id);
+    this.service.updateMedia(this.id, item.id, { display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (requestVersion !== this.requestVersion || !this.canManageMedia() || this.access.status() !== 'ready') { this.mediaBusyId.set(null); return; }
+        this.applyGalleryOrder(ordered, index, target);
+        this.markActivityStale();
+        this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: media => {
+            if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.media.set(media);
+            this.mediaBusyId.set(null);
+            this.toast.success('Gallery reordered', 'The new media order has been saved.');
+          },
+          error: () => {
+            this.mediaBusyId.set(null);
+            this.toast.error('Gallery updated', 'The order was saved, but the gallery could not be refreshed.');
+          },
+        });
+      },
+      error: () => { this.mediaBusyId.set(null); this.toast.error('Gallery order not saved', 'The media order could not be changed. Your existing order has been kept.'); },
+    });
+  }
+  private applyGalleryOrder(current: EventMedia[], from: number, to: number): void {
+    const reordered = [...current];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(to, 0, moved);
+    const positions = new Map(reordered.map((item, index) => [item.id, index]));
+    this.media.update(items => items.map(item => positions.has(item.id) ? { ...item, display_order: positions.get(item.id)! } : item));
+  }
+  downloadResource(item: EventMedia): void {
+    if (!this.canRead() || this.access.status() !== 'ready' || item.purpose !== 'RESOURCE' || item.source_type !== 'UPLOAD' || this.mediaDownloadingId() !== null) return;
+    const downloadVersion = ++this.mediaDownloadVersion;
+    this.mediaDownloadingId.set(item.id);
+    this.service.mediaPreviewData(this.id, item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => {
+        if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
+        try { downloadProtectedMedia(data, item.original_filename || item.title || 'event-resource', item.mime_type); }
+        catch { this.toast.error('Download failed', 'The resource could not be prepared for download.'); }
+        finally { this.mediaDownloadingId.set(null); }
+      },
+      error: () => {
+        if (downloadVersion !== this.mediaDownloadVersion) return;
+        this.mediaDownloadingId.set(null);
+        this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
+      },
+    });
+  }
+  mediaByPurpose(purpose: string): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
+  loadMedia(): void {
+    const version = this.requestVersion;
+    this.mediaState.set('loading');
+    this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: media => { if (version !== this.requestVersion || !this.canRead()) return; this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
+      error: (error: HttpErrorResponse) => { this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
+    });
+  }
+  loadSchedules(): void {
+    const version = this.requestVersion;
+    this.scheduleState.set('loading'); this.scheduleError.set(null);
+    this.service.listSchedules(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: schedules => { if (version !== this.requestVersion || !this.canRead()) return; this.schedules.set(schedules); this.scheduleState.set('success'); },
+      error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
+    });
+  }
+  loadActivity(): void {
+    if (!this.canRead() || this.activityInFlight) return;
+    const version = this.requestVersion;
+    const activityVersion = ++this.activityRequestVersion;
+    this.activityInFlight = true;
+    this.activityState.set('loading');
+    this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: activity => {
+        if (activityVersion !== this.activityRequestVersion) return;
+        this.activityInFlight = false;
+        if (version !== this.requestVersion || !this.canRead()) return;
+        this.activity.set(activity); this.activityState.set('success'); this.activityStale = false;
+      },
+      error: () => { if (version === this.requestVersion && activityVersion === this.activityRequestVersion) { this.activityInFlight = false; this.activityState.set('error'); } },
+    });
+  }
+  private markActivityStale(): void { this.activityStale = true; if (this.activeTab() === 'activity') this.loadActivity(); }
+  activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
+  eventActivityTimeline(): AuditTimelineEvent[] {
+    return this.activity().map(entry => eventActivityTimeline(entry, 'event'));
+  }
+  eventActivityLabel(action: string): string {
+    return eventActivityActionLabel(action);
+  }
+
+  requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
+    this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
+  }
+
+  requestMediaRemoval(mediaId: number): void { this.confirmMediaId.set(mediaId); this.confirmAction.set('removeMedia'); this.confirmOpen.set(true); }
+  requestScheduleCancellation(scheduleId: number): void { this.confirmScheduleId.set(scheduleId); this.confirmAction.set('cancelSchedule'); this.confirmOpen.set(true); }
+
+  confirm(): void {
+    const action = this.confirmAction();
+    if (!action || this.confirmBusy()) return;
+    this.confirmBusy.set(true); this.operationError.set(null);
+    if (action === 'removeMedia') {
+      const mediaId = this.confirmMediaId();
+      if (!mediaId) return this.finishConfirmation();
+      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
+      return;
+    }
+    if (action === 'cancelSchedule') {
+      const scheduleId = this.confirmScheduleId();
+      if (!scheduleId) return this.finishConfirmation();
+      this.service.cancelSchedule(this.id, scheduleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Publication schedule cancelled'); this.load(); }, error: () => { this.operationError.set('The publication schedule could not be cancelled.'); this.confirmBusy.set(false); } });
+      return;
+    }
+    if (action === 'delete') {
+      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.operationError.set('The draft could not be deleted. The API may require a different lifecycle state.'); this.confirmBusy.set(false); } });
+      return;
+    }
+    this.service.transition(this.id, action, this.confirmReason().trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => { this.event.set(event); this.finishConfirmation(); this.toast.success(this.actionSuccessTitle(action)); this.load(); },
+      error: () => { this.operationError.set('The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
+    });
+  }
+
+  cancelConfirmation(): void { if (!this.confirmBusy()) this.finishConfirmation(); }
+
+  submitSchedule(): void {
+    if (!this.canPublish() || this.scheduleForm.invalid || this.saving()) { this.scheduleForm.markAllAsTouched(); return; }
+    this.saving.set(true); this.scheduleError.set(null);
+    const raw = this.scheduleForm.getRawValue();
+    const executeAt = this.toIso(raw.execute_at);
+    if (!executeAt) {
+      this.saving.set(false);
+      this.scheduleError.set('Enter a valid future date and time for the publication schedule.');
+      return;
+    }
+    this.service.schedulePublication(this.id, raw.action, executeAt, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.saving.set(false); this.scheduleForm.reset({ action: raw.action, execute_at: '' }); this.toast.success('Publication scheduled'); this.load(); },
+      error: (error: HttpErrorResponse) => { this.saving.set(false); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to schedule publication.' : 'The publication schedule could not be saved.'); },
+    });
+  }
+
+  mediaSourceChanged(source: 'UPLOAD' | 'EXTERNAL'): void {
+    this.clearSelectedFile();
+    this.mediaForm.controls.source_type.setValue(source);
+    if (source === 'EXTERNAL') {
+      this.mediaForm.controls.media_kind.setValue('VIDEO');
+      if (!['YOUTUBE', 'VIMEO'].includes(this.mediaForm.controls.external_provider.value)) this.mediaForm.controls.external_provider.setValue('YOUTUBE');
+    } else {
+      this.mediaForm.controls.media_kind.setValue('IMAGE');
+      this.mediaForm.controls.external_provider.setValue('');
+      this.mediaForm.controls.external_video_id.setValue('');
+    }
+    this.mediaError.set(null);
+    this.updateExternalVideoValidation();
+  }
+  mediaKindChanged(kind: EventMedia['media_kind']): void {
+    this.clearSelectedFile();
+    this.mediaForm.controls.media_kind.setValue(kind);
+    this.mediaForm.controls.external_provider.setValue('');
+    this.mediaForm.controls.external_video_id.setValue('');
+    this.mediaError.set(null);
+    this.updateExternalVideoValidation();
+  }
+  mediaProviderChanged(provider: 'YOUTUBE' | 'VIMEO'): void {
+    this.mediaForm.controls.external_provider.setValue(provider);
+    this.mediaForm.controls.external_video_id.setValue('');
+    this.updateExternalVideoValidation();
+  }
+  normalizedExternalVideoId(): string | null { return normalizeExternalVideoReference(this.mediaForm.controls.external_provider.value as 'YOUTUBE' | 'VIMEO', this.mediaForm.controls.external_video_id.value); }
+  private updateExternalVideoValidation(): void {
+    const external = this.mediaForm.controls.source_type.value === 'EXTERNAL';
+    const reference = this.mediaForm.controls.external_video_id;
+    const provider = this.mediaForm.controls.external_provider;
+    if (external) {
+      reference.setValidators([Validators.required, control => normalizeExternalVideoReference(provider.value as 'YOUTUBE' | 'VIMEO', String(control.value ?? '')) ? null : { externalVideoReference: true }]);
+      provider.setValidators([Validators.required, Validators.pattern(/^(YOUTUBE|VIMEO)$/)]);
+    } else {
+      reference.clearValidators();
+      provider.clearValidators();
+    }
+    reference.updateValueAndValidity({ emitEvent: false });
+    provider.updateValueAndValidity({ emitEvent: false });
+  }
+  mediaUploadAccept(): string { const kind = this.mediaForm.controls.media_kind.value; return kind === 'VIDEO' ? 'video/mp4' : kind === 'DOCUMENT' ? 'application/pdf' : 'image/jpeg,image/png,image/webp'; }
+  mediaUploadDescription(): string { const kind = this.mediaForm.controls.media_kind.value; return kind === 'VIDEO' ? 'MP4 video · Videos up to 100 MB' : kind === 'DOCUMENT' ? 'PDF document · Documents up to 100 MB' : 'JPEG, PNG or WebP · Images up to 10 MB'; }
+  setSelectedFile(file: File | null): void {
+    this.clearSelectedFile();
+    this.selectedFile.set(file);
+    if (file?.type.startsWith('image/') || file?.type.startsWith('video/')) this.selectedFilePreviewUrl.set(URL.createObjectURL(file));
+  }
+  clearSelectedFile(): void {
+    const previewUrl = this.selectedFilePreviewUrl();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    this.selectedFilePreviewUrl.set(null);
+    this.selectedFile.set(null);
+  }
+  fileSize(value: number | null | undefined): string { if (!value) return 'Size unavailable'; const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0; while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; } return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`; }
+  mediaUploadLimit(): string { return 'Images up to 10 MB; videos and documents up to 100 MB.'; }
+  mediaKindLabel(kind: EventMedia['media_kind']): string { return ({ IMAGE: 'Image', VIDEO: 'Video', DOCUMENT: 'Document' } as Record<EventMedia['media_kind'], string>)[kind]; }
+
+  submitMedia(): void {
+    if (!this.canManageMedia() || this.mediaSaving()) return;
+    const raw = this.mediaForm.getRawValue();
+    const sourceType = raw.purpose === 'COVER' ? 'UPLOAD' : raw.source_type;
+    const mediaKind = raw.purpose === 'COVER' ? 'IMAGE' : sourceType === 'EXTERNAL' ? 'VIDEO' : raw.media_kind;
+    const file = this.selectedFile();
+    const externalVideoId = sourceType === 'EXTERNAL' ? this.normalizedExternalVideoId() : null;
+    if (sourceType === 'UPLOAD' && !file) { this.mediaError.set('Choose a file to upload.'); return; }
+    if (sourceType === 'EXTERNAL' && !externalVideoId) { this.mediaForm.controls.external_video_id.markAsTouched(); this.mediaForm.controls.external_video_id.updateValueAndValidity(); return; }
+    if (sourceType === 'EXTERNAL' && !['YOUTUBE', 'VIMEO'].includes(raw.external_provider)) { this.mediaForm.controls.external_provider.markAsTouched(); return; }
+    if (sourceType === 'UPLOAD' && raw.purpose === 'COVER' && mediaKind !== 'IMAGE') { this.mediaError.set('A cover must be an uploaded image.'); return; }
+    this.mediaSaving.set(true); this.mediaError.set(null);
+    this.service.addMedia(this.id, { ...(sourceType === 'UPLOAD' ? { file: file ?? undefined } : {}), purpose: raw.purpose, media_kind: mediaKind, title: raw.title, caption: raw.caption, ...(mediaKind === 'IMAGE' ? { alt_text: raw.alt_text } : {}), access_mode: raw.access_mode, ...(sourceType === 'EXTERNAL' ? { external_provider: raw.external_provider, external_video_id: externalVideoId! } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.mediaSaving.set(false); this.markActivityStale(); this.clearSelectedFile(); this.composerPurpose.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
+      error: () => { this.mediaSaving.set(false); this.mediaError.set('The media item could not be added. Check its type, size and metadata.'); },
+    });
+  }
+
+  updateMedia(item: EventMedia): void {
+    if (!this.canManageMedia() || this.mediaBusyId()) return;
+    const draft = this.mediaDrafts()[item.id] ?? this.toDraft(item);
+    this.mediaBusyId.set(item.id);
+    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.markActivityStale(); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
+  }
+
+  updateDraft(id: number, field: EventMediaDraftField, value: string): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: field === 'access_mode' ? value as EventMedia['access_mode'] : value } })); }
+  draft(id: number): EventMediaDraft { return this.mediaDrafts()[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }; }
+
+  statusLabel(status: EventStatus): string { return { SCHEDULED: 'Scheduled', POSTPONED: 'Postponed', COMPLETED: 'Completed', CANCELLED: 'Cancelled' }[status]; }
+  statusTone(status: EventStatus): StatusBadgeTone { return ({ SCHEDULED: 'info', POSTPONED: 'warning', COMPLETED: 'success', CANCELLED: 'error' } as Record<EventStatus, StatusBadgeTone>)[status]; }
+  publicationLabel(status: EventRecord['publication_status']): string { return { UNPUBLISHED: 'Unpublished', SCHEDULED: 'Scheduled', PUBLISHED: 'Published' }[status]; }
+  publicationTone(status: EventRecord['publication_status']): StatusBadgeTone { return status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'warning' : 'muted'; }
+  visibilityLabel(visibility: EventRecord['visibility']): string { return visibility === 'MEMBERS_ONLY' ? 'Members only' : visibility === 'INVITATION_ONLY' ? 'Invitation only' : 'Public'; }
+  publicationContext(event: EventRecord): string { return event.publication_status === 'PUBLISHED' ? 'This event is currently visible according to its visibility setting.' : event.publication_status === 'SCHEDULED' ? 'A publication action is scheduled; the current state remains unchanged until it runs.' : 'This event is not currently published.'; }
+  confirmationContextItems(): readonly ConfirmationContextItem[] {
+    const event = this.event();
+    const action = this.confirmAction();
+    if (!event || !['publish', 'unpublish'].includes(action ?? '')) return [];
+    return [
+      { label: 'Event', value: event.name },
+      { label: 'Date and time', value: this.formatDate(event.start_at, event.timezone) },
+      { label: 'Visibility', value: this.visibilityLabel(event.visibility) },
+    ];
+  }
+  private formatDate(value: string | null | undefined, timezone: string | null | undefined): string { return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', ...(timezone ? { timeZone: timezone } : {}) }).format(new Date(value)) : 'Date not specified'; }
+  scheduleActionLabel(action: PublicationSchedule['action']): string { return action === 'PUBLISH' ? 'Publish' : 'Unpublish'; }
+  scheduleStatusLabel(status: PublicationSchedule['status']): string { return status.charAt(0) + status.slice(1).toLowerCase(); }
+  scheduleStatusTone(status: PublicationSchedule['status']): StatusBadgeTone { return status === 'COMPLETED' ? 'success' : status === 'FAILED' ? 'error' : status === 'CANCELLED' ? 'muted' : status === 'PROCESSING' ? 'info' : 'warning'; }
+  actionTitle(): string {
+    const action = this.confirmAction();
+    if (action === 'removeMedia') {
+      const purpose = this.confirmedMedia()?.purpose;
+      return purpose === 'COVER' ? 'Remove cover image?' : purpose === 'RESOURCE' ? 'Remove resource?' : 'Remove gallery media?';
+    }
+    return action === 'delete' ? 'Delete draft' : action === 'cancelSchedule' ? 'Cancel publication schedule' : action === 'publish' ? 'Publish event' : action === 'unpublish' ? 'Unpublish event' : action === 'cancel' ? 'Cancel event' : action === 'postpone' ? 'Postpone event' : action === 'archive' ? 'Archive event' : 'Restore event';
+  }
+  actionConfirmLabel(): string { return this.confirmAction() === 'removeMedia' ? 'Remove media' : this.actionTitle(); }
+  actionMessage(): string {
+    const action = this.confirmAction();
+    if (action === 'removeMedia') {
+      const item = this.confirmedMedia();
+      const name = item ? this.mediaDisplayName(item) : 'this media item';
+      const location = item?.purpose === 'COVER' ? 'as this event’s cover image' : item?.purpose === 'RESOURCE' ? 'from this event’s resources' : 'from this event’s gallery';
+      return `Remove “${name}” ${location}? It will no longer be part of the event’s active media. This does not permanently delete the stored file.`;
+    }
+    return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'Postponing records the event as postponed. Its existing event record and publication state remain otherwise unchanged.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.';
+  }
+  private confirmedMedia(): EventMedia | null { const id = this.confirmMediaId(); return id === null ? null : this.media().find(item => item.id === id) ?? null; }
+  private mediaDisplayName(item: EventMedia): string { return item.title.trim() || item.original_filename.trim() || (item.external_provider ? `${item.external_provider} video` : 'Untitled media'); }
+  requireReason(): boolean { return this.confirmAction() === 'cancel'; }
+  confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' || action === 'removeMedia' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
+
+  private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
+  private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
+  private toDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
+  private isDeletableDraft(item: EventRecord | null): boolean { return !!item && !item.is_archived && item.status === 'SCHEDULED' && item.publication_status === 'UNPUBLISHED' && !item.first_published_at; }
+  private idempotencyKey(): string { return globalThis.crypto?.randomUUID?.() ?? `crm-${this.id}-${Date.now()}`; }
+  private toIso(value: string): string | null {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  ngOnDestroy(): void { this.cancelPdfRequests(); this.pdfLoaders.clear(); this.clearSelectedFile(); }
+}

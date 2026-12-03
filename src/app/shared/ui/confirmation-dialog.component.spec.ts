@@ -67,6 +67,53 @@ describe('ConfirmationDialogComponent keyboard interaction', () => {
     expect(fixture.componentInstance.open()).toBe(true);
   });
 
+  it('supports an explicit action icon without changing shared destructive styling', async () => {
+    const trashPath = 'M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3';
+    fixture.componentRef.setInput('actionVariant', 'destructive');
+    fixture.componentRef.setInput('actionIconPath', trashPath);
+    await open();
+    expect(button('primary').classList.contains('crm-button--destructive')).toBe(true);
+    expect(button('primary').querySelector('svg path')?.getAttribute('d')).toBe(trashPath);
+  });
+
+  it('renders the unsaved-changes preset with neutral discard, primary continue, warning icon and safe focus', async () => {
+    fixture.componentRef.setInput('preset', 'unsaved-changes');
+    fixture.componentRef.setInput('actionVariant', 'destructive');
+    await open();
+    const dialog: HTMLElement = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.querySelector('h2')?.textContent?.trim()).toBe('Discard unsaved changes?');
+    expect(dialog.querySelector('p')?.textContent?.trim()).toBe('You have unsaved changes. If you leave now, your changes will be lost.');
+    expect(button('secondary').textContent?.trim()).toBe('Discard changes');
+    expect(button('secondary').classList.contains('crm-button--secondary')).toBe(true);
+    expect(button('primary').textContent?.trim()).toBe('Continue editing');
+    expect(button('primary').classList.contains('crm-button--primary')).toBe(true);
+    expect(button('primary').querySelector('svg')).toBeNull();
+    expect(dialog.querySelector('.dialog-heading-icon')).not.toBeNull();
+    expect(document.activeElement).toBe(button('primary'));
+
+    let discarded = 0;
+    let continued = 0;
+    fixture.componentInstance.discardRequested.subscribe(() => discarded++);
+    fixture.componentInstance.continueEditing.subscribe(() => continued++);
+    button('secondary').click();
+    button('primary').click();
+    expect(discarded).toBe(1);
+    expect(continued).toBe(1);
+  });
+
+  it('treats Escape and backdrop dismissal as Continue editing in the unsaved-changes preset', async () => {
+    fixture.componentRef.setInput('preset', 'unsaved-changes');
+    let discarded = 0;
+    let continued = 0;
+    fixture.componentInstance.discardRequested.subscribe(() => discarded++);
+    fixture.componentInstance.continueEditing.subscribe(() => continued++);
+    await open();
+    key(button('primary'), 'Escape');
+    fixture.nativeElement.querySelector('.backdrop').click();
+    expect(discarded).toBe(0);
+    expect(continued).toBe(2);
+  });
+
   it('keeps focus in a busy dialog and blocks confirmation and all cancellation paths', async () => {
     let confirmed = 0;
     let cancelled = 0;

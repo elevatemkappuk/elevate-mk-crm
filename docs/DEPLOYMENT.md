@@ -6,17 +6,94 @@ static files with `serve`.
 
 Configure the Railway service root as `elevate-mk-crm`.
 
+## CRM testing and regression acceptance
+
+Testing standards below are **mandatory** unless marked recommended. They
+govern test quality and acceptance; the current GitHub checks and runtime
+versions are maintained in the authoritative
+[`Frontend validation` workflow](../.github/workflows/frontend-validation.yml)
+and are linked here rather than copied as a second versioned checklist.
+
+### Mandatory test isolation and async behavior
+
+- Each test initializes the state and dependencies it needs and cleans up what
+  it changes. Do not rely on another test, suite order, or a shared module
+  singleton retaining a particular value. Reset mock calls and implementations
+  when either can affect later tests.
+- Prefer an injected adapter or service for external dependencies when module
+  mocking is unreliable. Tests must inject and exercise the same exact adapter
+  instance used by the subject under test. The PDF preview provides a verified
+  example: [`DOCUMENT_PREVIEW_PDF_ENGINE`](../src/app/shared/ui/document-preview-pdf-engine.ts)
+  is injected by the Angular unit-test setup and supplied as a test provider in
+  [`document-preview.component.spec.ts`](../src/app/shared/ui/document-preview.component.spec.ts).
+- This repository's [`angular.json`](../angular.json) selects Angular's unit
+  test builder; in the current lockfile-resolved builder
+  ([`package-lock.json`](../package-lock.json)), Vitest module isolation is
+  disabled. Recheck that behavior when Angular or Vitest is upgraded. A cached
+  component import can retain the real library dependency while a later module
+  mock supplies a different instance to the spec. Prefer explicit injection so
+  the component and assertions share one instance. Do not globally enable
+  isolation just to mask test-order coupling without assessing the performance
+  and architectural consequences.
+- Avoid brittle module mocks, shared mutable module state, and prototype-level
+  stubs that can leak between tests. If a global or prototype must be changed,
+  restore it in guaranteed cleanup. Prefer a local injected seam.
+- Coordinate asynchronous work with explicit signals, deferred promises,
+  awaited operations, or the test runner's condition-based wait utilities.
+  Do not synchronize by sleeping, arbitrary timeouts, or draining guessed
+  numbers of microtasks. The PDF preview spec demonstrates deferred promises
+  that signal when a particular operation starts or completes.
+- Consume and assert on expected rejected promises (for example with an
+  awaited rejection assertion). Unhandled promise rejections are test failures;
+  do not suppress or detach a rejection to make a test pass.
+- For cancellation and overlapping requests, assert the abort/cancel signal
+  and the observable result: canceled work must not publish stale data, start
+  later processing, or be misreported as an unrelated failure. The PDF preview
+  and [protected-media revocation spec](../src/app/features/events/protected-media-revocation.spec.ts)
+  are source examples of explicit cancellation and stale-response checks.
+
+These rules apply to Angular's `@angular/build:unit-test` builder and its
+Vitest-backed specs. Set up each test through the test framework and Angular
+testing APIs; do not assume module isolation alone resets application-level
+state, mocks, globals, or pending work.
+
+### Runtime reproducibility and validation
+
+- Use the Node.js version pinned by the linked workflow locally wherever
+  practical. Follow the npm version declared by `package.json` for local
+  package-manager tooling, and report any effective local/CI runtime difference.
+  Install from the committed lockfile with `npm ci`; do not update or bypass
+  the lockfile to work around a mismatch.
+- Report operating-system and runtime differences when local results differ
+  from CI. A local pass on another OS or runtime does not establish equivalent
+  behavior. Do not claim Linux confirmation unless the applicable GitHub
+  workflow has passed.
+- **Mandatory regression sequence:** run the focused affected specs, then
+  related coverage, then the full unit suite. Repeat tests according to risk,
+  especially for shared state, cancellation, ordering, or concurrency changes.
+  Run the full suite for planned local regression acceptance, but do not require
+  repeated full-suite runs for every minor change. Run the applicable build and
+  static checks as part of the change's validation. A test that was authored or
+  inspected but not run is not executed validation.
+- Preserve meaningful regression assertions. Do not delete, relax, skip, or
+  weaken assertions or error handling merely to make a test pass; correct the
+  implementation or test setup that caused the failure.
+- **Mandatory final regression acceptance:** the applicable GitHub workflow
+  must pass against the candidate commit. Record implementation status,
+  focused-spec status, related-coverage status, full-local-suite status, and
+  GitHub CI status separately; a pass at one level does not imply a pass at
+  another. Do not bypass, skip, or weaken a required check to obtain
+  acceptance.
+
+Recommended practice: keep fixtures and test doubles small, name the event
+that releases deferred work, and assert both the expected outcome and that
+obsolete work had no effect. These practices make failures easier to diagnose
+without changing the mandatory acceptance gates.
+
 Before a branch is deployed, GitHub Actions runs the `Frontend validation`
-workflow from `.github/workflows/frontend-validation.yml`. It performs the
-following checks:
-
-1. Installs the lockfile-defined dependencies with `npm ci`.
-2. Runs the full Angular test suite with `npm test -- --watch=false`.
-3. Builds the production application with `npm run build`.
-4. Validates Playwright test discovery with `npx playwright test --list`.
-
-The workflow runs for pull requests targeting `staging` or `master`, and again
-after pushes to either branch. The branch-to-Railway mapping is:
+workflow from [`.github/workflows/frontend-validation.yml`](../.github/workflows/frontend-validation.yml).
+That workflow is authoritative for triggers, runtime setup, and checks. The
+branch-to-Railway mapping is:
 
 | Git branch | Railway frontend service |
 | --- | --- |
@@ -163,3 +240,69 @@ frontend domains belong in CORS and CSRF configuration. Backend
 header settings should remain enabled for both environments.
 
 Run `npm run test:config` to validate the generator before deploying.
+
+## Protected media storage origins
+
+Status: **Implemented; protected PDF retrieval in UAT is user-reported working.**
+Main's independent browser verification covered mocked signed-storage delivery,
+not the user's live S3 bucket; see the evidence and limitations below.
+Deploy the additive API access routes before deploying their CRM consumer;
+[Events frontend](events-frontend.md#pdf-preview-runtime-investigation-2026-12-02)
+records integration and browser evidence. The production build generator accepts
+`MEDIA_STORAGE_ORIGINS` as a comma-separated list of **exact HTTPS storage
+origins**, without paths, trailing slashes, queries, fragments, credentials or
+wildcards. It writes `environment.mediaStorageOrigins`; omitted configuration
+defaults to `[]` and must fail closed for signed delivery. Local API streaming
+does not need a storage origin. Configure only the verified signer destinations
+for each environment, and rebuild when the list changes. This is public origin
+configuration, never AWS credentials or signed URLs.
+
+The development environment source contains the verified development bucket
+origin; production defaults to an empty list. Build-time validation is
+**Implemented** in [`write-environment.mjs`](../scripts/write-environment.mjs).
+Final source inspection confirms the loader checks exact origin equality against
+`mediaStorageOrigins ?? []`, so missing/empty lists reject signed delivery.
+The user's successful UAT reports that the configured storage origin is accepted;
+Main has not independently verified that live check. Runtime empty-list rejection
+remains unverified. See
+[`protected-media.service.ts`](../src/app/core/media/protected-media.service.ts)
+and [`api-config.ts`](../src/app/core/http/api-config.ts).
+
+Keep the two origin lists distinct: `MEDIA_STORAGE_ORIGINS` identifies storage
+destinations the CRM may fetch; the bucket's `AllowedOrigins` identifies the
+exact CRM browser origin allowed to read responses. The minimal local rule and
+JSON example live in
+[API deployment](../../elevate-mk-api/docs/DEPLOYMENT.md#events-protected-media-browser-cors).
+The durable requirement is the exact browser origin for the deployed CRM and
+`GET` only for the current full-binary retrieval. Storage fetches omit browser
+credentials and send no Authorization, CSRF, custom, or `Range` headers, so no
+`AllowedHeaders` or `ExposeHeaders` are required. Bucket CORS is separate from
+the CRM `MEDIA_STORAGE_ORIGINS` allowlist. Preserve all existing bucket CORS
+rules when changing the configuration: inspect and retain the complete current
+configuration, review the merged result, and keep the original for rollback.
+Rollback restores that reviewed original under the same operational controls.
+
+The production CRM browser origin is **Unverified**. Replace the unresolved
+`https://<confirmed-crm-origin>` placeholder only after operational confirmation
+and review; neither the historical staging Railway URL above nor the
+[illustrative authentication topology](../../elevate-mk-api/docs/AUTHENTICATION.md#illustrative-staging-topology)
+establishes it. API base URLs are not CRM browser origins.
+
+Actual storage-header evidence confirmed the signing cache override and earlier
+responses lacked ACAO. The user subsequently reported that protected PDF browser
+retrieval **works now in UAT**. Main did not independently inspect the final
+applied bucket configuration; `GetBucketCors` returned `AccessDenied`, so the
+exact applied origin/method rule and current bucket rules remain **Unknown /
+Unverified**. The production CRM browser origin remains **Unverified**. Main's
+full Playwright Chromium run (`channel: 'chromium'`) has
+**Verified** local streaming and mocked signed-storage flows for Event and Event
+Series, including PDF rendering, page navigation, text selection, zoom increase
+from fit, resize/fullscreen alignment, retry with a fresh grant, byte-identical
+download, open-in-new-tab Blob navigation, and abort on close. The zoom
+source/spec correction is complete. Parent capability-loss abort specs have
+passed spec type-checking only and remain unexecuted. Source security review is
+complete; automated authorization tests remain unexecuted.
+See the [Events evidence record](events-frontend.md#pdf-preview-runtime-investigation-2026-12-02)
+for the clean focused API schema check and separate non-clean global schema
+result. The focused schema validation and Django check with zero issues are
+previously supplied evidence; this documentation update ran no code or tests.

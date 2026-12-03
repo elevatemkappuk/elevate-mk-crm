@@ -1,0 +1,284 @@
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, effect, HostListener, inject, OnDestroy, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
+
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { EventsService } from '../../core/events/events.service';
+import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, Venue } from '../../core/events/events.types';
+import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { StateMessageComponent } from '../../shared/ui/state-message.component';
+import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
+import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
+import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { ToastService } from '../../shared/ui/toast.service';
+
+@Component({
+  selector: 'app-event-write-page',
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent],
+  templateUrl: './event-write-page.component.html',
+  styleUrl: './event-write-page.component.css',
+})
+export class EventWritePageComponent implements OnDestroy {
+  private readonly fb = inject(FormBuilder);
+  private readonly service = inject(EventsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  readonly access = inject(StaffAccessService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly eventId = Number(this.route.snapshot.paramMap.get('id')) || null;
+  readonly event = signal<EventRecord | null>(null);
+  readonly loading = signal(!!this.eventId);
+  readonly saving = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly categories = signal<EventCategory[]>([]);
+  readonly tags = signal<EventTag[]>([]);
+  readonly venues = signal<Venue[]>([]);
+  readonly createCoverFile = signal<File | null>(null);
+  readonly createCoverPreviewUrl = signal<string | null>(null);
+  readonly persistedCover = signal<EventMedia | null>(null);
+  readonly coverLoading = signal(false);
+  readonly coverError = signal<string | null>(null);
+  readonly coverLoadFailed = signal(false);
+  readonly previewCover = signal<EventMedia | null>(null);
+  readonly discardOpen = signal(false);
+  private readonly pendingNavigation = signal<'events' | 'media' | null>(null);
+  readonly form = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(255)]],
+    short_description: ['', Validators.maxLength(500)],
+    description_html: [''],
+    start_at: ['', Validators.required],
+    end_at: [''],
+    timezone: ['Europe/London', Validators.required],
+    location_name: [''],
+    format: ['IN_PERSON' as 'IN_PERSON' | 'ONLINE', Validators.required],
+    online_platform: [''],
+    online_join_url: [''],
+    online_access_instructions: [''],
+    visibility: ['PUBLIC' as 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY', Validators.required],
+    venue: [null as number | null],
+    category: [null as number | null],
+    tags: [[] as number[]],
+  });
+
+  readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
+  readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT');
+  readonly canOnlineAccess = () => this.access.hasCapability('EVENTS_ONLINE_ACCESS_READ');
+  readonly canWrite = () => this.eventId ? this.canEdit() : this.canCreate();
+
+  constructor() {
+    effect(() => {
+      const status = this.access.status();
+      const accessReady = status === 'ready';
+      const canReadMedia = accessReady && this.access.hasCapability('EVENTS_READ');
+      const canManageMedia = accessReady && this.access.hasCapability('EVENTS_MEDIA_MANAGE');
+      const authenticationLost = status === 'unauthenticated' || status === 'forbidden';
+      const mediaReadLost = authenticationLost || (accessReady && !canReadMedia);
+      if (mediaReadLost) {
+        if (this.persistedCover() !== null) this.persistedCover.set(null);
+        if (this.previewCover() !== null) this.previewCover.set(null);
+      }
+      if (authenticationLost || (accessReady && !canManageMedia)) this.clearPendingCover();
+    });
+    this.loadCatalogues();
+    if (this.eventId) {
+      this.service.get(this.eventId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: event => {
+          this.event.set(event);
+          this.form.patchValue({
+            name: event.name,
+            short_description: event.short_description,
+            description_html: event.description_html,
+            start_at: this.toLocalInput(event.start_at),
+            end_at: event.end_at ? this.toLocalInput(event.end_at) : '',
+            timezone: event.timezone,
+            location_name: event.location_name || '',
+            format: event.format,
+            online_platform: event.online_platform || '',
+            online_join_url: event.online_join_url || '',
+            online_access_instructions: event.online_access_instructions || '',
+            visibility: event.visibility,
+            venue: event.venue,
+            category: event.category,
+            tags: event.tags ?? [],
+          });
+          this.loadPersistedCover(event.id);
+          this.loading.set(false);
+        },
+        error: () => { this.error.set('The event could not be loaded.'); this.loading.set(false); },
+      });
+    }
+  }
+
+  private loadCatalogues(): void {
+    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.categories.set(values) });
+    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.tags.set(values) });
+    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.venues.set(values) });
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protectUnload(event: BeforeUnloadEvent): void { if (this.hasUnsavedChanges() && !this.saving()) { event.preventDefault(); event.returnValue = ''; } }
+
+  hasUnsavedChanges(): boolean { return this.form.dirty || this.createCoverFile() !== null; }
+  cancel(): void { this.requestNavigation('events'); }
+  requestMediaNavigation(): void { if (this.eventId && this.canReadMedia()) this.requestNavigation('media'); }
+  continueEditing(): void { this.discardOpen.set(false); this.pendingNavigation.set(null); }
+  confirmDiscard(): void {
+    this.discardOpen.set(false);
+    this.clearPendingCover();
+    const destination = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: { tab: 'media' } });
+    else void this.router.navigateByUrl('/events');
+  }
+  canReadMedia(): boolean { return this.access.hasCapability('EVENTS_READ'); }
+  canManageCover(): boolean { return this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived; }
+  setCoverFile(file: File | null): void {
+    if (this.eventId || !this.canManageCover() || this.saving()) return;
+    this.releaseCoverPreview();
+    this.createCoverFile.set(null);
+    this.coverError.set(null);
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      this.coverError.set('Choose a JPEG, PNG or WebP image.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      this.coverError.set('Cover images must be 10 MB or smaller.');
+      return;
+    }
+    this.createCoverFile.set(file);
+    this.createCoverPreviewUrl.set(URL.createObjectURL(file));
+  }
+  clearPendingCover(): void { this.releaseCoverPreview(); this.createCoverFile.set(null); this.coverError.set(null); }
+  previewExistingCover(): void { const cover = this.persistedCover(); if (cover && this.event()) this.previewCover.set(cover); }
+  closeCoverPreview(): void { this.previewCover.set(null); }
+  coverPreviewUrl(item: EventMedia): string | null { const id = this.event()?.id; return id && item.source_type === 'UPLOAD' ? this.service.mediaPreviewUrl(id, item.id) : null; }
+  coverAccessLabel(item: EventMedia): string { return ({ STAFF_ONLY: 'Staff only', MEMBERS_ONLY: 'Members only', REGISTERED_ATTENDEES: 'Registered attendees', INVITATION_ONLY: 'Invitation only', PUBLIC: 'Public' } as Record<EventMedia['access_mode'], string>)[item.access_mode]; }
+  coverTitle(item: EventMedia): string { return item.title || item.original_filename || 'Event cover image'; }
+  coverFilename(item: EventMedia): string | null { return item.original_filename && item.original_filename !== this.coverTitle(item) ? item.original_filename : null; }
+  coverType(item: EventMedia): string {
+    const mime = item.mime_type?.toLowerCase();
+    if (mime === 'image/jpeg') return 'JPEG image';
+    if (mime === 'image/png') return 'PNG image';
+    if (mime === 'image/webp') return 'WebP image';
+    return 'Image';
+  }
+  coverFileSize(item: EventMedia): string { return this.formatFileSize(item.file_size); }
+  retryCoverLoad(): void { const id = this.event()?.id; if (id) this.loadPersistedCover(id); }
+  ngOnDestroy(): void { this.releaseCoverPreview(); }
+  toggleTag(tagId: number): void { const selected = this.form.controls.tags.value; this.form.controls.tags.setValue(selected.includes(tagId) ? selected.filter(id => id !== tagId) : [...selected, tagId]); this.form.markAsDirty(); }
+  tagSelected(tagId: number): boolean { return this.form.controls.tags.value.includes(tagId); }
+
+  submit(): void {
+    if (!this.canWrite() || this.form.invalid || this.saving()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const pendingCover = this.createCoverFile();
+    if (pendingCover && !this.canManageCover()) {
+      this.coverError.set('You do not have permission to manage this event’s cover image.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set(null);
+    const raw = this.form.getRawValue();
+    const request = this.toRequest(raw);
+    const currentEvent = this.event();
+    const operation = this.eventId
+      ? this.form.dirty ? this.service.update(this.eventId, request) : currentEvent ? of(currentEvent) : this.service.get(this.eventId)
+      : this.service.create(request);
+    operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => {
+        this.event.set(event);
+        if (this.eventId && this.form.dirty) this.form.markAsPristine();
+        const cover = this.eventId ? null : this.createCoverFile();
+        if (cover) {
+          this.service.addMedia(event.id, {
+            file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: `${event.name} cover`,
+            caption: '', alt_text: '', access_mode: 'STAFF_ONLY',
+          }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => { this.saving.set(false); this.clearPendingCover(); this.toast.success('Event created', 'The event details and cover image are saved.'); void this.router.navigate(['/events', event.id]); },
+            error: () => {
+              this.saving.set(false);
+              this.coverError.set('Event details were saved, but the cover image was not uploaded. You can add it from the Media workspace.');
+              this.toast.warning('Event saved', 'The event was created, but its cover image was not uploaded. You can add it from the Media workspace.');
+              void this.router.navigate(['/events', event.id], { queryParams: { tab: 'media' } });
+            },
+          });
+        } else {
+          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); void this.router.navigate(['/events', event.id]);
+        }
+      },
+      error: () => { this.saving.set(false); this.error.set('The event could not be saved. Check the details and your permissions.'); },
+    });
+  }
+
+  private loadPersistedCover(id: number): void {
+    this.coverLoading.set(true); this.coverError.set(null); this.coverLoadFailed.set(false);
+    this.service.listMedia(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: media => {
+        if (this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) { this.coverLoading.set(false); return; }
+        this.persistedCover.set(media.filter(item => item.is_active && item.purpose === 'COVER').sort((a, b) => a.display_order - b.display_order || a.id - b.id)[0] ?? null);
+        this.coverLoading.set(false);
+        this.coverLoadFailed.set(false);
+      },
+      error: () => { this.coverLoading.set(false); this.coverLoadFailed.set(true); this.coverError.set('The current cover image could not be loaded.'); },
+    });
+  }
+
+  private requestNavigation(destination: 'events' | 'media'): void {
+    if (this.saving()) return;
+    if (destination === 'media' && (!this.eventId || !this.canReadMedia())) return;
+    if (this.hasUnsavedChanges()) {
+      this.pendingNavigation.set(destination);
+      this.discardOpen.set(true);
+      return;
+    }
+    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: { tab: 'media' } });
+    else void this.router.navigateByUrl('/events');
+  }
+  private releaseCoverPreview(): void { const url = this.createCoverPreviewUrl(); if (url) URL.revokeObjectURL(url); this.createCoverPreviewUrl.set(null); }
+  private formatFileSize(value: number | null): string {
+    if (!value) return 'Size unavailable';
+    const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0;
+    while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; }
+    return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`;
+  }
+
+  private toRequest(raw: ReturnType<typeof this.form.getRawValue>): EventWriteRequest {
+    const request: EventWriteRequest = {
+      name: raw.name.trim(),
+      short_description: raw.short_description.trim(),
+      description_html: raw.description_html,
+      start_at: raw.start_at,
+      end_at: raw.end_at || null,
+      timezone: raw.timezone.trim(),
+      location_name: raw.location_name.trim(),
+      format: raw.format,
+      visibility: raw.visibility,
+      venue: raw.format === 'IN_PERSON' ? raw.venue : null,
+      category: raw.category,
+      tags: raw.tags,
+    };
+    if (this.canOnlineAccess() && (raw.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
+      request.online_platform = raw.online_platform.trim();
+      request.online_join_url = raw.online_join_url.trim();
+      request.online_access_instructions = raw.online_access_instructions.trim();
+    }
+    if (this.eventId && !this.canOnlineAccess() && this.event()?.format === 'ONLINE') {
+      request.format = 'ONLINE';
+    }
+    return request;
+  }
+
+  private toLocalInput(value: string): string {
+    const date = new Date(value);
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+}

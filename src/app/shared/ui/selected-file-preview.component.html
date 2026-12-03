@@ -1,0 +1,20 @@
+<article class="selected-file-card" aria-live="polite">
+  <div class="selected-file-card__preview">
+    @if (previewUrl() && file().type.startsWith('image/')) {
+      <img [src]="previewUrl()" [alt]="file().name + ' preview'" />
+    } @else if (previewUrl() && file().type.startsWith('video/')) {
+      <video [src]="previewUrl()" controls muted preload="metadata" [attr.aria-label]="file().name + ' preview'"></video>
+    } @else {
+      <span class="selected-file-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5" /></svg></span>
+    }
+  </div>
+  <div class="selected-file-card__details">
+    <strong [title]="file().name">{{ file().name }}</strong>
+    <span>{{ fileType() }}</span>
+    <span>{{ fileSize() }}</span>
+  </div>
+  <div class="selected-file-card__actions">
+    <button class="crm-button crm-button--secondary" type="button" (click)="changeRequested.emit()">Change {{ file().type.startsWith('image/') ? 'image' : 'file' }}</button>
+    <button class="crm-button crm-button--quiet" type="button" (click)="removed.emit()">Remove</button>
+  </div>
+</article>

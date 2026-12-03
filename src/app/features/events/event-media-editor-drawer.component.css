@@ -1,0 +1,3 @@
+:host { display:block; min-width:0; }
+.drawer-form { display:grid; gap:var(--crm-space-4); min-width:0; }
+.optional-label { color:var(--crm-text-muted); font-size:var(--crm-font-sm); font-weight:var(--crm-weight-normal); }

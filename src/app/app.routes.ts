@@ -36,6 +36,13 @@ export const routes: Routes = [
         redirectTo: 'people',
       },
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard-page.component').then(module => module.DashboardPageComponent) },
+      { path: 'events', loadComponent: () => import('./features/events/events-page.component').then(module => module.EventsPageComponent) },
+      { path: 'events/new', loadComponent: () => import('./features/events/event-write-page.component').then(module => module.EventWritePageComponent) },
+      { path: 'events/:id/edit', loadComponent: () => import('./features/events/event-write-page.component').then(module => module.EventWritePageComponent) },
+      { path: 'events/:id', loadComponent: () => import('./features/events/event-detail-page.component').then(module => module.EventDetailPageComponent) },
+      { path: 'event-series', loadComponent: () => import('./features/events/event-series-page.component').then(module => module.EventSeriesPageComponent) },
+      { path: 'event-series/new', loadComponent: () => import('./features/events/event-series-write-page.component').then(module => module.EventSeriesWritePageComponent) },
+      { path: 'event-series/:id', loadComponent: () => import('./features/events/event-series-detail-page.component').then(module => module.EventSeriesDetailPageComponent) },
       {
         path: 'marketing/audience-preview',
         loadComponent: () => import('./features/marketing/audience-preview-page.component').then((module) => module.AudiencePreviewPageComponent),

@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 
 import { AuthService } from '../../core/auth/auth.service';
 import { canManagePeople } from '../../core/auth/auth-access';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
 
 interface NavigationItem {
   label: string;
@@ -78,6 +79,7 @@ interface NavigationItem {
 })
 export class StaffCrmShellPageComponent {
   readonly auth = inject(AuthService);
+  private readonly staffAccess = inject(StaffAccessService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -92,11 +94,15 @@ export class StaffCrmShellPageComponent {
   readonly navigationItems = computed<NavigationItem[]>(() => {
     const items: NavigationItem[] = [{ label: 'Dashboard', path: '/dashboard', group: 'Workspace', icon: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z' }, {
       label: 'People', path: '/people', group: 'Workspace',
-      icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 4a4 4 0 0 1 0 7m1 4a4 4 0 0 1 4 4v2',
+      icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 11a4 4 0 1 0 0-8',
     }, {
       label: 'Audience Preview', path: '/marketing/audience-preview', group: 'Marketing',
       icon: 'M4 5h16M4 12h16M4 19h16M8 5v14M16 5v14',
     }];
+    if (this.staffAccess.hasCapability('EVENTS_READ')) {
+      items.push({ label: 'Events', path: '/events', group: 'Workspace', icon: 'M4 5h16v15H4z M8 3v4 M16 3v4 M4 9h16 M8 13h2 M12 13h2 M16 13h2 M8 17h2 M12 17h2' });
+      items.push({ label: 'Event Series', path: '/event-series', group: 'Workspace', icon: 'M4 6h16 M4 12h10 M4 18h16 M17 9v6 M14 12h6' });
+    }
     items.push({ label: 'Campaigns', path: '/marketing/campaigns', group: 'Marketing', icon: 'M4 5h16v14H4zM8 9h8M8 13h5' });
     if (canManagePeople(this.auth.currentUser())) {
       items.push({ label: 'Moderation', path: '/moderation', group: 'Management', icon: 'M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Zm0 5v4m0 3h.01' });
