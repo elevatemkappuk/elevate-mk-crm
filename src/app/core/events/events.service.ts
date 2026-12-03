@@ -27,6 +27,7 @@ export class EventsService {
   }
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
   listActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.baseUrl}/${id}/activity/`); }
+  listSeriesActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.seriesUrl}/${id}/activity/`); }
   create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
   update(id: number, request: Partial<EventWriteRequest>): Observable<EventRecord> { return this.http.patch<EventRecord>(`${this.baseUrl}/${id}/`, request); }
   delete(id: number, confirmationText = 'DELETE EVENT'): Observable<{ deleted: boolean; evidence_id: number }> {

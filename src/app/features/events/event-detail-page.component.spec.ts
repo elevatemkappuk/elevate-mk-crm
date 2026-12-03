@@ -182,6 +182,23 @@ describe('EventDetailPageComponent', () => {
     expect(page.eventActivityTimeline().find(event => event.event_type === 'EVENT_UPDATED')?.icon_path).toContain('m14 6');
   });
 
+  it('loads Event history when its tab opens and maps media audit records through the shared timeline', () => {
+    const page = fixture.componentInstance;
+    expect(events.listActivity).not.toHaveBeenCalled();
+    events.listActivity.mockReturnValue(of([{
+      id: 77, action: 'EVENT_UPDATED', entity_type: 'EventMedia', operation: 'access_level_changed',
+      occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace',
+      media: { title: 'Minutes', filename: 'minutes.pdf', media_kind: 'DOCUMENT', purpose: 'RESOURCE', source_type: 'UPLOAD', external_provider: '', access_mode: 'PUBLIC', display_order: null },
+      previous_media: null, changes: { access_mode: { from: 'STAFF_ONLY', to: 'PUBLIC' } },
+    }]));
+    page.selectTab('activity');
+    expect(events.listActivity).toHaveBeenCalledTimes(1);
+    expect(page.eventActivityTimeline()[0].title).toBe('Resource access level changed');
+    expect(page.eventActivityTimeline()[0].target).toBe('Minutes · Document');
+    page.selectTab('activity');
+    expect(events.listActivity).toHaveBeenCalledTimes(1);
+  });
+
   it('only exposes the timeline error message after an activity request fails', () => {
     const page = fixture.componentInstance;
     expect(page.activityErrorMessage()).toBeNull();

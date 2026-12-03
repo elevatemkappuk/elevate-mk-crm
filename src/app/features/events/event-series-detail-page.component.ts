@@ -8,9 +8,10 @@ import { firstValueFrom, forkJoin } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
-import { EventMedia, EventRecord, EventSeries, RecurrenceOccurrence } from '../../core/events/events.types';
+import { EventActivity, EventMedia, EventRecord, EventSeries, RecurrenceOccurrence } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer.component';
@@ -19,10 +20,13 @@ import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
+import { eventActivityTimeline } from './events-activity-presentation';
+
+type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'activity';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })
@@ -38,6 +42,13 @@ export class EventSeriesDetailPageComponent {
   readonly preview = signal<RecurrenceOccurrence[]>([]);
   readonly generatedEvents = signal<EventRecord[]>([]);
   readonly media = signal<EventMedia[]>([]);
+  readonly activity = signal<EventActivity[]>([]);
+  readonly activityState = signal<'loading' | 'success' | 'error'>('loading');
+  readonly activeTab = signal<SeriesDetailTab>('overview');
+  readonly tabs: Array<{ id: SeriesDetailTab; label: string }> = [
+    { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
+    { id: 'recurrence', label: 'Recurrence preview' }, { id: 'activity', label: 'Activity history' },
+  ];
   readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
   readonly editingMedia = signal<EventMedia | null>(null);
   readonly mediaEditingBusyId = signal<number | null>(null);
@@ -57,9 +68,14 @@ export class EventSeriesDetailPageComponent {
   readonly operationError = signal<string | null>(null);
   readonly generationLimit = signal(100);
   readonly confirmGeneration = signal(false);
+  readonly confirmMediaId = signal<number | null>(null);
+  readonly mediaRemovalBusy = signal(false);
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
   private requestVersion = 0;
+  private activityRequestVersion = 0;
+  private activityInFlight = false;
+  private activityStale = true;
   private mediaDownloadVersion = 0;
 
   readonly mediaForm = this.fb.nonNullable.group({
@@ -84,6 +100,10 @@ export class EventSeriesDetailPageComponent {
         if (this.preview().length) this.preview.set([]);
         if (this.generatedEvents().length) this.generatedEvents.set([]);
         if (this.media().length) this.media.set([]);
+        if (this.activity().length) this.activity.set([]);
+        this.activityRequestVersion++; this.activityInFlight = false; this.activityStale = true;
+        this.activityState.set('loading');
+          this.confirmMediaId.set(null); this.mediaRemovalBusy.set(false);
         this.mediaDrafts.set({}); this.editingMedia.set(null); this.mediaEditingBusyId.set(null);
         this.composerPurpose.set(null); this.clearSelectedFile(); this.mediaSaving.set(false);
         this.mediaDownloadingId.set(null);
@@ -102,6 +122,7 @@ export class EventSeriesDetailPageComponent {
   load(): void {
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this Event Series.'); return; }
     const version = ++this.requestVersion;
+    this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     forkJoin({ series: this.service.listSeries(), preview: this.service.recurrencePreview(this.id), events: this.service.list(), media: this.service.listSeriesMedia(this.id) })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -115,11 +136,35 @@ export class EventSeriesDetailPageComponent {
           this.mediaDrafts.set(Object.fromEntries(result.media.map(item => [item.id, this.toMediaDraft(item)])));
           this.mediaError.set(null);
           this.loading.set(false);
+          if (this.activeTab() === 'activity') this.loadActivity();
           if (!series) this.error.set('The Event Series could not be found.');
         },
         error: () => { if (version !== this.requestVersion || !this.canRead()) return; this.error.set('The Event Series details could not be loaded.'); this.mediaError.set('Series media could not be loaded.'); this.loading.set(false); },
       });
   }
+
+  selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  loadActivity(): void {
+    if (!this.canRead() || this.activityInFlight) return;
+    const requestVersion = this.requestVersion;
+    const activityVersion = ++this.activityRequestVersion;
+    this.activityInFlight = true;
+    this.activityState.set('loading');
+    this.service.listSeriesActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: entries => {
+        if (activityVersion !== this.activityRequestVersion) return;
+        this.activityInFlight = false;
+        if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return;
+        this.activity.set(entries); this.activityState.set('success'); this.activityStale = false;
+      },
+      error: () => {
+        if (requestVersion === this.requestVersion && activityVersion === this.activityRequestVersion) { this.activityInFlight = false; this.activityState.set('error'); }
+      },
+    });
+  }
+  activityTimeline(): AuditTimelineEvent[] { return this.activity().map(entry => eventActivityTimeline(entry, 'series')); }
+  activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
+  private markActivityStale(): void { this.activityStale = true; if (this.activeTab() === 'activity') this.loadActivity(); }
 
   applyOccurrences(): void {
     if (!this.canManage() || this.applying()) return;
@@ -238,6 +283,7 @@ export class EventSeriesDetailPageComponent {
       next: created => {
         if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') { this.mediaSaving.set(false); return; }
         this.media.update(items => [...items, created]); this.mediaDrafts.update(drafts => ({ ...drafts, [created.id]: this.toMediaDraft(created) }));
+        this.markActivityStale();
         this.mediaSaving.set(false); this.composerPurpose.set(null); this.clearSelectedFile();
         this.toast.success(raw.source_type === 'EXTERNAL' ? 'Video added' : 'Media added');
       },
@@ -264,6 +310,7 @@ export class EventSeriesDetailPageComponent {
         this.media.update(items => items.map(current => current.id === updated.id ? { ...updated } : current));
         this.mediaDrafts.update(drafts => ({ ...drafts, [updated.id]: this.toMediaDraft(updated) }));
         this.mediaEditingBusyId.set(null); this.editingMedia.set(null);
+        this.markActivityStale();
         this.toast.success('Media updated', 'The Event Series media details have been saved.');
       },
       error: () => { this.mediaEditingBusyId.set(null); this.toast.error('Media not updated', 'The media details could not be saved. Your changes are still available in the editor.'); },
@@ -303,6 +350,7 @@ export class EventSeriesDetailPageComponent {
         reordered.splice(target, 0, moved);
         const positions = new Map(reordered.map((mediaItem, position) => [mediaItem.id, position]));
         this.media.update(items => items.map(mediaItem => positions.has(mediaItem.id) ? { ...mediaItem, display_order: positions.get(mediaItem.id)! } : mediaItem));
+        this.markActivityStale();
         this.service.listSeriesMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: media => {
             if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.media.set(media);
@@ -321,6 +369,28 @@ export class EventSeriesDetailPageComponent {
       },
     });
   }
+  requestMediaRemoval(mediaId: number): void { if (this.canManageSeriesMedia() && !this.mediaRemovalBusy()) this.confirmMediaId.set(mediaId); }
+  confirmMediaRemoval(): void {
+    const mediaId = this.confirmMediaId();
+    if (mediaId === null || !this.canManageSeriesMedia() || this.mediaRemovalBusy()) return;
+    this.mediaRemovalBusy.set(true);
+    this.service.removeSeriesMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+          if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') {
+            this.mediaRemovalBusy.set(false);
+            return;
+          }
+        this.media.update(items => items.filter(item => item.id !== mediaId));
+        this.mediaDrafts.update(drafts => { const next = { ...drafts }; delete next[mediaId]; return next; });
+        this.confirmMediaId.set(null); this.mediaRemovalBusy.set(false); this.markActivityStale();
+        this.toast.success('Media removed', 'The item is no longer part of this Event Series’ active media.');
+      },
+      error: () => { this.mediaRemovalBusy.set(false); this.toast.error('Media not removed', 'The media item could not be removed.'); },
+    });
+  }
+  cancelMediaRemoval(): void { if (!this.mediaRemovalBusy()) this.confirmMediaId.set(null); }
+  confirmedMedia(): EventMedia | null { const id = this.confirmMediaId(); return id === null ? null : this.media().find(item => item.id === id) ?? null; }
+  mediaDisplayName(item: EventMedia): string { return item.title.trim() || item.original_filename.trim() || (item.external_provider ? `${item.external_provider} video` : 'Untitled media'); }
   closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
   private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
   private toMediaDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }

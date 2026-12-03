@@ -16,9 +16,11 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     recurrencePreview: ReturnType<typeof vi.fn<EventsService['recurrencePreview']>>;
     list: ReturnType<typeof vi.fn<EventsService['list']>>;
     listSeriesMedia: ReturnType<typeof vi.fn<EventsService['listSeriesMedia']>>;
+    listSeriesActivity: ReturnType<typeof vi.fn<EventsService['listSeriesActivity']>>;
     addSeriesMedia: ReturnType<typeof vi.fn<EventsService['addSeriesMedia']>>;
     updateSeriesMedia: ReturnType<typeof vi.fn<EventsService['updateSeriesMedia']>>;
     seriesMediaPreviewData: ReturnType<typeof vi.fn<EventsService['seriesMediaPreviewData']>>;
+    removeSeriesMedia: ReturnType<typeof vi.fn<EventsService['removeSeriesMedia']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   const capabilities = new Set(['EVENTS_READ', 'EVENTS_MEDIA_MANAGE']);
@@ -40,9 +42,11 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       recurrencePreview: vi.fn<EventsService['recurrencePreview']>(() => of([])),
       list: vi.fn<EventsService['list']>((() => of([] as EventRecord[])) as EventsService['list']),
       listSeriesMedia: vi.fn<EventsService['listSeriesMedia']>(() => of([])),
+      listSeriesActivity: vi.fn<EventsService['listSeriesActivity']>(() => of([])),
       addSeriesMedia: vi.fn<EventsService['addSeriesMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
       updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), ...request, display_order: request.display_order ?? 0 })),
       seriesMediaPreviewData: vi.fn<EventsService['seriesMediaPreviewData']>(() => of(new ArrayBuffer(4))),
+      removeSeriesMedia: vi.fn<EventsService['removeSeriesMedia']>(() => of(undefined)),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
@@ -179,5 +183,36 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     page.moveMedia(media(2), 'down');
     expect(page.media().map(item => item.id)).toEqual([1, 2, 3]);
     expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('loads Series history lazily and keeps the Series activity endpoint distinct', () => {
+    const page = fixture.componentInstance;
+    expect(events.listSeriesActivity).not.toHaveBeenCalled();
+    events.listSeriesActivity.mockReturnValue(of([{
+      id: 81, action: 'EVENT_UPDATED', entity_type: 'EventMedia', operation: 'added',
+      occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace',
+      media: { title: 'Series film', filename: '', media_kind: 'VIDEO', purpose: 'GALLERY', source_type: 'EXTERNAL', external_provider: 'VIMEO', access_mode: 'STAFF_ONLY', display_order: 0 },
+      previous_media: null, changes: {},
+    }]));
+    page.selectTab('activity');
+    expect(events.listSeriesActivity).toHaveBeenCalledWith(9);
+    expect(page.activityTimeline()[0].title).toBe('Gallery media added');
+    expect(page.activityTimeline()[0].target).toBe('Series film · Video');
+  });
+
+  it('removes series media through the existing API and refreshes history when opened', () => {
+    const page = fixture.componentInstance;
+    const item = media(60);
+    page.series.set({ id: 9, is_active: true } as EventSeries);
+    page.media.set([item]);
+    page.requestMediaRemoval(item.id);
+    expect(page.confirmedMedia()?.id).toBe(item.id);
+    page.confirmMediaRemoval();
+    expect(events.removeSeriesMedia).toHaveBeenCalledWith(9, item.id);
+    expect(page.media()).toEqual([]);
+    expect(page.confirmMediaId()).toBeNull();
+    expect(toast.success).toHaveBeenCalledWith('Media removed', expect.stringContaining('no longer part'));
+    page.selectTab('activity');
+    expect(events.listSeriesActivity).toHaveBeenCalledWith(9);
   });
 });

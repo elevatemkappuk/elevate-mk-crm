@@ -52,11 +52,11 @@ The detail workflow currently provides:
 - a compact permission-aware Actions menu and yellow Edit event action;
 - separate loading, empty, permission-denied and retry states for protected
   media and audit activity requests;
-- the shared `AuditTimelineComponent` for Event activity, with newest-first
-  date grouping, semantic markers, actor/timestamp presentation and safe
-  primitive before/after changes. Event action labels remain mapped in the
-  Event detail container; the shared component does not contain domain or
-  authorization logic;
+- the shared `AuditTimelineComponent` for Event and Event Series activity,
+  with newest-first date grouping, semantic markers, actor/timestamp
+  presentation and safe before/after changes. Domain labels and projection
+  rules live in `events-activity-presentation.ts`; the generic timeline does
+  not contain Events business or authorization logic;
 
 - publish/unpublish, cancel, postpone, archive, and restore confirmations;
 - eligible never-published draft deletion with the API confirmation text;
@@ -107,6 +107,45 @@ remains outstanding.
 
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
+
+### Event and Event Series activity history (2026-12-03)
+
+**Implemented / source-inspected; automated tests not executed.** Event activity
+is loaded when its tab is opened and invalidated after successful media add,
+edit, reorder, and removal. Event Series now has a dedicated Activity history
+tab using the additive `/event-series/{id}/activity/` API contract; it displays
+Series and Series-owned media history only, not generated-occurrence history.
+Opening a stale tab fetches fresh rows without a full-page reload. Request
+versions and capability-state checks prevent late activity responses from
+repopulating state after access loss.
+
+The Events adapter maps audited media operations to human-readable labels,
+semantic shared-timeline icons/colours, safe target names/types and approved
+field deltas. It uses only fields in the API projection; missing legacy media
+snapshots are not reconstructed from current state. The generic shared timeline
+and People Audit History presentation are unchanged. Media preview, playback,
+and download are not shown as operational activity.
+
+Focused specs cover Event/Series mapping, lazy loading, media removal refresh,
+and authorization-sensitive screen behavior. They are **implemented but not
+executed**. Browser UAT for historical records and newly generated media events
+remains required during final hardening.
+
+Access-control checklist: **Implemented** — least-privilege UI visibility and
+backend-authoritative session capability enforcement are preserved; each API
+read rechecks access and parent ownership; late responses are invalidated on
+access loss; the adapter renders only fields explicitly projected by the API.
+No frontend bypass, superuser exception, or privileged mutation is introduced.
+**Unverified** — executed functional authorization/revocation regression and
+runtime confirmation remain deferred to final hardening. **Not applicable** —
+the CRM presentation does not authorize or persist audit operations; privileged
+operation audit is owned by the API/Admin service layer. Source: Event/Series
+detail components, `events-activity-presentation.ts`, and the API
+[`EVENTS.md`](../../elevate-mk-api/docs/EVENTS.md#media-audit-activity-projection-2026-12-03).
+
+Validation on 2026-12-03: application and spec TypeScript checks passed and the
+Angular production build completed (existing component stylesheet budget
+warnings remain). Frontend automated specs were not executed.
 
 ## Scope limits
 

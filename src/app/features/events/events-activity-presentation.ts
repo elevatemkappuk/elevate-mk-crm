@@ -1,0 +1,141 @@
+import { EventActivity } from '../../core/events/events.types';
+import { formatAuditValue } from '../../shared/ui/audit-presentation';
+import { AuditTimelineChange, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
+
+type ParentKind = 'event' | 'series';
+
+const MEDIA_FIELDS: Readonly<Record<string, string>> = {
+  title: 'Title', caption: 'Caption', access_mode: 'Access level', display_order: 'Gallery position',
+  alternative_text: 'Alternative text', cover: 'Cover image',
+};
+const PARENT_FIELDS: Readonly<Record<string, string>> = {
+  name: 'Name', title: 'Title', short_description: 'Short description', format: 'Format',
+  start_at: 'Start date', end_at: 'End date', timezone: 'Timezone', location_name: 'Location',
+  visibility: 'Visibility', status: 'Status', publication_status: 'Publication status',
+  is_archived: 'Archived', first_published_at: 'First published', publication_at: 'Scheduled publication',
+  first_start_at: 'First occurrence', default_duration_minutes: 'Duration', generation_mode: 'Generation mode',
+  generation_until: 'Generation until', rolling_horizon_days: 'Rolling horizon', is_active: 'Active',
+  category: 'Category', venue: 'Venue',
+};
+
+const ICON = {
+  plus: 'M12 3v18M3 12h18',
+  pencil: 'm14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2',
+  check: 'M5 12 9 16 19 6',
+  trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3',
+  replace: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
+  access: 'M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3',
+  reorder: 'M4 8h15m0 0-4-4m4 4-4 4M20 16H5m0 0 4 4m-4-4 4-4',
+  clock: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2',
+  archive: 'M4 7h16v13H4zM8 7V4h8v3',
+  restore: 'M4 12a8 8 0 1 0 2.3-5.6M4 5v5h5',
+  cancel: 'M6 6l12 12M18 6 6 18',
+};
+
+export function eventActivityTimeline(entry: EventActivity, parent: ParentKind): AuditTimelineEvent {
+  const isMedia = entry.entity_type === 'EventMedia';
+  const title = isMedia ? mediaTitle(entry) : parentTitle(entry, parent);
+  return {
+    id: entry.id,
+    event_type: entry.action,
+    title,
+    occurred_at: entry.occurred_at,
+    actor: entry.actor_name || 'System',
+    ...(isMedia && entry.media ? { target: mediaTarget(entry) } : {}),
+    changes: projectChanges(entry.changes, isMedia),
+    icon_path: isMedia ? mediaIcon(entry.operation) : eventIcon(entry.action),
+    tone: isMedia ? mediaTone(entry.operation) : eventTone(entry.action),
+  };
+}
+
+export function eventActivityActionLabel(action: string): string {
+  return ({
+    EVENT_CREATED: 'Event created', EVENT_UPDATED: 'Event updated', EVENT_PUBLISHED: 'Event published',
+    EVENT_UNPUBLISHED: 'Event unpublished', EVENT_CANCELLED: 'Event cancelled', EVENT_POSTPONED: 'Event postponed',
+    EVENT_ARCHIVED: 'Event archived', EVENT_RESTORED: 'Event restored', EVENT_DELETED: 'Event deleted',
+    EVENT_PUBLICATION_SCHEDULED: 'Event publication scheduled', EVENT_PUBLICATION_CANCELLED: 'Event publication schedule cancelled',
+  } as Record<string, string>)[action] ?? 'Event activity recorded';
+}
+
+function parentTitle(entry: EventActivity, parent: ParentKind): string {
+  if (parent === 'series') {
+    if (entry.operation === 'series_created') return 'Event Series created';
+    if (entry.action === 'EVENT_UPDATED' || entry.operation === 'series_updated') return 'Event Series updated';
+    return 'Event Series activity recorded';
+  }
+  return eventActivityActionLabel(entry.action);
+}
+
+function mediaTitle(entry: EventActivity): string {
+  const purpose = entry.media?.purpose;
+  switch (entry.operation) {
+    case 'added': return purpose === 'COVER' ? 'Cover image added' : purpose === 'RESOURCE' ? 'Resource added' : purpose === 'GALLERY' ? 'Gallery media added' : 'Media added';
+    case 'cover_replaced': return 'Cover image replaced';
+    case 'access_level_changed': return purpose === 'RESOURCE' ? 'Resource access level changed' : 'Media access level changed';
+    case 'reordered': return 'Gallery order updated';
+    case 'removed': return purpose === 'COVER' ? 'Cover image removed' : purpose === 'RESOURCE' ? 'Resource removed' : purpose === 'GALLERY' ? 'Gallery media removed' : 'Media removed';
+    case 'details_updated': return purpose === 'RESOURCE' ? 'Resource details updated' : 'Media details updated';
+    default: return 'Media activity recorded';
+  }
+}
+
+function mediaTarget(entry: EventActivity): string {
+  const media = entry.media;
+  if (!media) return '';
+  const name = media.title.trim() || media.filename.trim() || (media.external_provider ? `${media.external_provider} video` : media.media_kind === 'DOCUMENT' ? 'Document' : 'Media item');
+  const kind = media.media_kind === 'IMAGE' ? 'Image' : media.media_kind === 'VIDEO' ? 'Video' : media.media_kind === 'DOCUMENT' ? 'Document' : '';
+  return kind ? `${name} · ${kind}` : name;
+}
+
+function projectChanges(value: Record<string, unknown>, isMedia: boolean): AuditTimelineChange[] {
+  const allowed = isMedia ? MEDIA_FIELDS : PARENT_FIELDS;
+  return Object.entries(value ?? {}).flatMap(([field, raw]) => {
+    const label = allowed[field];
+    if (!label || !raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+    const change = raw as Record<string, unknown>;
+    if (change['updated'] === true) return [{ label, to: 'Updated' }];
+    const from = safeValue(change['from'], field);
+    const to = safeValue(change['to'], field);
+    return from === undefined && to === undefined ? [] : [{ label, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }];
+  });
+}
+
+function safeValue(value: unknown, field: string): string | undefined {
+  if (!(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null)) return undefined;
+  if (field === 'display_order' && typeof value === 'number') return String(value + 1);
+  return formatAuditValue(value);
+}
+
+function mediaIcon(operation?: string | null): string {
+  if (operation === 'added') return ICON.plus;
+  if (operation === 'cover_replaced') return ICON.replace;
+  if (operation === 'access_level_changed') return ICON.access;
+  if (operation === 'reordered') return ICON.reorder;
+  if (operation === 'removed') return ICON.trash;
+  if (operation === 'details_updated') return ICON.pencil;
+  return ICON.clock;
+}
+
+function mediaTone(operation?: string | null): AuditTimelineEvent['tone'] {
+  if (operation === 'added') return 'success';
+  if (operation === 'removed') return 'danger';
+  if (operation === 'cover_replaced') return 'warning';
+  return 'info';
+}
+
+function eventIcon(action: string): string {
+  if (action === 'EVENT_CREATED') return ICON.plus;
+  if (action === 'EVENT_UPDATED') return ICON.pencil;
+  if (action === 'EVENT_PUBLISHED') return ICON.check;
+  if (action.includes('CANCELLED') || action.includes('DELETED')) return ICON.cancel;
+  if (action.includes('ARCHIVED')) return ICON.archive;
+  if (action.includes('RESTORED')) return ICON.restore;
+  return ICON.clock;
+}
+
+function eventTone(action: string): AuditTimelineEvent['tone'] {
+  if (action === 'EVENT_PUBLISHED' || action.includes('CREATED') || action.includes('RESTORED')) return 'success';
+  if (action.includes('CANCELLED') || action.includes('DELETED')) return 'danger';
+  if (action.includes('SCHEDULED') || action.includes('POSTPONED') || action.includes('ARCHIVED') || action === 'EVENT_UNPUBLISHED') return 'warning';
+  return 'info';
+}

@@ -157,4 +157,24 @@ export interface PublicationSchedule {
   last_error_code: string;
 }
 
-export interface EventActivity { id: number; action: string; occurred_at: string; actor_name: string; changes: Record<string, unknown>; }
+export interface EventActivityMediaSummary {
+  title: string;
+  filename: string;
+  media_kind: 'IMAGE' | 'VIDEO' | 'DOCUMENT' | '';
+  purpose: 'COVER' | 'GALLERY' | 'RESOURCE' | '';
+  source_type: 'UPLOAD' | 'EXTERNAL' | '';
+  external_provider: 'YOUTUBE' | 'VIMEO' | '';
+  access_mode: EventMedia['access_mode'] | '';
+  display_order: number | null;
+}
+export interface EventActivity {
+  id: number;
+  action: string;
+  entity_type?: string;
+  occurred_at: string;
+  actor_name: string;
+  changes: Record<string, unknown>;
+  operation?: string | null;
+  media?: EventActivityMediaSummary | null;
+  previous_media?: EventActivityMediaSummary | null;
+}

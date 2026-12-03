@@ -10,8 +10,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
-import { formatAuditValue } from '../../shared/ui/audit-presentation';
-import { AuditTimelineChange, AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
+import { AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
@@ -23,6 +22,7 @@ import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent 
 import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
+import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
 type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
@@ -74,6 +74,9 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly confirmMediaId = signal<number | null>(null);
   readonly confirmScheduleId = signal<number | null>(null);
   private requestVersion = 0;
+  private activityRequestVersion = 0;
+  private activityInFlight = false;
+  private activityStale = true;
   private mediaDownloadVersion = 0;
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
@@ -115,6 +118,10 @@ export class EventDetailPageComponent implements OnDestroy {
         this.mediaDownloadVersion++;
         if (this.schedules().length) this.schedules.set([]);
         if (this.activity().length) this.activity.set([]);
+        this.activityRequestVersion++;
+        this.activityInFlight = false;
+        this.activityStale = true;
+        this.activityState.set('loading');
         if (Object.keys(this.mediaDrafts()).length) this.mediaDrafts.set({});
         this.clearSelectedFile();
         this.previewMedia.set(null);
@@ -137,14 +144,15 @@ export class EventDetailPageComponent implements OnDestroy {
     }
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
     const requestVersion = ++this.requestVersion;
+    this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set(event); this.loading.set(false); this.loadMedia(); this.loadSchedules(); this.loadActivity(); },
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set(event); this.loading.set(false); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
       error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
   }
 
-  selectTab(tab: DetailTab): void { this.activeTab.set(tab); }
+  selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
     if (item.external_provider === 'YOUTUBE') return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.external_video_id)}?rel=0`;
@@ -200,6 +208,7 @@ export class EventDetailPageComponent implements OnDestroy {
       next: () => {
         if (requestVersion !== this.requestVersion || !this.canManageMedia() || this.access.status() !== 'ready') { this.mediaBusyId.set(null); return; }
         this.applyGalleryOrder(ordered, index, target);
+        this.markActivityStale();
         this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: media => {
             if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.media.set(media);
@@ -257,46 +266,30 @@ export class EventDetailPageComponent implements OnDestroy {
       error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
     });
   }
-  loadActivity(): void { const version = this.requestVersion; this.activityState.set('loading'); this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: activity => { if (version !== this.requestVersion || !this.canRead()) return; this.activity.set(activity); this.activityState.set('success'); }, error: () => this.activityState.set('error') }); }
-  activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
-  eventActivityTimeline(): AuditTimelineEvent[] {
-    return this.activity().map(entry => ({
-      id: entry.id,
-      event_type: entry.action,
-      title: this.eventActivityLabel(entry.action),
-      occurred_at: entry.occurred_at,
-      actor: entry.actor_name || 'System',
-      changes: this.eventActivityChanges(entry.changes),
-      icon_path: this.eventActivityIcon(entry.action),
-      tone: this.eventActivityTone(entry.action),
-    }));
-  }
-  eventActivityLabel(action: string): string {
-    return ({
-      EVENT_CREATED: 'Event created', EVENT_UPDATED: 'Event updated', EVENT_PUBLISHED: 'Event published',
-      EVENT_UNPUBLISHED: 'Event unpublished', EVENT_CANCELLED: 'Event cancelled', EVENT_POSTPONED: 'Event postponed',
-      EVENT_ARCHIVED: 'Event archived', EVENT_RESTORED: 'Event restored', EVENT_DELETED: 'Event deleted',
-      EVENT_PUBLICATION_SCHEDULED: 'Event publication scheduled', EVENT_PUBLICATION_CANCELLED: 'Event publication schedule cancelled',
-    } as Record<string, string>)[action] ?? 'Event activity recorded';
-  }
-  private eventActivityChanges(changes: Record<string, unknown>): AuditTimelineChange[] {
-    return Object.entries(changes ?? {}).flatMap(([field, value]) => {
-      if (this.isRedundantEventMetadata(field)) return [];
-      if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        const formatted = this.safeAuditValue(value);
-        return formatted === undefined ? [] : [{ label: this.eventFieldLabel(field), to: formatted }];
-      }
-      const candidate = value as Record<string, unknown>;
-      const from = this.safeAuditValue(candidate['from']);
-      const to = this.safeAuditValue(candidate['to']);
-      return from === undefined && to === undefined ? [] : [{ label: this.eventFieldLabel(field), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }];
+  loadActivity(): void {
+    if (!this.canRead() || this.activityInFlight) return;
+    const version = this.requestVersion;
+    const activityVersion = ++this.activityRequestVersion;
+    this.activityInFlight = true;
+    this.activityState.set('loading');
+    this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: activity => {
+        if (activityVersion !== this.activityRequestVersion) return;
+        this.activityInFlight = false;
+        if (version !== this.requestVersion || !this.canRead()) return;
+        this.activity.set(activity); this.activityState.set('success'); this.activityStale = false;
+      },
+      error: () => { if (version === this.requestVersion && activityVersion === this.activityRequestVersion) { this.activityInFlight = false; this.activityState.set('error'); } },
     });
   }
-  private isRedundantEventMetadata(field: string): boolean { return ['transition', 'event_transition'].includes(field.trim().toLowerCase()); }
-  private safeAuditValue(value: unknown): string | undefined { return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null ? formatAuditValue(value) : undefined; }
-  private eventFieldLabel(field: string): string { return field.replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase()); }
-  private eventActivityIcon(action: string): string { if (action === 'EVENT_CREATED') return 'M12 3v18M3 12h18'; if (action === 'EVENT_UPDATED') return 'm14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2'; if (action === 'EVENT_PUBLISHED') return 'M5 12 9 16 19 6'; if (action.includes('CANCELLED') || action.includes('DELETED')) return 'M6 6l12 12M18 6 6 18'; if (action.includes('ARCHIVED')) return 'M4 7h16v13H4zM8 7V4h8v3'; if (action.includes('RESTORED')) return 'M4 12a8 8 0 1 0 2.3-5.6M4 5v5h5'; return 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2'; }
-  private eventActivityTone(action: string): 'success' | 'warning' | 'danger' | 'info' { if (action === 'EVENT_PUBLISHED' || action.includes('CREATED') || action.includes('RESTORED')) return 'success'; if (action.includes('CANCELLED') || action.includes('DELETED')) return 'danger'; if (action.includes('SCHEDULED') || action.includes('POSTPONED') || action.includes('ARCHIVED') || action === 'EVENT_UNPUBLISHED') return 'warning'; return 'info'; }
+  private markActivityStale(): void { this.activityStale = true; if (this.activeTab() === 'activity') this.loadActivity(); }
+  activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
+  eventActivityTimeline(): AuditTimelineEvent[] {
+    return this.activity().map(entry => eventActivityTimeline(entry, 'event'));
+  }
+  eventActivityLabel(action: string): string {
+    return eventActivityActionLabel(action);
+  }
 
   requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
     this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
@@ -312,7 +305,7 @@ export class EventDetailPageComponent implements OnDestroy {
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();
       if (!mediaId) return this.finishConfirmation();
-      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
+      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'cancelSchedule') {
@@ -421,7 +414,7 @@ export class EventDetailPageComponent implements OnDestroy {
     if (sourceType === 'UPLOAD' && raw.purpose === 'COVER' && mediaKind !== 'IMAGE') { this.mediaError.set('A cover must be an uploaded image.'); return; }
     this.mediaSaving.set(true); this.mediaError.set(null);
     this.service.addMedia(this.id, { ...(sourceType === 'UPLOAD' ? { file: file ?? undefined } : {}), purpose: raw.purpose, media_kind: mediaKind, title: raw.title, caption: raw.caption, ...(mediaKind === 'IMAGE' ? { alt_text: raw.alt_text } : {}), access_mode: raw.access_mode, ...(sourceType === 'EXTERNAL' ? { external_provider: raw.external_provider, external_video_id: externalVideoId! } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.mediaSaving.set(false); this.clearSelectedFile(); this.composerPurpose.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
+      next: () => { this.mediaSaving.set(false); this.markActivityStale(); this.clearSelectedFile(); this.composerPurpose.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
       error: () => { this.mediaSaving.set(false); this.mediaError.set('The media item could not be added. Check its type, size and metadata.'); },
     });
   }
@@ -430,7 +423,7 @@ export class EventDetailPageComponent implements OnDestroy {
     if (!this.canManageMedia() || this.mediaBusyId()) return;
     const draft = this.mediaDrafts()[item.id] ?? this.toDraft(item);
     this.mediaBusyId.set(item.id);
-    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
+    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.markActivityStale(); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
   }
 
   updateDraft(id: number, field: EventMediaDraftField, value: string): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: field === 'access_mode' ? value as EventMedia['access_mode'] : value } })); }

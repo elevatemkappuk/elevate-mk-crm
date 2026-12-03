@@ -27,9 +27,9 @@ let nextDrawerId = 0;
       </div>
       <footer class="drawer-footer" [attr.inert]="discardOpen() ? '' : null"><div class="footer-content"><ng-content select="[drawerFooter]" /></div></footer>
       <div (keydown.escape)="$event.preventDefault(); $event.stopPropagation()">
-        <app-confirmation-dialog [open]="discardOpen()" title="Discard changes?"
-          message="Your unsaved details will be lost." confirmLabel="Discard changes"
-          (cancelled)="discardOpen.set(false)" (confirmed)="discard()" />
+        <app-confirmation-dialog [open]="discardOpen()" preset="unsaved-changes" title="Discard unsaved changes?"
+          message="You have unsaved changes. If you leave now, your changes will be lost."
+          (discardRequested)="discard()" (continueEditing)="discardOpen.set(false)" />
       </div>
     </dialog>
   `,

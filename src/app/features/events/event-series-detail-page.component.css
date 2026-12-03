@@ -4,6 +4,10 @@
 .crm-page-heading__description { margin: 0; }
 .back-link { justify-self: start; gap: var(--crm-space-2); padding-inline: 0; border: 0; background: transparent; }
 .back-link svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.workspace-tabs { border-bottom: 1px solid var(--crm-border); }
+.workspace-tabs ul { display: flex; flex-wrap: wrap; gap: var(--crm-space-4); margin: 0; padding: 0; list-style: none; }
+.workspace-tabs button { padding: var(--crm-space-3) var(--crm-space-1); border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--crm-text-secondary); font: inherit; font-weight: var(--crm-weight-medium); cursor: pointer; }
+.workspace-tabs button.active { border-bottom-color: var(--crm-action); color: var(--crm-text-strong); }
 .crm-actions, .preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--crm-space-3); }
 .preview-heading { justify-content: space-between; }
 .detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: 0; }
