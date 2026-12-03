@@ -41,4 +41,21 @@ describe('EventMediaWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('app-event-media-card').length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('External video');
   });
+
+  it('exposes gallery reorder controls only when explicitly authorized and forwards the selected direction', () => {
+    fixture.componentRef.setInput('media', [
+      image,
+      { ...galleryVideo, id: 3, public_id: 'media-3', display_order: 0 },
+      { ...galleryVideo, id: 4, public_id: 'media-4', display_order: 0 },
+    ]);
+    const moveEvents: Array<{ item: EventMedia; direction: 'up' | 'down' }> = [];
+    fixture.componentInstance.moveRequested.subscribe(value => moveEvents.push(value));
+    fixture.componentRef.setInput('canReorder', true);
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('app-event-media-card');
+    const laterButton = cards[0].querySelector('.reorder-actions button:nth-child(2)') as HTMLButtonElement;
+    expect(laterButton).toBeTruthy();
+    laterButton.click();
+    expect(moveEvents).toEqual([{ item: expect.objectContaining({ id: 3 }), direction: 'down' }]);
+  });
 });

@@ -14,6 +14,8 @@ import { EventMediaCardComponent } from './event-media-card.component';
 export class EventMediaWorkspaceComponent {
   readonly media = input.required<readonly EventMedia[]>();
   readonly canManage = input(false);
+  readonly canReorder = input(false);
+  readonly reorderBusy = input(false);
   readonly previewUrl = input.required<(item: EventMedia) => string | null>();
   readonly addRequested = output<EventMedia['purpose']>();
   readonly previewRequested = output<EventMedia>();

@@ -1,0 +1,79 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
+import { of, throwError } from 'rxjs';
+
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { EventsService } from '../../core/events/events.service';
+import { EventMedia, EventRecord, EventSeries } from '../../core/events/events.types';
+import { ToastService } from '../../shared/ui/toast.service';
+import { EventSeriesDetailPageComponent } from './event-series-detail-page.component';
+
+describe('EventSeriesDetailPageComponent media ordering', () => {
+  let fixture: ComponentFixture<EventSeriesDetailPageComponent>;
+  let events: {
+    listSeries: ReturnType<typeof vi.fn<EventsService['listSeries']>>;
+    recurrencePreview: ReturnType<typeof vi.fn<EventsService['recurrencePreview']>>;
+    list: ReturnType<typeof vi.fn<EventsService['list']>>;
+    listSeriesMedia: ReturnType<typeof vi.fn<EventsService['listSeriesMedia']>>;
+    updateSeriesMedia: ReturnType<typeof vi.fn<EventsService['updateSeriesMedia']>>;
+  };
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  const capabilities = new Set(['EVENTS_READ', 'EVENTS_MEDIA_MANAGE']);
+
+  const media = (id: number): EventMedia => ({
+    id, public_id: `series-media-${id}`, event: null, series: 9, purpose: 'GALLERY', media_kind: 'VIDEO',
+    source_type: 'EXTERNAL', external_provider: 'YOUTUBE', external_video_id: `video-${id}`, original_filename: '',
+    mime_type: '', file_size: null, title: '', caption: '', alt_text: '', display_order: 0,
+    access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+  });
+
+  beforeEach(async () => {
+    capabilities.clear();
+    capabilities.add('EVENTS_READ');
+    capabilities.add('EVENTS_MEDIA_MANAGE');
+    const series = { id: 9, is_active: true } as EventSeries;
+    events = {
+      listSeries: vi.fn<EventsService['listSeries']>(() => of([series])),
+      recurrencePreview: vi.fn<EventsService['recurrencePreview']>(() => of([])),
+      list: vi.fn<EventsService['list']>((() => of([] as EventRecord[])) as EventsService['list']),
+      listSeriesMedia: vi.fn<EventsService['listSeriesMedia']>(() => of([])),
+      updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
+    await TestBed.configureTestingModule({
+      imports: [EventSeriesDetailPageComponent],
+      providers: [
+        { provide: EventsService, useValue: events },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '9' } } } },
+        { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: (code: string) => capabilities.has(code) } },
+        { provide: ToastService, useValue: toast },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(EventSeriesDetailPageComponent);
+  });
+
+  it('enables only authorized series media reordering and persists the requested position', () => {
+    const page = fixture.componentInstance;
+    expect(page.canManageSeriesMedia()).toBe(true);
+    page.media.set([media(1), media(2), media(3)]);
+    page.moveMedia(media(1), 'down');
+    expect(events.updateSeriesMedia).toHaveBeenCalledWith(9, 1, { display_order: 1 });
+    expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
+    expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('does not reorder when the media capability is absent and keeps confirmed order on failure', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3)]);
+    capabilities.delete('EVENTS_MEDIA_MANAGE');
+    page.moveMedia(media(2), 'down');
+    expect(events.updateSeriesMedia).not.toHaveBeenCalled();
+
+    capabilities.add('EVENTS_MEDIA_MANAGE');
+    events.updateSeriesMedia.mockReturnValue(throwError(() => ({ status: 500 })));
+    page.moveMedia(media(2), 'down');
+    expect(page.media().map(item => item.id)).toEqual([1, 2, 3]);
+    expect(toast.error).toHaveBeenCalled();
+  });
+});

@@ -183,11 +183,22 @@ export class EventDetailPageComponent implements OnDestroy {
   closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
   private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
   moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
-    const ordered = [...this.media()].sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+    if (!this.canManageMedia() || this.mediaBusyId() !== null || item.purpose !== 'GALLERY') return;
+    const ordered = this.media().filter(value => value.purpose === 'GALLERY').sort((a, b) => a.display_order - b.display_order || a.id - b.id);
     const index = ordered.findIndex(value => value.id === item.id); const target = direction === 'up' ? index - 1 : index + 1;
-    if (index < 0 || target < 0 || target >= ordered.length || this.mediaBusyId()) return;
-    const other = ordered[target]; this.mediaBusyId.set(item.id);
-    this.service.updateMedia(this.id, item.id, { display_order: other.display_order }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => this.service.updateMedia(this.id, other.id, { display_order: item.display_order }).subscribe({ next: () => { this.mediaBusyId.set(null); this.loadMedia(); }, error: () => this.mediaBusyId.set(null) }), error: () => this.mediaBusyId.set(null) });
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    this.mediaBusyId.set(item.id);
+    this.service.updateMedia(this.id, item.id, { display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.applyGalleryOrder(ordered, index, target); this.mediaBusyId.set(null); this.toast.success('Gallery reordered', 'The new media order has been saved.'); },
+      error: () => { this.mediaBusyId.set(null); this.toast.error('Gallery order not saved', 'The media order could not be changed. Your existing order has been kept.'); },
+    });
+  }
+  private applyGalleryOrder(current: EventMedia[], from: number, to: number): void {
+    const reordered = [...current];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(to, 0, moved);
+    const positions = new Map(reordered.map((item, index) => [item.id, index]));
+    this.media.update(items => items.map(item => positions.has(item.id) ? { ...item, display_order: positions.get(item.id)! } : item));
   }
   mediaByPurpose(purpose: string): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
   loadMedia(): void {

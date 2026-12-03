@@ -37,6 +37,7 @@ export class EventSeriesDetailPageComponent {
   readonly previewError = signal(false);
   readonly loading = signal(true);
   readonly applying = signal(false);
+  readonly mediaReordering = signal(false);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
   readonly generationLimit = signal(100);
@@ -47,6 +48,7 @@ export class EventSeriesDetailPageComponent {
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
+  readonly canManageSeriesMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !!this.series()?.is_active;
 
   constructor() {
     effect(() => {
@@ -152,6 +154,29 @@ export class EventSeriesDetailPageComponent {
   }
 
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
+    if (!this.canManageSeriesMedia() || this.mediaReordering() || item.purpose !== 'GALLERY') return;
+    const ordered = this.media().filter(value => value.purpose === 'GALLERY').sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+    const index = ordered.findIndex(value => value.id === item.id);
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    this.mediaReordering.set(true);
+    this.service.updateSeriesMedia(this.id, item.id, { display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        const reordered = [...ordered];
+        const [moved] = reordered.splice(index, 1);
+        reordered.splice(target, 0, moved);
+        const positions = new Map(reordered.map((mediaItem, position) => [mediaItem.id, position]));
+        this.media.update(items => items.map(mediaItem => positions.has(mediaItem.id) ? { ...mediaItem, display_order: positions.get(mediaItem.id)! } : mediaItem));
+        this.mediaReordering.set(false);
+        this.toast.success('Gallery reordered', 'The new media order has been saved.');
+      },
+      error: () => {
+        this.mediaReordering.set(false);
+        this.toast.error('Gallery order not saved', 'The media order could not be changed. Your existing order has been kept.');
+      },
+    });
+  }
   closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
   private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
 }

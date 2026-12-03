@@ -64,7 +64,9 @@ The detail workflow currently provides:
   failed schedules, using a client-generated idempotency key;
 - event media listing, upload or YouTube/Vimeo reference creation, and removal;
 - user-facing media metadata editing for title, caption, alternative text and
-  access level; series media remains preview-oriented in the current workspace.
+  access level; Event and Event Series gallery ordering is now available to
+  staff with the media-management capability. Series media remains
+  preview-oriented for unrelated management actions.
 
 These client checks only control presentation. The API session and capability
 boundary remains authoritative.
@@ -125,6 +127,30 @@ The current CRM reference does not currently provide a workflow for:
 
 Direct API calls remain subject to the API’s session and capability boundary.
 Client-side hiding must not be documented or relied upon as authorization.
+
+### Media gallery ordering
+
+**Implemented / source-inspected; validation Unverified.** Event and Event
+Series gallery cards expose earlier/later controls when the effective
+`EVENTS_MEDIA_MANAGE` capability permits media management. Series ordering is
+also limited to an active series. The series capability gate is used only for
+the reorder controls; it does not expose add, edit, or remove actions.
+Resource items have no reorder control.
+
+The client sorts gallery neighbors by `display_order` and then item ID, which
+deterministically handles legacy rows with equal order values. It sends the
+target zero-based insertion position in the existing media `PATCH` request,
+serializes reorder requests so another move cannot start while one is pending,
+and updates local positions only after the request succeeds. Success produces a
+confirmation toast. On failure, the last confirmed order is retained and an
+error toast is shown. The client filters neighbors to gallery items so covers
+and resources are not included. The authoritative request semantics and
+backend authorization are documented in the [API Events media ordering
+contract](../../elevate-mk-api/docs/EVENTS.md#media-gallery-ordering).
+
+Component specs cover the ordering cases in source, but automated tests have
+not been executed. Browser UAT, including final interaction and failure-path
+acceptance, is outstanding and remains a blocker to frontend validation.
 
 ## Verification and review evidence
 

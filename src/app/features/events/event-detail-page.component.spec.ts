@@ -1,15 +1,49 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { EventsService } from '../../core/events/events.service';
+import { EventMedia, EventMediaUpdateRequest, EventRecord } from '../../core/events/events.types';
+import { ToastService } from '../../shared/ui/toast.service';
 import { EventDetailPageComponent } from './event-detail-page.component';
 
 describe('EventDetailPageComponent', () => {
   let fixture: ComponentFixture<EventDetailPageComponent>;
+  let events: {
+    get: ReturnType<typeof vi.fn<EventsService['get']>>;
+    listMedia: ReturnType<typeof vi.fn<EventsService['listMedia']>>;
+    listSchedules: ReturnType<typeof vi.fn<EventsService['listSchedules']>>;
+    listActivity: ReturnType<typeof vi.fn<EventsService['listActivity']>>;
+    updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
+  };
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  const media = (id: number, purpose: EventMedia['purpose'] = 'GALLERY', displayOrder = 0): EventMedia => ({
+    id, public_id: `media-${id}`, event: 5, series: null, purpose, media_kind: 'IMAGE', source_type: 'UPLOAD',
+    external_provider: '', external_video_id: '', original_filename: `image-${id}.png`, mime_type: 'image/png', file_size: 1024,
+    title: '', caption: '', alt_text: '', display_order: displayOrder, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+  });
 
   beforeEach(async () => {
+    events = {
+      get: vi.fn<EventsService['get']>(() => of({ id: 5 } as EventRecord)),
+      listMedia: vi.fn<EventsService['listMedia']>(() => of([])),
+      listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
+      listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
+      updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [EventDetailPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: EventsService, useValue: events },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
+        { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } },
+        { provide: ToastService, useValue: toast },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(EventDetailPageComponent);
   });
@@ -106,5 +140,35 @@ describe('EventDetailPageComponent', () => {
     expect(page.selectedFile()).toBeNull();
     page.mediaForm.controls.media_kind.setValue('DOCUMENT');
     expect(page.mediaUploadAccept()).toBe('application/pdf');
+  });
+
+  it('moves gallery items by target position even when legacy display orders are all equal', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3), media(4, 'RESOURCE')]);
+    page.moveMedia(media(3), 'up');
+    expect(events.updateMedia).toHaveBeenCalledWith(5, 3, { display_order: 1 });
+    expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.id)).toEqual([1, 3, 2]);
+    expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.display_order)).toEqual([0, 1, 2]);
+    expect(page.media().find(item => item.id === 4)?.display_order).toBe(0);
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('does not request movement beyond either boundary or while another media operation is active', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3)]);
+    page.moveMedia(media(1), 'up');
+    page.moveMedia(media(3), 'down');
+    page.mediaBusyId.set(2);
+    page.moveMedia(media(2), 'down');
+    expect(events.updateMedia).not.toHaveBeenCalled();
+  });
+
+  it('keeps the confirmed order and shows an error toast when the reorder request fails', () => {
+    const page = fixture.componentInstance;
+    page.media.set([media(1), media(2), media(3)]);
+    events.updateMedia.mockReturnValue(throwError(() => ({ status: 500 })));
+    page.moveMedia(media(3), 'up');
+    expect(page.media().map(item => item.id)).toEqual([1, 2, 3]);
+    expect(toast.error).toHaveBeenCalled();
   });
 });
