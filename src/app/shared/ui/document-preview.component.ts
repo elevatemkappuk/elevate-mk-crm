@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ViewChild, input, isDevMode, output, signal } from '@angular/core';
-import { GlobalWorkerOptions, TextLayer, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
+import { AfterViewInit, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ViewChild, inject, input, isDevMode, output, signal } from '@angular/core';
+import { type PDFDocumentLoadingTask, type PDFDocumentProxy, type PDFPageProxy, type RenderTask, type TextLayer } from 'pdfjs-dist';
+import { DOCUMENT_PREVIEW_PDF_ENGINE } from './document-preview-pdf-engine';
 
 export type DocumentPreviewLoader = (signal: AbortSignal) => Promise<ArrayBuffer>;
 type PreviewPhase = 'worker-setup' | 'retrieve' | 'load-document' | 'get-page' | 'render-page';
@@ -12,6 +13,7 @@ type PreviewPhase = 'worker-setup' | 'retrieve' | 'load-document' | 'get-page' |
   styleUrl: './document-preview.component.css',
 })
 export class DocumentPreviewComponent implements AfterViewInit, OnChanges, OnDestroy {
+  private readonly pdfEngine = inject(DOCUMENT_PREVIEW_PDF_ENGINE);
   readonly url = input.required<string | null>();
   readonly loadData = input<DocumentPreviewLoader | null>(null);
   readonly failed = output<void>();
@@ -72,12 +74,12 @@ export class DocumentPreviewComponent implements AfterViewInit, OnChanges, OnDes
     try {
       // Resolve from the application base rather than the current route. A
       // relative value would become `/events/pdfjs/...` on Event detail URLs.
-      GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.mjs', document.baseURI).toString();
+      this.pdfEngine.setWorkerSource(new URL('pdfjs/pdf.worker.min.mjs', document.baseURI).toString());
       phase = 'retrieve';
       const data = await loader(retrieval.signal);
       if (token !== this.loadToken) return;
       phase = 'load-document';
-      this.loadingTask = getDocument({ data, enableXfa: false, useWorkerFetch: false });
+      this.loadingTask = this.pdfEngine.getDocument({ data, enableXfa: false, useWorkerFetch: false });
       const loaded = await this.loadingTask.promise;
       if (token !== this.loadToken) { await loaded.cleanup(); return; }
       this.documentProxy = loaded; this.totalPages.set(loaded.numPages); this.loading.set(false);
@@ -160,7 +162,7 @@ export class DocumentPreviewComponent implements AfterViewInit, OnChanges, OnDes
         task.promise,
         page.getTextContent().then(textContent => {
           if (!current()) return;
-          textLayer = new TextLayer({ textContentSource: textContent, container: textLayerContainer, viewport });
+          textLayer = this.pdfEngine.createTextLayer({ textContentSource: textContent, container: textLayerContainer, viewport });
           this.textLayerTask = textLayer;
           return textLayer.render();
         }),
