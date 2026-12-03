@@ -1,0 +1,14 @@
+:host { display:block; min-width:0; }
+.media-composer-form { display:grid; gap:var(--crm-space-4); min-width:0; }
+.media-upload-area { display:grid; align-content:center; min-height:10rem; gap:var(--crm-space-3); padding:var(--crm-space-4); border:1px dashed var(--crm-control-border); border-radius:var(--crm-radius-lg); background:var(--crm-surface-subtle); }
+.media-upload-area__label { display:grid; justify-items:center; gap:var(--crm-space-2); text-align:center; cursor:pointer; }
+.media-upload-area__label svg { width:2rem; height:2rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.optional-label { color:var(--crm-text-muted); font-size:var(--crm-font-sm); font-weight:var(--crm-weight-normal); }
+.provider-summary { display:flex; align-items:center; gap:var(--crm-space-3); min-width:0; padding:var(--crm-space-3); border:1px solid var(--crm-border); border-radius:var(--crm-radius-md); background:var(--crm-surface-subtle); }
+.provider-summary__icon { display:grid; flex:0 0 2.5rem; width:2.5rem; height:2.5rem; place-items:center; border-radius:var(--crm-radius-sm); background:var(--crm-surface); color:var(--crm-action); }
+.provider-summary__icon[data-provider='YOUTUBE'] { color:var(--crm-error); }
+.provider-summary__icon svg { width:1.5rem; height:1.5rem; fill:currentColor; }
+.provider-summary > span:last-child { display:grid; gap:var(--crm-space-1); min-width:0; }
+.provider-summary strong { color:var(--crm-text-strong); font-size:var(--crm-font-sm); }
+.provider-summary small { color:var(--crm-text-secondary); line-height:var(--crm-leading); }
+@media (max-width:480px) { .provider-summary { align-items:flex-start; } }

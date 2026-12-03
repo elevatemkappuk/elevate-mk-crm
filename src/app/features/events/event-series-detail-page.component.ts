@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 
@@ -12,20 +13,23 @@ import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer.component';
 import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
+import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, EventMediaWorkspaceComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })
 export class EventSeriesDetailPageComponent {
   private readonly service = inject(EventsService);
   private readonly route = inject(ActivatedRoute);
+  private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(StaffAccessService);
@@ -44,6 +48,11 @@ export class EventSeriesDetailPageComponent {
   readonly applying = signal(false);
   readonly mediaReordering = signal(false);
   readonly mediaDownloadingId = signal<number | null>(null);
+  readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
+  readonly selectedFile = signal<File | null>(null);
+  readonly selectedFilePreviewUrl = signal<string | null>(null);
+  readonly mediaSaving = signal(false);
+  readonly mediaComposerError = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
   readonly generationLimit = signal(100);
@@ -52,6 +61,14 @@ export class EventSeriesDetailPageComponent {
   private readonly pdfRequests = new Set<AbortController>();
   private requestVersion = 0;
   private mediaDownloadVersion = 0;
+
+  readonly mediaForm = this.fb.nonNullable.group({
+    source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],
+    purpose: ['GALLERY' as 'GALLERY'],
+    media_kind: ['IMAGE' as 'IMAGE' | 'VIDEO'],
+    title: [''], caption: [''], alt_text: [''], access_mode: ['STAFF_ONLY' as EventMedia['access_mode']],
+    external_provider: ['YOUTUBE'], external_video_id: [''],
+  });
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
@@ -68,6 +85,7 @@ export class EventSeriesDetailPageComponent {
         if (this.generatedEvents().length) this.generatedEvents.set([]);
         if (this.media().length) this.media.set([]);
         this.mediaDrafts.set({}); this.editingMedia.set(null); this.mediaEditingBusyId.set(null);
+        this.composerPurpose.set(null); this.clearSelectedFile(); this.mediaSaving.set(false);
         this.mediaDownloadingId.set(null);
         this.mediaDownloadVersion++;
         this.previewMedia.set(null); this.previewError.set(false);
@@ -77,7 +95,7 @@ export class EventSeriesDetailPageComponent {
         this.error.set(ready ? 'You do not have permission to view this Event Series.' : null);
       });
     });
-    this.destroyRef.onDestroy(() => { this.cancelPdfRequests(); this.pdfLoaders.clear(); });
+    this.destroyRef.onDestroy(() => { this.cancelPdfRequests(); this.pdfLoaders.clear(); this.clearSelectedFile(); });
     this.load();
   }
 
@@ -165,6 +183,67 @@ export class EventSeriesDetailPageComponent {
   }
 
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  openMediaComposer(purpose: EventMedia['purpose']): void {
+    if (purpose !== 'GALLERY' || !this.canManageSeriesMedia()) return;
+    this.clearSelectedFile(); this.mediaComposerError.set(null); this.composerPurpose.set(purpose);
+    this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' });
+    this.updateExternalVideoValidation();
+  }
+  closeMediaComposer(): void { if (!this.mediaSaving()) { this.composerPurpose.set(null); this.clearSelectedFile(); } }
+  mediaSourceChanged(source: 'UPLOAD' | 'EXTERNAL'): void {
+    this.clearSelectedFile(); this.mediaForm.controls.source_type.setValue(source);
+    if (source === 'EXTERNAL') {
+      this.mediaForm.controls.media_kind.setValue('VIDEO');
+      if (!['YOUTUBE', 'VIMEO'].includes(this.mediaForm.controls.external_provider.value)) this.mediaForm.controls.external_provider.setValue('YOUTUBE');
+    }
+    else { this.mediaForm.controls.media_kind.setValue('IMAGE'); this.mediaForm.controls.external_provider.setValue(''); this.mediaForm.controls.external_video_id.setValue(''); }
+    this.mediaComposerError.set(null); this.updateExternalVideoValidation();
+  }
+  mediaKindChanged(kind: EventMedia['media_kind']): void {
+    this.clearSelectedFile(); this.mediaForm.controls.media_kind.setValue(kind as 'IMAGE' | 'VIDEO');
+    this.mediaForm.controls.external_provider.setValue(''); this.mediaForm.controls.external_video_id.setValue('');
+    this.mediaComposerError.set(null); this.updateExternalVideoValidation();
+  }
+  mediaProviderChanged(provider: 'YOUTUBE' | 'VIMEO'): void {
+    this.mediaForm.controls.external_provider.setValue(provider); this.mediaForm.controls.external_video_id.setValue(''); this.updateExternalVideoValidation();
+  }
+  private updateExternalVideoValidation(): void {
+    const external = this.mediaForm.controls.source_type.value === 'EXTERNAL';
+    const reference = this.mediaForm.controls.external_video_id;
+    const provider = this.mediaForm.controls.external_provider;
+    if (external) {
+      reference.setValidators([Validators.required, control => normalizeExternalVideoReference(provider.value as 'YOUTUBE' | 'VIMEO', String(control.value ?? '')) ? null : { externalVideoReference: true }]);
+      provider.setValidators([Validators.required, Validators.pattern(/^(YOUTUBE|VIMEO)$/)]);
+    } else { reference.clearValidators(); provider.clearValidators(); }
+    reference.updateValueAndValidity({ emitEvent: false }); provider.updateValueAndValidity({ emitEvent: false });
+  }
+  normalizedExternalVideoId(): string | null { return normalizeExternalVideoReference(this.mediaForm.controls.external_provider.value as 'YOUTUBE' | 'VIMEO', this.mediaForm.controls.external_video_id.value); }
+  mediaUploadAccept(): string { return this.mediaForm.controls.media_kind.value === 'VIDEO' ? 'video/mp4' : 'image/jpeg,image/png,image/webp'; }
+  mediaUploadDescription(): string { return this.mediaForm.controls.media_kind.value === 'VIDEO' ? 'MP4 video · Videos up to 100 MB' : 'JPEG, PNG or WebP · Images up to 10 MB'; }
+  setSelectedFile(file: File | null): void {
+    this.clearSelectedFile(); this.selectedFile.set(file);
+    if (file?.type.startsWith('image/') || file?.type.startsWith('video/')) this.selectedFilePreviewUrl.set(URL.createObjectURL(file));
+  }
+  clearSelectedFile(): void { const url = this.selectedFilePreviewUrl(); if (url) URL.revokeObjectURL(url); this.selectedFilePreviewUrl.set(null); this.selectedFile.set(null); }
+  submitMedia(): void {
+    if (!this.canManageSeriesMedia() || this.mediaSaving()) return;
+    const raw = this.mediaForm.getRawValue();
+    const externalId = raw.source_type === 'EXTERNAL' ? this.normalizedExternalVideoId() : null;
+    const file = this.selectedFile();
+    if (raw.source_type === 'UPLOAD' && !file) { this.mediaComposerError.set('Choose a file to upload.'); return; }
+    if (raw.source_type === 'EXTERNAL' && !externalId) { this.mediaForm.controls.external_video_id.markAsTouched(); this.mediaForm.controls.external_video_id.updateValueAndValidity(); return; }
+    if (raw.source_type === 'EXTERNAL' && !['YOUTUBE', 'VIMEO'].includes(raw.external_provider)) { this.mediaForm.controls.external_provider.markAsTouched(); return; }
+    this.mediaSaving.set(true); this.mediaComposerError.set(null);
+    this.service.addSeriesMedia(this.id, { ...(raw.source_type === 'UPLOAD' ? { file: file ?? undefined } : {}), purpose: 'GALLERY', media_kind: raw.source_type === 'EXTERNAL' ? 'VIDEO' : raw.media_kind, title: raw.title, caption: raw.caption, ...(raw.media_kind === 'IMAGE' && raw.source_type === 'UPLOAD' ? { alt_text: raw.alt_text } : {}), access_mode: raw.access_mode, ...(raw.source_type === 'EXTERNAL' ? { external_provider: raw.external_provider, external_video_id: externalId! } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: created => {
+        if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') { this.mediaSaving.set(false); return; }
+        this.media.update(items => [...items, created]); this.mediaDrafts.update(drafts => ({ ...drafts, [created.id]: this.toMediaDraft(created) }));
+        this.mediaSaving.set(false); this.composerPurpose.set(null); this.clearSelectedFile();
+        this.toast.success(raw.source_type === 'EXTERNAL' ? 'Video added' : 'Media added');
+      },
+      error: () => { this.mediaSaving.set(false); this.mediaComposerError.set('The media item could not be added. Check its type, size and metadata.'); },
+    });
+  }
   openMediaEditor(item: EventMedia): void { if (this.canManageSeriesMedia()) this.editingMedia.set(item); }
   previewMediaFromEditor(item: EventMedia): void { if (this.mediaEditingBusyId()) return; this.editingMedia.set(null); this.openMediaPreview(item); }
   closeMediaEditor(): void { if (!this.mediaEditingBusyId()) this.editingMedia.set(null); }

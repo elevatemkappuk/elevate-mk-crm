@@ -14,13 +14,13 @@ import { formatAuditValue } from '../../shared/ui/audit-presentation';
 import { AuditTimelineChange, AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
-import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
-import { SelectedFilePreviewComponent } from '../../shared/ui/selected-file-preview.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer.component';
 import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
+import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 
@@ -29,7 +29,7 @@ type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, CrmDrawerComponent, EventMediaWorkspaceComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, SelectedFilePreviewComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -101,6 +101,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
 
   constructor() {
+    this.updateExternalVideoValidation();
     effect(() => {
       const accessReady = this.access.status() === 'ready';
       if (!accessReady || !this.canRead()) {
@@ -179,6 +180,7 @@ export class EventDetailPageComponent implements OnDestroy {
     this.clearSelectedFile();
     this.composerPurpose.set(purpose);
     this.mediaForm.reset({ source_type: purpose === 'COVER' ? 'UPLOAD' : 'UPLOAD', purpose, media_kind: purpose === 'COVER' ? 'IMAGE' : purpose === 'RESOURCE' ? 'DOCUMENT' : 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' });
+    this.updateExternalVideoValidation();
   }
   closeMediaComposer(): void { if (!this.mediaSaving()) { this.composerPurpose.set(null); this.clearSelectedFile(); } }
   openMediaEditor(item: EventMedia): void { if (this.canManageMedia()) this.editingMedia.set(item); }
@@ -347,10 +349,48 @@ export class EventDetailPageComponent implements OnDestroy {
     });
   }
 
-  fileSelected(event: Event): void { this.setSelectedFile((event.target as HTMLInputElement).files?.[0] ?? null); }
-  fileDropped(event: DragEvent): void { event.preventDefault(); this.setSelectedFile(event.dataTransfer?.files?.[0] ?? null); }
-  mediaSourceChanged(source: 'UPLOAD' | 'EXTERNAL'): void { this.mediaForm.controls.source_type.setValue(source); this.clearSelectedFile(); }
-  mediaKindChanged(kind: EventMedia['media_kind']): void { this.mediaForm.controls.media_kind.setValue(kind); this.clearSelectedFile(); }
+  mediaSourceChanged(source: 'UPLOAD' | 'EXTERNAL'): void {
+    this.clearSelectedFile();
+    this.mediaForm.controls.source_type.setValue(source);
+    if (source === 'EXTERNAL') {
+      this.mediaForm.controls.media_kind.setValue('VIDEO');
+      if (!['YOUTUBE', 'VIMEO'].includes(this.mediaForm.controls.external_provider.value)) this.mediaForm.controls.external_provider.setValue('YOUTUBE');
+    } else {
+      this.mediaForm.controls.media_kind.setValue('IMAGE');
+      this.mediaForm.controls.external_provider.setValue('');
+      this.mediaForm.controls.external_video_id.setValue('');
+    }
+    this.mediaError.set(null);
+    this.updateExternalVideoValidation();
+  }
+  mediaKindChanged(kind: EventMedia['media_kind']): void {
+    this.clearSelectedFile();
+    this.mediaForm.controls.media_kind.setValue(kind);
+    this.mediaForm.controls.external_provider.setValue('');
+    this.mediaForm.controls.external_video_id.setValue('');
+    this.mediaError.set(null);
+    this.updateExternalVideoValidation();
+  }
+  mediaProviderChanged(provider: 'YOUTUBE' | 'VIMEO'): void {
+    this.mediaForm.controls.external_provider.setValue(provider);
+    this.mediaForm.controls.external_video_id.setValue('');
+    this.updateExternalVideoValidation();
+  }
+  normalizedExternalVideoId(): string | null { return normalizeExternalVideoReference(this.mediaForm.controls.external_provider.value as 'YOUTUBE' | 'VIMEO', this.mediaForm.controls.external_video_id.value); }
+  private updateExternalVideoValidation(): void {
+    const external = this.mediaForm.controls.source_type.value === 'EXTERNAL';
+    const reference = this.mediaForm.controls.external_video_id;
+    const provider = this.mediaForm.controls.external_provider;
+    if (external) {
+      reference.setValidators([Validators.required, control => normalizeExternalVideoReference(provider.value as 'YOUTUBE' | 'VIMEO', String(control.value ?? '')) ? null : { externalVideoReference: true }]);
+      provider.setValidators([Validators.required, Validators.pattern(/^(YOUTUBE|VIMEO)$/)]);
+    } else {
+      reference.clearValidators();
+      provider.clearValidators();
+    }
+    reference.updateValueAndValidity({ emitEvent: false });
+    provider.updateValueAndValidity({ emitEvent: false });
+  }
   mediaUploadAccept(): string { const kind = this.mediaForm.controls.media_kind.value; return kind === 'VIDEO' ? 'video/mp4' : kind === 'DOCUMENT' ? 'application/pdf' : 'image/jpeg,image/png,image/webp'; }
   mediaUploadDescription(): string { const kind = this.mediaForm.controls.media_kind.value; return kind === 'VIDEO' ? 'MP4 video · Videos up to 100 MB' : kind === 'DOCUMENT' ? 'PDF document · Documents up to 100 MB' : 'JPEG, PNG or WebP · Images up to 10 MB'; }
   setSelectedFile(file: File | null): void {
@@ -372,15 +412,15 @@ export class EventDetailPageComponent implements OnDestroy {
     if (!this.canManageMedia() || this.mediaSaving()) return;
     const raw = this.mediaForm.getRawValue();
     const sourceType = raw.purpose === 'COVER' ? 'UPLOAD' : raw.source_type;
-    const mediaKind = raw.purpose === 'COVER' ? 'IMAGE' : raw.media_kind;
+    const mediaKind = raw.purpose === 'COVER' ? 'IMAGE' : sourceType === 'EXTERNAL' ? 'VIDEO' : raw.media_kind;
     const file = this.selectedFile();
+    const externalVideoId = sourceType === 'EXTERNAL' ? this.normalizedExternalVideoId() : null;
     if (sourceType === 'UPLOAD' && !file) { this.mediaError.set('Choose a file to upload.'); return; }
-    if (raw.source_type === 'EXTERNAL' && !raw.external_video_id.trim()) { this.mediaError.set('Enter a YouTube or Vimeo video reference.'); return; }
-    if (sourceType === 'EXTERNAL' && mediaKind !== 'VIDEO') { this.mediaError.set('External media must be a video.'); return; }
-    if (raw.source_type === 'EXTERNAL' && !['YOUTUBE', 'VIMEO'].includes(raw.external_provider)) { this.mediaError.set('Choose YouTube or Vimeo for an external video.'); return; }
+    if (sourceType === 'EXTERNAL' && !externalVideoId) { this.mediaForm.controls.external_video_id.markAsTouched(); this.mediaForm.controls.external_video_id.updateValueAndValidity(); return; }
+    if (sourceType === 'EXTERNAL' && !['YOUTUBE', 'VIMEO'].includes(raw.external_provider)) { this.mediaForm.controls.external_provider.markAsTouched(); return; }
     if (sourceType === 'UPLOAD' && raw.purpose === 'COVER' && mediaKind !== 'IMAGE') { this.mediaError.set('A cover must be an uploaded image.'); return; }
     this.mediaSaving.set(true); this.mediaError.set(null);
-    this.service.addMedia(this.id, { file: sourceType === 'UPLOAD' ? file ?? undefined : undefined, purpose: raw.purpose, media_kind: mediaKind, title: raw.title, caption: raw.caption, alt_text: raw.alt_text, access_mode: raw.access_mode, external_provider: raw.external_provider, external_video_id: raw.external_video_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.addMedia(this.id, { ...(sourceType === 'UPLOAD' ? { file: file ?? undefined } : {}), purpose: raw.purpose, media_kind: mediaKind, title: raw.title, caption: raw.caption, ...(mediaKind === 'IMAGE' ? { alt_text: raw.alt_text } : {}), access_mode: raw.access_mode, ...(sourceType === 'EXTERNAL' ? { external_provider: raw.external_provider, external_video_id: externalVideoId! } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.mediaSaving.set(false); this.clearSelectedFile(); this.composerPurpose.set(null); this.mediaForm.reset({ source_type: 'UPLOAD', purpose: 'GALLERY', media_kind: 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' }); this.toast.success('Media added'); this.load(); },
       error: () => { this.mediaSaving.set(false); this.mediaError.set('The media item could not be added. Check its type, size and metadata.'); },
     });

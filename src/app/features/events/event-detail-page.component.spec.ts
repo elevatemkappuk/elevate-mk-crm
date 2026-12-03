@@ -10,13 +10,14 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { EventDetailPageComponent } from './event-detail-page.component';
 
 describe('EventDetailPageComponent', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
   let fixture: ComponentFixture<EventDetailPageComponent>;
   let events: {
     get: ReturnType<typeof vi.fn<EventsService['get']>>;
     listMedia: ReturnType<typeof vi.fn<EventsService['listMedia']>>;
     listSchedules: ReturnType<typeof vi.fn<EventsService['listSchedules']>>;
     listActivity: ReturnType<typeof vi.fn<EventsService['listActivity']>>;
+    addMedia: ReturnType<typeof vi.fn<EventsService['addMedia']>>;
     updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
     mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
   };
@@ -34,6 +35,7 @@ describe('EventDetailPageComponent', () => {
       listMedia: vi.fn<EventsService['listMedia']>(() => of([])),
       listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
       listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
+      addMedia: vi.fn<EventsService['addMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
       updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
       mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
     };
@@ -52,6 +54,46 @@ describe('EventDetailPageComponent', () => {
   });
 
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
+
+  it('switches external video and upload state without carrying incompatible values into the request', () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:selected-image');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const page = fixture.componentInstance;
+    page.openMediaComposer('GALLERY');
+    page.mediaForm.patchValue({ title: 'Community talk', caption: 'Useful context', access_mode: 'PUBLIC', alt_text: 'Image-only text' });
+    page.setSelectedFile(new File(['image'], 'photo.png', { type: 'image/png' }));
+    page.mediaSourceChanged('EXTERNAL');
+    expect(page.mediaForm.controls.media_kind.value).toBe('VIDEO');
+    expect(page.selectedFile()).toBeNull();
+    page.mediaProviderChanged('YOUTUBE');
+    page.mediaForm.controls.external_video_id.setValue('https://youtu.be/abc123XYZ_0');
+    expect(page.normalizedExternalVideoId()).toBe('abc123XYZ_0');
+    page.submitMedia();
+    expect(events.addMedia).toHaveBeenCalledWith(5, expect.objectContaining({
+      purpose: 'GALLERY', media_kind: 'VIDEO', title: 'Community talk', caption: 'Useful context', access_mode: 'PUBLIC',
+      external_provider: 'YOUTUBE', external_video_id: 'abc123XYZ_0',
+    }));
+    const request = events.addMedia.mock.calls[0][1];
+    expect(request).not.toHaveProperty('file');
+    expect(request).not.toHaveProperty('alt_text');
+
+    page.mediaSourceChanged('UPLOAD');
+    expect(page.mediaForm.controls.media_kind.value).toBe('IMAGE');
+    expect(page.mediaForm.controls.external_provider.value).toBe('');
+    expect(page.mediaForm.controls.external_video_id.value).toBe('');
+    expect(page.mediaForm.controls.title.value).toBe('Community talk');
+    expect(page.mediaForm.controls.access_mode.value).toBe('PUBLIC');
+  });
+
+  it('does not submit unsupported external provider and reference combinations', () => {
+    const page = fixture.componentInstance;
+    page.openMediaComposer('GALLERY');
+    page.mediaSourceChanged('EXTERNAL');
+    page.mediaForm.controls.external_video_id.setValue('https://example.com/not-a-video');
+    page.submitMedia();
+    expect(events.addMedia).not.toHaveBeenCalled();
+    expect(page.mediaForm.controls.external_video_id.touched).toBe(true);
+  });
 
   it('downloads resource bytes through the authorized Event media access flow', () => {
     vi.useFakeTimers();

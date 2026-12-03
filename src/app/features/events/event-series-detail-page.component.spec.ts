@@ -9,13 +9,14 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { EventSeriesDetailPageComponent } from './event-series-detail-page.component';
 
 describe('EventSeriesDetailPageComponent media ordering', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
   let fixture: ComponentFixture<EventSeriesDetailPageComponent>;
   let events: {
     listSeries: ReturnType<typeof vi.fn<EventsService['listSeries']>>;
     recurrencePreview: ReturnType<typeof vi.fn<EventsService['recurrencePreview']>>;
     list: ReturnType<typeof vi.fn<EventsService['list']>>;
     listSeriesMedia: ReturnType<typeof vi.fn<EventsService['listSeriesMedia']>>;
+    addSeriesMedia: ReturnType<typeof vi.fn<EventsService['addSeriesMedia']>>;
     updateSeriesMedia: ReturnType<typeof vi.fn<EventsService['updateSeriesMedia']>>;
     seriesMediaPreviewData: ReturnType<typeof vi.fn<EventsService['seriesMediaPreviewData']>>;
   };
@@ -39,6 +40,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       recurrencePreview: vi.fn<EventsService['recurrencePreview']>(() => of([])),
       list: vi.fn<EventsService['list']>((() => of([] as EventRecord[])) as EventsService['list']),
       listSeriesMedia: vi.fn<EventsService['listSeriesMedia']>(() => of([])),
+      addSeriesMedia: vi.fn<EventsService['addSeriesMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
       updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), ...request, display_order: request.display_order ?? 0 })),
       seriesMediaPreviewData: vi.fn<EventsService['seriesMediaPreviewData']>(() => of(new ArrayBuffer(4))),
     };
@@ -66,6 +68,46 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
     expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('creates external series videos as VIDEO and omits incompatible upload and image-only values', () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:selected-series-image');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const page = fixture.componentInstance;
+    page.series.set({ id: 9, is_active: true } as EventSeries);
+    page.openMediaComposer('GALLERY');
+    page.mediaForm.patchValue({ title: 'Series recording', caption: 'Talk recording', access_mode: 'MEMBERS_ONLY', alt_text: 'Not applicable' });
+    page.setSelectedFile(new File(['image'], 'unused.png', { type: 'image/png' }));
+    page.mediaSourceChanged('EXTERNAL');
+    expect(page.mediaForm.controls.media_kind.value).toBe('VIDEO');
+    expect(page.selectedFile()).toBeNull();
+    page.mediaProviderChanged('VIMEO');
+    page.mediaForm.controls.external_video_id.setValue('https://vimeo.com/123456789');
+    page.submitMedia();
+    expect(events.addSeriesMedia).toHaveBeenCalledWith(9, expect.objectContaining({
+      purpose: 'GALLERY', media_kind: 'VIDEO', title: 'Series recording', caption: 'Talk recording', access_mode: 'MEMBERS_ONLY',
+      external_provider: 'VIMEO', external_video_id: '123456789',
+    }));
+    const request = events.addSeriesMedia.mock.calls[0][1];
+    expect(request).not.toHaveProperty('file');
+    expect(request).not.toHaveProperty('alt_text');
+    page.mediaSourceChanged('UPLOAD');
+    expect(page.mediaForm.controls.media_kind.value).toBe('IMAGE');
+    expect(page.mediaForm.controls.external_provider.value).toBe('');
+    expect(page.mediaForm.controls.external_video_id.value).toBe('');
+    expect(page.mediaForm.controls.title.value).toBe('Series recording');
+  });
+
+  it('rejects a provider and video reference mismatch without calling the API', () => {
+    const page = fixture.componentInstance;
+    page.series.set({ id: 9, is_active: true } as EventSeries);
+    page.openMediaComposer('GALLERY');
+    page.mediaSourceChanged('EXTERNAL');
+    page.mediaForm.controls.external_provider.setValue('VIMEO');
+    page.mediaForm.controls.external_video_id.setValue('https://youtube.com/watch?v=abc123XYZ_0');
+    page.submitMedia();
+    expect(events.addSeriesMedia).not.toHaveBeenCalled();
+    expect(page.mediaForm.controls.external_video_id.touched).toBe(true);
   });
 
   it('downloads series resources through the authorized series media access flow', () => {

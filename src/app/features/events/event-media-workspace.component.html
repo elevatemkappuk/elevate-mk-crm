@@ -8,7 +8,7 @@
             <h2 [id]="'media-heading-' + section.purpose">{{ section.title }} ({{ items.length }})</h2>
             <p>{{ section.purpose === 'COVER' ? 'Primary landscape image for this event.' : section.purpose === 'GALLERY' ? 'Images, videos and external media.' : 'Downloadable documents and supporting resources.' }}</p>
           </div>
-          @if (canManage()) {
+          @if (canManage() || (section.purpose === 'GALLERY' && canAddGallery())) {
             <button class="crm-button crm-button--secondary section-action" type="button" (click)="addRequested.emit($any(section.purpose))">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 @if (section.purpose === 'COVER' && items.length) { <path d="m14 5 5 5-9 9H5v-5l9-9Zm0 0 2-2 5 5-2 2" /> }

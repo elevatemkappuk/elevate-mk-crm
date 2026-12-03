@@ -47,7 +47,7 @@ export class EventsService {
   mediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
     return this.protectedMedia.load$(`${this.baseUrl}/${id}/media/${mediaId}/access/`, this.mediaPreviewUrl(id, mediaId), signal);
   }
-  addMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
+  addMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text?: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
     const body = new FormData();
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') body.append(key, value instanceof File ? value : String(value)); });
     return this.http.post<EventMedia>(`${this.baseUrl}/${id}/media/`, body);
@@ -59,7 +59,7 @@ export class EventsService {
   seriesMediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
     return this.protectedMedia.load$(`${this.seriesUrl}/${id}/media/${mediaId}/access/`, this.seriesMediaPreviewUrl(id, mediaId), signal);
   }
-  addSeriesMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
+  addSeriesMedia(id: number, values: { file?: File; purpose: string; media_kind: string; title: string; caption: string; alt_text?: string; access_mode: string; external_provider?: string; external_video_id?: string }): Observable<EventMedia> {
     const data = new FormData();
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined) data.append(key, value instanceof File ? value : String(value)); });
     return this.http.post<EventMedia>(`${this.seriesUrl}/${id}/media/`, data);
