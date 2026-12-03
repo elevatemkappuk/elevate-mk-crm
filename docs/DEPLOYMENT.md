@@ -6,17 +6,94 @@ static files with `serve`.
 
 Configure the Railway service root as `elevate-mk-crm`.
 
+## CRM testing and regression acceptance
+
+Testing standards below are **mandatory** unless marked recommended. They
+govern test quality and acceptance; the current GitHub checks and runtime
+versions are maintained in the authoritative
+[`Frontend validation` workflow](../.github/workflows/frontend-validation.yml)
+and are linked here rather than copied as a second versioned checklist.
+
+### Mandatory test isolation and async behavior
+
+- Each test initializes the state and dependencies it needs and cleans up what
+  it changes. Do not rely on another test, suite order, or a shared module
+  singleton retaining a particular value. Reset mock calls and implementations
+  when either can affect later tests.
+- Prefer an injected adapter or service for external dependencies when module
+  mocking is unreliable. Tests must inject and exercise the same exact adapter
+  instance used by the subject under test. The PDF preview provides a verified
+  example: [`DOCUMENT_PREVIEW_PDF_ENGINE`](../src/app/shared/ui/document-preview-pdf-engine.ts)
+  is injected by the Angular unit-test setup and supplied as a test provider in
+  [`document-preview.component.spec.ts`](../src/app/shared/ui/document-preview.component.spec.ts).
+- This repository's [`angular.json`](../angular.json) selects Angular's unit
+  test builder; in the current lockfile-resolved builder
+  ([`package-lock.json`](../package-lock.json)), Vitest module isolation is
+  disabled. Recheck that behavior when Angular or Vitest is upgraded. A cached
+  component import can retain the real library dependency while a later module
+  mock supplies a different instance to the spec. Prefer explicit injection so
+  the component and assertions share one instance. Do not globally enable
+  isolation just to mask test-order coupling without assessing the performance
+  and architectural consequences.
+- Avoid brittle module mocks, shared mutable module state, and prototype-level
+  stubs that can leak between tests. If a global or prototype must be changed,
+  restore it in guaranteed cleanup. Prefer a local injected seam.
+- Coordinate asynchronous work with explicit signals, deferred promises,
+  awaited operations, or the test runner's condition-based wait utilities.
+  Do not synchronize by sleeping, arbitrary timeouts, or draining guessed
+  numbers of microtasks. The PDF preview spec demonstrates deferred promises
+  that signal when a particular operation starts or completes.
+- Consume and assert on expected rejected promises (for example with an
+  awaited rejection assertion). Unhandled promise rejections are test failures;
+  do not suppress or detach a rejection to make a test pass.
+- For cancellation and overlapping requests, assert the abort/cancel signal
+  and the observable result: canceled work must not publish stale data, start
+  later processing, or be misreported as an unrelated failure. The PDF preview
+  and [protected-media revocation spec](../src/app/features/events/protected-media-revocation.spec.ts)
+  are source examples of explicit cancellation and stale-response checks.
+
+These rules apply to Angular's `@angular/build:unit-test` builder and its
+Vitest-backed specs. Set up each test through the test framework and Angular
+testing APIs; do not assume module isolation alone resets application-level
+state, mocks, globals, or pending work.
+
+### Runtime reproducibility and validation
+
+- Use the Node.js version pinned by the linked workflow locally wherever
+  practical. Follow the npm version declared by `package.json` for local
+  package-manager tooling, and report any effective local/CI runtime difference.
+  Install from the committed lockfile with `npm ci`; do not update or bypass
+  the lockfile to work around a mismatch.
+- Report operating-system and runtime differences when local results differ
+  from CI. A local pass on another OS or runtime does not establish equivalent
+  behavior. Do not claim Linux confirmation unless the applicable GitHub
+  workflow has passed.
+- **Mandatory regression sequence:** run the focused affected specs, then
+  related coverage, then the full unit suite. Repeat tests according to risk,
+  especially for shared state, cancellation, ordering, or concurrency changes.
+  Run the full suite for planned local regression acceptance, but do not require
+  repeated full-suite runs for every minor change. Run the applicable build and
+  static checks as part of the change's validation. A test that was authored or
+  inspected but not run is not executed validation.
+- Preserve meaningful regression assertions. Do not delete, relax, skip, or
+  weaken assertions or error handling merely to make a test pass; correct the
+  implementation or test setup that caused the failure.
+- **Mandatory final regression acceptance:** the applicable GitHub workflow
+  must pass against the candidate commit. Record implementation status,
+  focused-spec status, related-coverage status, full-local-suite status, and
+  GitHub CI status separately; a pass at one level does not imply a pass at
+  another. Do not bypass, skip, or weaken a required check to obtain
+  acceptance.
+
+Recommended practice: keep fixtures and test doubles small, name the event
+that releases deferred work, and assert both the expected outcome and that
+obsolete work had no effect. These practices make failures easier to diagnose
+without changing the mandatory acceptance gates.
+
 Before a branch is deployed, GitHub Actions runs the `Frontend validation`
-workflow from `.github/workflows/frontend-validation.yml`. It performs the
-following checks:
-
-1. Installs the lockfile-defined dependencies with `npm ci`.
-2. Runs the full Angular test suite with `npm test -- --watch=false`.
-3. Builds the production application with `npm run build`.
-4. Validates Playwright test discovery with `npx playwright test --list`.
-
-The workflow runs for pull requests targeting `staging` or `master`, and again
-after pushes to either branch. The branch-to-Railway mapping is:
+workflow from [`.github/workflows/frontend-validation.yml`](../.github/workflows/frontend-validation.yml).
+That workflow is authoritative for triggers, runtime setup, and checks. The
+branch-to-Railway mapping is:
 
 | Git branch | Railway frontend service |
 | --- | --- |

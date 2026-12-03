@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { EventMedia } from '../../core/events/events.types';
-import { DocumentPreviewComponent } from '../../shared/ui/document-preview.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 
 describe('MediaPreviewDialogComponent', () => {
@@ -14,7 +13,6 @@ describe('MediaPreviewDialogComponent', () => {
   };
 
   beforeEach(async () => {
-    vi.spyOn(DocumentPreviewComponent.prototype, 'loadDocument').mockResolvedValue(undefined);
     await TestBed.configureTestingModule({ imports: [MediaPreviewDialogComponent] }).compileComponents();
     fixture = TestBed.createComponent(MediaPreviewDialogComponent);
     fixture.componentRef.setInput('media', documentMedia);

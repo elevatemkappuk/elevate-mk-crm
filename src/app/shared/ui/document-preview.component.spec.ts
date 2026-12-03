@@ -1,31 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { GlobalWorkerOptions, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
+import { type PDFDocumentProxy, type PDFPageProxy, type TextLayer } from 'pdfjs-dist';
 import { vi } from 'vitest';
 import { DocumentPreviewComponent } from './document-preview.component';
+import { DOCUMENT_PREVIEW_PDF_ENGINE, type DocumentPreviewPdfEngine } from './document-preview-pdf-engine';
 
-const pdf = vi.hoisted(() => ({
-  getDocument: vi.fn(), renderText: vi.fn(), cancelText: vi.fn(),
-}));
-
-vi.mock('pdfjs-dist', () => ({
-  GlobalWorkerOptions: { workerSrc: '' },
-  getDocument: pdf.getDocument,
-  TextLayer: class {
-    render() { return pdf.renderText(); }
-    cancel() { pdf.cancelText(); }
-  },
-}));
+const pdf = {
+  setWorkerSource: vi.fn(),
+  getDocument: vi.fn(),
+  createTextLayer: vi.fn(),
+  renderText: vi.fn(),
+  cancelText: vi.fn(),
+};
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
-}
-
-async function settle() {
-  // Drain the bounded page/text/render promise chain without timers.
-  for (let index = 0; index < 10; index++) await Promise.resolve();
 }
 
 describe('DocumentPreviewComponent', () => {
@@ -40,9 +31,15 @@ describe('DocumentPreviewComponent', () => {
     // A canceled load can leave a one-shot mock response queued. Reset both
     // calls and implementations so suite ordering cannot leak PDF outcomes.
     pdf.getDocument.mockReset();
+    pdf.setWorkerSource.mockReset();
+    pdf.createTextLayer.mockReset();
     pdf.renderText.mockReset();
     pdf.cancelText.mockReset();
     pdf.renderText.mockResolvedValue(undefined);
+    pdf.createTextLayer.mockImplementation(() => ({
+      render: () => pdf.renderText(),
+      cancel: () => pdf.cancelText(),
+    }) as unknown as TextLayer);
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
     render = vi.fn().mockImplementation(() => ({ promise: Promise.resolve(), cancel: vi.fn() }));
@@ -52,17 +49,29 @@ describe('DocumentPreviewComponent', () => {
       render, getTextContent,
     } as unknown as PDFPageProxy;
     getPage = vi.fn().mockResolvedValue(page);
-    const documentProxy = { numPages: 2, getPage, cleanup: vi.fn().mockResolvedValue(undefined) } as unknown as PDFDocumentProxy;
-    pdf.getDocument.mockReturnValue({ promise: Promise.resolve(documentProxy), destroy: vi.fn().mockResolvedValue(undefined) });
-    await TestBed.configureTestingModule({ imports: [DocumentPreviewComponent] }).compileComponents();
+    pdf.getDocument.mockImplementation(() => {
+      const documentProxy = {
+        numPages: 2,
+        getPage,
+        cleanup: vi.fn().mockResolvedValue(undefined),
+      } as unknown as PDFDocumentProxy;
+      return {
+        promise: Promise.resolve(documentProxy),
+        destroy: vi.fn().mockResolvedValue(undefined),
+      };
+    });
+    await TestBed.configureTestingModule({
+      imports: [DocumentPreviewComponent],
+      providers: [{ provide: DOCUMENT_PREVIEW_PDF_ENGINE, useValue: pdf as unknown as DocumentPreviewPdfEngine }],
+    }).compileComponents();
     fixture = TestBed.createComponent(DocumentPreviewComponent);
     fixture.componentRef.setInput('url', null);
     fixture.componentRef.setInput('loadData', async () => new ArrayBuffer(4));
     fixture.detectChanges();
     await fixture.whenStable();
-    // Settle the initial unavailable-URL state deterministically before each
-    // test starts an explicit synthetic-document load.
-    await fixture.componentInstance.loadDocument(null);
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.error()).toBe('This document preview is unavailable.');
+    });
     fixture.detectChanges();
   });
 
@@ -84,18 +93,28 @@ describe('DocumentPreviewComponent', () => {
     expect(canvas.height).toBe(400);
     expect(fixture.nativeElement.querySelector('.document-scroll').hidden).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Page 1 of 2');
-    expect(GlobalWorkerOptions.workerSrc).toBe(new URL('pdfjs/pdf.worker.min.mjs', document.baseURI).toString());
+    expect(pdf.setWorkerSource).toHaveBeenCalledWith(new URL('pdfjs/pdf.worker.min.mjs', document.baseURI).toString());
   });
 
   it('discards an older page lookup after newer navigation renders', async () => {
     const firstPage = deferred<PDFPageProxy>();
-    getPage.mockReturnValueOnce(firstPage.promise);
+    const firstPageRequested = deferred<void>();
+    const secondPageRequested = deferred<void>();
+    getPage.mockImplementation((pageNumber: number) => {
+      if (pageNumber === 1) {
+        firstPageRequested.resolve();
+        return firstPage.promise;
+      }
+      secondPageRequested.resolve();
+      return Promise.resolve(page);
+    });
     const initialLoad = fixture.componentInstance.loadDocument('/synthetic-preview');
-    await settle();
+    await firstPageRequested.promise;
     fixture.componentInstance.nextPage();
-    await settle();
+    await secondPageRequested.promise;
     firstPage.resolve(page);
     await initialLoad;
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
     expect(getPage.mock.calls.map(call => call[0])).toEqual([1, 2]);
     expect(render).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.error()).toBeNull();
@@ -104,16 +123,33 @@ describe('DocumentPreviewComponent', () => {
   it('observes canvas cancellation immediately and discards stale text', async () => {
     const firstText = deferred<Awaited<ReturnType<PDFPageProxy['getTextContent']>>>();
     const canvasWork = deferred<void>();
+    const firstTextRequested = deferred<void>();
+    const firstCanvasStarted = deferred<void>();
+    const secondPageRequested = deferred<void>();
+    const secondCanvasFinished = deferred<void>();
     const cancel = vi.fn(() => canvasWork.reject(Object.assign(new Error('cancelled'), { name: 'RenderingCancelledException' })));
-    getTextContent.mockReturnValueOnce(firstText.promise);
-    render.mockReturnValueOnce({ promise: canvasWork.promise, cancel });
+    getTextContent.mockImplementationOnce(() => {
+      firstTextRequested.resolve();
+      return firstText.promise;
+    });
+    getPage.mockImplementation((pageNumber: number) => {
+      if (pageNumber === 2) secondPageRequested.resolve();
+      return Promise.resolve(page);
+    });
+    render.mockImplementationOnce(() => {
+      firstCanvasStarted.resolve();
+      return { promise: canvasWork.promise, cancel };
+    }).mockImplementation(() => {
+      secondCanvasFinished.resolve();
+      return { promise: Promise.resolve(), cancel: vi.fn() };
+    });
     const initialLoad = fixture.componentInstance.loadDocument('/synthetic-preview');
-    await settle();
+    await Promise.all([firstTextRequested.promise, firstCanvasStarted.promise]);
     fixture.componentInstance.nextPage();
-    await settle();
+    await secondPageRequested.promise;
     firstText.resolve({ items: [], styles: {}, lang: null });
+    await secondCanvasFinished.promise;
     await initialLoad;
-    await settle();
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(pdf.renderText).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.error()).toBeNull();
@@ -122,9 +158,13 @@ describe('DocumentPreviewComponent', () => {
 
   it('cancels active text work when destroyed without reporting cancellation as failure', async () => {
     const textWork = deferred<void>();
-    pdf.renderText.mockReturnValueOnce(textWork.promise);
+    const textRenderStarted = deferred<void>();
+    pdf.renderText.mockImplementationOnce(() => {
+      textRenderStarted.resolve();
+      return textWork.promise;
+    });
     const initialLoad = fixture.componentInstance.loadDocument('/synthetic-preview');
-    await settle();
+    await textRenderStarted.promise;
     fixture.componentInstance.ngOnDestroy();
     expect(pdf.cancelText).toHaveBeenCalledTimes(1);
     textWork.reject(Object.assign(new Error('cancelled'), { name: 'AbortException' }));
@@ -135,9 +175,13 @@ describe('DocumentPreviewComponent', () => {
 
   it('does not start rendering when a pending page arrives after destruction', async () => {
     const firstPage = deferred<PDFPageProxy>();
-    getPage.mockReturnValueOnce(firstPage.promise);
+    const firstPageRequested = deferred<void>();
+    getPage.mockImplementationOnce(() => {
+      firstPageRequested.resolve();
+      return firstPage.promise;
+    });
     const initialLoad = fixture.componentInstance.loadDocument('/synthetic-preview');
-    await settle();
+    await firstPageRequested.promise;
     fixture.componentInstance.ngOnDestroy();
     firstPage.resolve(page);
     await initialLoad;
@@ -150,13 +194,20 @@ describe('DocumentPreviewComponent', () => {
       promise: Promise.reject({ name: 'ResponseException', status: 503 }),
       destroy: vi.fn().mockResolvedValue(undefined),
     });
-    fixture.componentRef.setInput('url', '/synthetic-preview');
-    fixture.detectChanges();
-    await settle();
-    expect(fixture.componentInstance.error()).toBeTruthy();
+    await fixture.componentInstance.loadDocument('/synthetic-preview');
+    expect(fixture.componentInstance.error()).toBe('This document is unavailable or could not be read.');
+    expect(pdf.getDocument).toHaveBeenCalledTimes(1);
     expect(render).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('url', '/synthetic-preview');
+    const originalLoad = fixture.componentInstance.loadDocument.bind(fixture.componentInstance);
+    const retryCompleted = deferred<void>();
+    vi.spyOn(fixture.componentInstance, 'loadDocument').mockImplementation(async url => {
+      await originalLoad(url);
+      retryCompleted.resolve();
+    });
     fixture.componentInstance.retry();
-    await settle();
+    await retryCompleted.promise;
     expect(pdf.getDocument).toHaveBeenCalledTimes(2);
     expect(getPage).toHaveBeenCalledWith(1);
     expect(render).toHaveBeenCalledTimes(1);
@@ -193,13 +244,23 @@ describe('DocumentPreviewComponent', () => {
   it('aborts replaced retrieval and prevents late bytes from replacing the current document', async () => {
     const first = deferred<ArrayBuffer>();
     const second = deferred<ArrayBuffer>();
-    const loader = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const firstRetrievalStarted = deferred<AbortSignal>();
+    const secondRetrievalStarted = deferred<void>();
+    const loader = vi.fn()
+      .mockImplementationOnce((signal: AbortSignal) => {
+        firstRetrievalStarted.resolve(signal);
+        return first.promise;
+      })
+      .mockImplementationOnce(() => {
+        secondRetrievalStarted.resolve();
+        return second.promise;
+      });
     fixture.componentRef.setInput('loadData', loader);
     const oldLoad = fixture.componentInstance.loadDocument('/first');
-    await settle();
+    const firstSignal = await firstRetrievalStarted.promise;
     const currentLoad = fixture.componentInstance.loadDocument('/second');
-    await settle();
-    expect((loader.mock.calls[0][0] as AbortSignal).aborted).toBe(true);
+    await secondRetrievalStarted.promise;
+    expect(firstSignal.aborted).toBe(true);
     const currentBytes = new ArrayBuffer(8);
     second.resolve(currentBytes); await currentLoad;
     first.resolve(new ArrayBuffer(4)); await oldLoad;
@@ -210,12 +271,16 @@ describe('DocumentPreviewComponent', () => {
 
   it('aborts pending retrieval on destroy and ignores a loader that resolves after cancellation', async () => {
     const retrieval = deferred<ArrayBuffer>();
-    const loader = vi.fn().mockReturnValue(retrieval.promise);
+    const retrievalStarted = deferred<AbortSignal>();
+    const loader = vi.fn((signal: AbortSignal) => {
+      retrievalStarted.resolve(signal);
+      return retrieval.promise;
+    });
     fixture.componentRef.setInput('loadData', loader);
     const pending = fixture.componentInstance.loadDocument('/first');
-    await settle();
+    const retrievalSignal = await retrievalStarted.promise;
     fixture.componentInstance.ngOnDestroy();
-    expect((loader.mock.calls[0][0] as AbortSignal).aborted).toBe(true);
+    expect(retrievalSignal.aborted).toBe(true);
     retrieval.resolve(new ArrayBuffer(4)); await pending;
     expect(pdf.getDocument).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
@@ -230,14 +295,14 @@ describe('DocumentPreviewComponent', () => {
 
   it('updates PDF.js text scale with the same viewport used by the canvas after zoom and fit', async () => {
     await fixture.componentInstance.loadDocument('/synthetic-preview');
-    fixture.componentInstance.resetZoom(); await settle();
+    fixture.componentInstance.resetZoom();
     const textLayer = fixture.nativeElement.querySelector('.text-layer') as HTMLElement;
-    expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('1');
-    fixture.componentInstance.zoomIn(); await settle();
-    expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('1.1');
+    await vi.waitFor(() => expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('1'));
+    fixture.componentInstance.zoomIn();
+    await vi.waitFor(() => expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('1.1'));
     expect(render.mock.calls.at(-1)![0].viewport.scale).toBe(1.1);
-    fixture.componentInstance.fitToWidth(); await settle();
-    expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('.5'.replace(/^\./, '0.'));
+    fixture.componentInstance.fitToWidth();
+    await vi.waitFor(() => expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('0.5'));
     expect(textLayer.style.getPropertyValue('--scale-round-x')).toBe('1px');
     expect(textLayer.style.getPropertyValue('--scale-round-y')).toBe('1px');
   });
@@ -248,7 +313,10 @@ describe('DocumentPreviewComponent', () => {
     await fixture.componentInstance.loadDocument('/synthetic-preview');
     const fittedScale = render.mock.calls.at(-1)![0].viewport.scale as number;
     expect(fittedScale).toBeGreaterThan(1);
-    fixture.componentInstance.zoomIn(); await settle();
+    fixture.componentInstance.zoomIn();
+    await vi.waitFor(() => {
+      expect(render.mock.calls.at(-1)![0].viewport.scale).toBeGreaterThan(fittedScale);
+    });
     const zoomedScale = render.mock.calls.at(-1)![0].viewport.scale as number;
     expect(zoomedScale).toBeGreaterThan(fittedScale);
     expect(fixture.componentInstance.fitWidth()).toBe(false);
