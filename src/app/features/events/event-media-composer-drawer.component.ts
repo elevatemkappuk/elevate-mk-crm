@@ -4,12 +4,12 @@ import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { EventMedia } from '../../core/events/events.types';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
-import { SelectedFilePreviewComponent } from '../../shared/ui/selected-file-preview.component';
+import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
 import { normalizeExternalVideoReference } from './external-video-reference';
 
 @Component({
   selector: 'app-event-media-composer-drawer',
-  imports: [CommonModule, ReactiveFormsModule, CrmDrawerComponent, SelectedFilePreviewComponent],
+  imports: [CommonModule, ReactiveFormsModule, CrmDrawerComponent, MediaFilePickerComponent],
   templateUrl: './event-media-composer-drawer.component.html',
   styleUrl: './event-media-composer-drawer.component.css',
 })
@@ -48,6 +48,4 @@ export class EventMediaComposerDrawerComponent {
     if (control?.hasError('externalVideoReference')) return `Enter a supported ${this.providerName()} video URL or ID.`;
     return '';
   }
-  onFileSelected(event: Event): void { this.fileChosen.emit((event.target as HTMLInputElement).files?.[0] ?? null); }
-  onFileDropped(event: DragEvent): void { event.preventDefault(); this.fileChosen.emit(event.dataTransfer?.files?.[0] ?? null); }
 }

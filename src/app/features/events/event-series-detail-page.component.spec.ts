@@ -102,6 +102,15 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     expect(page.mediaForm.controls.title.value).toBe('Series recording');
   });
 
+  it('uses the shared protected cover upload drawer for Event Series media management', () => {
+    const page = fixture.componentInstance;
+    page.series.set({ id: 9, is_active: true } as EventSeries);
+    page.openMediaComposer('COVER');
+    fixture.detectChanges();
+    expect(page.mediaForm.getRawValue()).toMatchObject({ purpose: 'COVER', media_kind: 'IMAGE', source_type: 'UPLOAD' });
+    expect(fixture.nativeElement.querySelector('app-event-media-composer-drawer app-media-file-picker')).toBeTruthy();
+  });
+
   it('rejects a provider and video reference mismatch without calling the API', () => {
     const page = fixture.componentInstance;
     page.series.set({ id: 9, is_active: true } as EventSeries);

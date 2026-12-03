@@ -1,24 +1,28 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, HostListener, inject, OnDestroy, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventRecord, EventTag, EventWriteRequest, Venue } from '../../core/events/events.types';
+import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, Venue } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
+import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
+import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-event-write-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent],
   templateUrl: './event-write-page.component.html',
   styleUrl: './event-write-page.component.css',
 })
-export class EventWritePageComponent {
+export class EventWritePageComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(EventsService);
   private readonly route = inject(ActivatedRoute);
@@ -35,6 +39,13 @@ export class EventWritePageComponent {
   readonly tags = signal<EventTag[]>([]);
   readonly venues = signal<Venue[]>([]);
   readonly selectedCover = signal<File | null>(null);
+  readonly selectedCoverPreviewUrl = signal<string | null>(null);
+  readonly persistedCover = signal<EventMedia | null>(null);
+  readonly coverLoading = signal(false);
+  readonly coverError = signal<string | null>(null);
+  readonly coverLoadFailed = signal(false);
+  readonly coverPickerOpen = signal(false);
+  readonly previewCover = signal<EventMedia | null>(null);
   readonly discardOpen = signal(false);
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]],
@@ -60,6 +71,19 @@ export class EventWritePageComponent {
   readonly canWrite = () => this.eventId ? this.canEdit() : this.canCreate();
 
   constructor() {
+    effect(() => {
+      const status = this.access.status();
+      const accessReady = status === 'ready';
+      const canReadMedia = accessReady && this.access.hasCapability('EVENTS_READ');
+      const canManageMedia = accessReady && this.access.hasCapability('EVENTS_MEDIA_MANAGE');
+      const accessLost = status === 'unauthenticated' || status === 'forbidden'
+        || (accessReady && !canReadMedia);
+      if (accessLost) {
+        if (this.persistedCover() !== null) this.persistedCover.set(null);
+        if (this.previewCover() !== null) this.previewCover.set(null);
+      }
+      if (accessLost || (accessReady && !canManageMedia)) this.clearPendingCover();
+    });
     this.loadCatalogues();
     if (this.eventId) {
       this.service.get(this.eventId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -82,6 +106,7 @@ export class EventWritePageComponent {
             category: event.category,
             tags: event.tags ?? [],
           });
+          this.loadPersistedCover(event.id);
           this.loading.set(false);
         },
         error: () => { this.error.set('The event could not be loaded.'); this.loading.set(false); },
@@ -96,11 +121,49 @@ export class EventWritePageComponent {
   }
 
   @HostListener('window:beforeunload', ['$event'])
-  protectUnload(event: BeforeUnloadEvent): void { if (this.form.dirty && !this.saving()) { event.preventDefault(); event.returnValue = ''; } }
+  protectUnload(event: BeforeUnloadEvent): void { if (this.hasUnsavedChanges() && !this.saving()) { event.preventDefault(); event.returnValue = ''; } }
 
-  cancel(): void { if (this.form.dirty && !this.saving()) this.discardOpen.set(true); else void this.router.navigateByUrl('/events'); }
-  confirmDiscard(): void { this.discardOpen.set(false); void this.router.navigateByUrl('/events'); }
-  fileSelected(event: Event): void { this.selectedCover.set((event.target as HTMLInputElement).files?.[0] ?? null); }
+  hasUnsavedChanges(): boolean { return this.form.dirty || this.selectedCover() !== null; }
+  cancel(): void { if (this.hasUnsavedChanges() && !this.saving()) this.discardOpen.set(true); else void this.router.navigateByUrl('/events'); }
+  confirmDiscard(): void { this.discardOpen.set(false); this.clearPendingCover(); void this.router.navigateByUrl('/events'); }
+  canManageCover(): boolean { return this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived; }
+  chooseReplacement(): void { if (this.canManageCover() && !this.saving()) this.coverPickerOpen.set(true); }
+  setCoverFile(file: File | null): void {
+    this.releaseCoverPreview();
+    this.selectedCover.set(null);
+    this.coverError.set(null);
+    if (!file) {
+      this.coverPickerOpen.set(!this.persistedCover());
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      this.coverError.set('Choose a JPEG, PNG or WebP image.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      this.coverError.set('Cover images must be 10 MB or smaller.');
+      return;
+    }
+    this.selectedCover.set(file);
+    this.selectedCoverPreviewUrl.set(URL.createObjectURL(file));
+  }
+  clearPendingCover(): void { this.releaseCoverPreview(); this.selectedCover.set(null); this.coverPickerOpen.set(false); this.coverError.set(null); }
+  previewExistingCover(): void { const cover = this.persistedCover(); if (cover && this.event()) this.previewCover.set(cover); }
+  closeCoverPreview(): void { this.previewCover.set(null); }
+  coverPreviewUrl(item: EventMedia): string | null { const id = this.event()?.id; return id && item.source_type === 'UPLOAD' ? this.service.mediaPreviewUrl(id, item.id) : null; }
+  coverAccessLabel(item: EventMedia): string { return ({ STAFF_ONLY: 'Staff only', MEMBERS_ONLY: 'Members only', REGISTERED_ATTENDEES: 'Registered attendees', INVITATION_ONLY: 'Invitation only', PUBLIC: 'Public' } as Record<EventMedia['access_mode'], string>)[item.access_mode]; }
+  coverTitle(item: EventMedia): string { return item.title || item.original_filename || 'Event cover image'; }
+  coverFilename(item: EventMedia): string | null { return item.original_filename && item.original_filename !== this.coverTitle(item) ? item.original_filename : null; }
+  coverType(item: EventMedia): string {
+    const mime = item.mime_type?.toLowerCase();
+    if (mime === 'image/jpeg') return 'JPEG image';
+    if (mime === 'image/png') return 'PNG image';
+    if (mime === 'image/webp') return 'WebP image';
+    return 'Image';
+  }
+  coverFileSize(item: EventMedia): string { return this.formatFileSize(item.file_size); }
+  retryCoverLoad(): void { const id = this.event()?.id; if (id) this.loadPersistedCover(id); }
+  ngOnDestroy(): void { this.releaseCoverPreview(); }
   toggleTag(tagId: number): void { const selected = this.form.controls.tags.value; this.form.controls.tags.setValue(selected.includes(tagId) ? selected.filter(id => id !== tagId) : [...selected, tagId]); this.form.markAsDirty(); }
   tagSelected(tagId: number): boolean { return this.form.controls.tags.value.includes(tagId); }
 
@@ -109,26 +172,69 @@ export class EventWritePageComponent {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.selectedCover() && !this.canManageCover()) {
+      this.coverError.set('You do not have permission to manage this event’s cover image.');
+      return;
+    }
+    if (this.selectedCover() && this.eventId && this.coverError() && !this.persistedCover() && !this.coverLoading()) {
+      this.error.set('The current cover could not be verified. Retry loading media before replacing it.');
+      return;
+    }
     this.saving.set(true);
     this.error.set(null);
     const raw = this.form.getRawValue();
     const request = this.toRequest(raw);
-    const operation = this.eventId ? this.service.update(this.eventId, request) : this.service.create(request);
+    const currentEvent = this.event();
+    const operation = this.eventId
+      ? this.form.dirty ? this.service.update(this.eventId, request) : currentEvent ? of(currentEvent) : this.service.get(this.eventId)
+      : this.service.create(request);
     operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => {
-        this.saving.set(false);
+        this.event.set(event);
+        if (this.eventId && this.form.dirty) this.form.markAsPristine();
         const cover = this.selectedCover();
         if (cover) {
-          this.service.addMedia(event.id, { file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: `${event.name} cover`, caption: '', alt_text: '', access_mode: 'STAFF_ONLY' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => { this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The draft and cover image are ready for review.'); void this.router.navigate(['/events', event.id]); },
-            error: () => { this.saving.set(false); this.toast.warning('Event saved', 'The draft was saved, but the cover image could not be uploaded. You can retry it from Media.'); void this.router.navigate(['/events', event.id]); },
+          const currentCover = this.persistedCover();
+          this.service.addMedia(event.id, {
+            file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: currentCover?.title || `${event.name} cover`,
+            caption: currentCover?.caption ?? '', alt_text: '', access_mode: currentCover?.access_mode ?? 'STAFF_ONLY',
+          }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: media => { this.persistedCover.set(media); this.saving.set(false); this.clearPendingCover(); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details and cover image are saved.'); void this.router.navigate(['/events', event.id]); },
+            error: () => {
+              this.saving.set(false);
+              this.coverError.set('Event details were saved, but the cover image was not uploaded or replaced. Retry the upload or cancel the replacement.');
+              if (!this.eventId) { this.toast.warning('Event saved', 'The event was created, but its cover image was not uploaded. You can add it from the Media workspace.'); void this.router.navigate(['/events', event.id]); }
+              else this.toast.warning('Event details saved', 'The cover image was not changed. You can retry the replacement or cancel it.');
+            },
           });
         } else {
-          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The draft is ready for review.'); void this.router.navigate(['/events', event.id]);
+          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); void this.router.navigate(['/events', event.id]);
         }
       },
       error: () => { this.saving.set(false); this.error.set('The event could not be saved. Check the details and your permissions.'); },
     });
+  }
+
+  private loadPersistedCover(id: number): void {
+    this.coverLoading.set(true); this.coverError.set(null); this.coverLoadFailed.set(false);
+    this.service.listMedia(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: media => {
+        if (this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) { this.coverLoading.set(false); return; }
+        this.persistedCover.set(media.filter(item => item.is_active && item.purpose === 'COVER').sort((a, b) => a.display_order - b.display_order || a.id - b.id)[0] ?? null);
+        this.coverLoading.set(false);
+        this.coverLoadFailed.set(false);
+        if (!this.persistedCover()) this.coverPickerOpen.set(this.canManageCover());
+      },
+      error: () => { this.coverLoading.set(false); this.coverLoadFailed.set(true); this.coverError.set('The current cover image could not be loaded. Retry before replacing it.'); },
+    });
+  }
+
+  private releaseCoverPreview(): void { const url = this.selectedCoverPreviewUrl(); if (url) URL.revokeObjectURL(url); this.selectedCoverPreviewUrl.set(null); }
+  private formatFileSize(value: number | null): string {
+    if (!value) return 'Size unavailable';
+    const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0;
+    while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; }
+    return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`;
   }
 
   private toRequest(raw: ReturnType<typeof this.form.getRawValue>): EventWriteRequest {
