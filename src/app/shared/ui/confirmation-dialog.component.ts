@@ -83,6 +83,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly title = input.required<string>();
   readonly message = input.required<string>();
   readonly iconPath = input<string | null>(null);
+  readonly actionIconPath = input<string | null>(null);
   readonly context = input<string | null>(null);
   readonly contextItems = input<readonly ConfirmationContextItem[]>([]);
   readonly confirmLabel = input('Confirm');
@@ -164,6 +165,8 @@ export class ConfirmationDialogComponent implements OnDestroy {
   }
 
   confirmIconPath(): string {
+    const explicitPath = this.actionIconPath();
+    if (explicitPath) return explicitPath;
     return this.actionVariant() === 'destructive' || this.actionVariant() === 'destructive-outline'
       ? 'M6 6l12 12M18 6 6 18'
       : this.actionVariant() === 'caution'

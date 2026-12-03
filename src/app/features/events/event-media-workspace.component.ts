@@ -3,11 +3,13 @@ import { Component, input, output } from '@angular/core';
 
 import { EventMedia } from '../../core/events/events.types';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { EventMediaActionsComponent } from './event-media-actions.component';
 import { EventMediaCardComponent } from './event-media-card.component';
 
 @Component({
   selector: 'app-event-media-workspace',
-  imports: [CommonModule, CrmSectionCardComponent, EventMediaCardComponent],
+  imports: [CommonModule, CrmSectionCardComponent, StatusBadgeComponent, EventMediaActionsComponent, EventMediaCardComponent],
   templateUrl: './event-media-workspace.component.html',
   styleUrl: './event-media-workspace.component.css',
 })
@@ -31,6 +33,11 @@ export class EventMediaWorkspaceComponent {
 
   label(item: EventMedia): string {
     return item.title || item.original_filename || (item.external_provider ? `${item.external_provider} video` : 'Untitled media');
+  }
+
+  coverMetadata(item: EventMedia): string {
+    const filename = item.original_filename && item.original_filename !== this.label(item) ? item.original_filename : null;
+    return [filename, this.kindLabel(item.media_kind), this.fileSize(item.file_size)].filter(Boolean).join(' · ');
   }
 
   accessLabel(value: EventMedia['access_mode']): string {

@@ -23,9 +23,32 @@ describe('EventMediaWorkspaceComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders uploaded cover media with a preview action', () => {
+  it('renders a clickable cover preview, filename metadata, and the shared access badge', () => {
     expect(fixture.nativeElement.textContent).toContain('Cover image');
     expect(fixture.nativeElement.textContent).toContain('Preview');
+    expect(fixture.nativeElement.textContent).toContain('cover.png');
+    expect(fixture.nativeElement.textContent).toContain('Image');
+    expect(fixture.nativeElement.textContent).toContain('1.0 KB');
+    expect(fixture.nativeElement.querySelector('app-status-badge')?.textContent).toContain('Staff only');
+    expect(fixture.nativeElement.querySelector('.cover-preview')?.getAttribute('aria-label')).toBe('Preview Cover image');
+  });
+
+  it('opens the cover preview from the image and shared icon action', () => {
+    const previews: EventMedia[] = [];
+    fixture.componentInstance.previewRequested.subscribe(item => previews.push(item));
+    fixture.nativeElement.querySelector('.cover-preview').click();
+    fixture.nativeElement.querySelector('.cover-media-actions button').click();
+    expect(previews).toEqual([image, image]);
+  });
+
+  it('shows cover edit and remove icons only when media management is authorized', () => {
+    expect(fixture.nativeElement.querySelectorAll('.cover-media-actions button').length).toBe(1);
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('.cover-media-actions button') as NodeListOf<HTMLButtonElement>;
+    expect(buttons.length).toBe(3);
+    expect(buttons[1].getAttribute('aria-label')).toBe('Edit details for Cover image');
+    expect(buttons[2].classList.contains('crm-button--destructive-outline')).toBe(true);
   });
 
   it('keeps the workspace usable when a media preview URL is unavailable', () => {

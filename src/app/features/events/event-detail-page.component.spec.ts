@@ -80,6 +80,30 @@ describe('EventDetailPageComponent', () => {
     expect(page.confirmVariant()).toBe('caution');
   });
 
+  it('uses clear, item-specific removal confirmations for covers, gallery media and resources', () => {
+    const page = fixture.componentInstance;
+    const items = [
+      { ...media(1, 'COVER'), title: 'Community cover' },
+      { ...media(2, 'GALLERY'), title: '', original_filename: 'speaker.jpg' },
+      { ...media(3, 'RESOURCE'), title: 'Meeting minutes' },
+    ];
+    page.media.set(items);
+    page.confirmAction.set('removeMedia');
+    for (const [item, title, phrase] of [
+      [items[0], 'Remove cover image?', 'Community cover'],
+      [items[1], 'Remove gallery media?', 'speaker.jpg'],
+      [items[2], 'Remove resource?', 'Meeting minutes'],
+    ] as const) {
+      page.confirmMediaId.set(item.id);
+      expect(page.actionTitle()).toBe(title);
+      expect(page.actionMessage()).toContain(phrase);
+      expect(page.actionMessage()).toContain('does not permanently delete');
+      expect(page.actionMessage()).not.toContain('deactivated');
+      expect(page.confirmVariant()).toBe('destructive');
+      expect(page.actionConfirmLabel()).toBe('Remove media');
+    }
+  });
+
   it('maps Event audit actions and only renders safe projected field changes', () => {
     const page = fixture.componentInstance;
     page.activity.set([

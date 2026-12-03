@@ -67,6 +67,15 @@ describe('ConfirmationDialogComponent keyboard interaction', () => {
     expect(fixture.componentInstance.open()).toBe(true);
   });
 
+  it('supports an explicit action icon without changing shared destructive styling', async () => {
+    const trashPath = 'M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3';
+    fixture.componentRef.setInput('actionVariant', 'destructive');
+    fixture.componentRef.setInput('actionIconPath', trashPath);
+    await open();
+    expect(button('primary').classList.contains('crm-button--destructive')).toBe(true);
+    expect(button('primary').querySelector('svg path')?.getAttribute('d')).toBe(trashPath);
+  });
+
   it('keeps focus in a busy dialog and blocks confirmation and all cancellation paths', async () => {
     let confirmed = 0;
     let cancelled = 0;

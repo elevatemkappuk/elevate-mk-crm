@@ -3,10 +3,11 @@ import { Component, input, output } from '@angular/core';
 
 import { EventMedia } from '../../core/events/events.types';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { EventMediaActionsComponent } from './event-media-actions.component';
 
 @Component({
   selector: 'app-event-media-card',
-  imports: [CommonModule, StatusBadgeComponent],
+  imports: [CommonModule, StatusBadgeComponent, EventMediaActionsComponent],
   templateUrl: './event-media-card.component.html',
   styleUrl: './event-media-card.component.css',
 })

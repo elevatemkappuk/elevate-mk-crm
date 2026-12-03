@@ -287,7 +287,7 @@ export class EventDetailPageComponent implements OnDestroy {
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();
       if (!mediaId) return this.finishConfirmation();
-      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Media removed', 'The media item is no longer active.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
+      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'cancelSchedule') {
@@ -393,10 +393,29 @@ export class EventDetailPageComponent implements OnDestroy {
   scheduleActionLabel(action: PublicationSchedule['action']): string { return action === 'PUBLISH' ? 'Publish' : 'Unpublish'; }
   scheduleStatusLabel(status: PublicationSchedule['status']): string { return status.charAt(0) + status.slice(1).toLowerCase(); }
   scheduleStatusTone(status: PublicationSchedule['status']): StatusBadgeTone { return status === 'COMPLETED' ? 'success' : status === 'FAILED' ? 'error' : status === 'CANCELLED' ? 'muted' : status === 'PROCESSING' ? 'info' : 'warning'; }
-  actionTitle(): string { const action = this.confirmAction(); return action === 'delete' ? 'Delete draft' : action === 'cancelSchedule' ? 'Cancel publication schedule' : action === 'removeMedia' ? 'Remove media' : action === 'publish' ? 'Publish event' : action === 'unpublish' ? 'Unpublish event' : action === 'cancel' ? 'Cancel event' : action === 'postpone' ? 'Postpone event' : action === 'archive' ? 'Archive event' : 'Restore event'; }
-  actionMessage(): string { const action = this.confirmAction(); return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'removeMedia' ? 'The media item will be deactivated and removed from this event.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'Postponing records the event as postponed. Its existing event record and publication state remain otherwise unchanged.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.'; }
+  actionTitle(): string {
+    const action = this.confirmAction();
+    if (action === 'removeMedia') {
+      const purpose = this.confirmedMedia()?.purpose;
+      return purpose === 'COVER' ? 'Remove cover image?' : purpose === 'RESOURCE' ? 'Remove resource?' : 'Remove gallery media?';
+    }
+    return action === 'delete' ? 'Delete draft' : action === 'cancelSchedule' ? 'Cancel publication schedule' : action === 'publish' ? 'Publish event' : action === 'unpublish' ? 'Unpublish event' : action === 'cancel' ? 'Cancel event' : action === 'postpone' ? 'Postpone event' : action === 'archive' ? 'Archive event' : 'Restore event';
+  }
+  actionConfirmLabel(): string { return this.confirmAction() === 'removeMedia' ? 'Remove media' : this.actionTitle(); }
+  actionMessage(): string {
+    const action = this.confirmAction();
+    if (action === 'removeMedia') {
+      const item = this.confirmedMedia();
+      const name = item ? this.mediaDisplayName(item) : 'this media item';
+      const location = item?.purpose === 'COVER' ? 'as this event’s cover image' : item?.purpose === 'RESOURCE' ? 'from this event’s resources' : 'from this event’s gallery';
+      return `Remove “${name}” ${location}? It will no longer be part of the event’s active media. This does not permanently delete the stored file.`;
+    }
+    return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'Postponing records the event as postponed. Its existing event record and publication state remain otherwise unchanged.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.';
+  }
+  private confirmedMedia(): EventMedia | null { const id = this.confirmMediaId(); return id === null ? null : this.media().find(item => item.id === id) ?? null; }
+  private mediaDisplayName(item: EventMedia): string { return item.title.trim() || item.original_filename.trim() || (item.external_provider ? `${item.external_provider} video` : 'Untitled media'); }
   requireReason(): boolean { return this.confirmAction() === 'cancel'; }
-  confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
+  confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' || action === 'removeMedia' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
 
   private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
   private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
