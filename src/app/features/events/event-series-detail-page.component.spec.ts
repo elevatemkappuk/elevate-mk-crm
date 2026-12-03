@@ -39,7 +39,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       recurrencePreview: vi.fn<EventsService['recurrencePreview']>(() => of([])),
       list: vi.fn<EventsService['list']>((() => of([] as EventRecord[])) as EventsService['list']),
       listSeriesMedia: vi.fn<EventsService['listSeriesMedia']>(() => of([])),
-      updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+      updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), ...request, display_order: request.display_order ?? 0 })),
       seriesMediaPreviewData: vi.fn<EventsService['seriesMediaPreviewData']>(() => of(new ArrayBuffer(4))),
     };
     toast = { success: vi.fn(), error: vi.fn() };
@@ -83,6 +83,35 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     expect(page.mediaDownloadingId()).toBeNull();
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
+  });
+
+  it('edits shared Event Series media through the existing capability-guarded API contract', () => {
+    const page = fixture.componentInstance;
+    const item = { ...media(21), title: 'Existing series media' };
+    page.series.set({ id: 9, is_active: true } as EventSeries);
+    page.media.set([item]);
+    page.openMediaEditor(item);
+    page.updateMediaDraft(item.id, 'title', 'Updated series media');
+    page.updateMediaDraft(item.id, 'alt_text', 'Accessible description');
+    page.saveMediaDetails(item);
+
+    expect(events.updateSeriesMedia).toHaveBeenCalledWith(9, 21, {
+      title: 'Updated series media', caption: '', alt_text: 'Accessible description', access_mode: 'STAFF_ONLY',
+    });
+    expect(page.media().find(value => value.id === item.id)?.title).toBe('Updated series media');
+    expect(page.editingMedia()).toBeNull();
+    expect(toast.success).toHaveBeenCalledWith('Media updated', 'The Event Series media details have been saved.');
+  });
+
+  it('does not expose or submit Event Series media edits without the media capability', () => {
+    const page = fixture.componentInstance;
+    const item = media(22);
+    page.series.set({ id: 9, is_active: true } as EventSeries);
+    capabilities.delete('EVENTS_MEDIA_MANAGE');
+    page.openMediaEditor(item);
+    page.saveMediaDetails(item);
+    expect(page.editingMedia()).toBeNull();
+    expect(events.updateSeriesMedia).not.toHaveBeenCalled();
   });
 
   it('allows a consecutive series move from the latest refreshed position', () => {

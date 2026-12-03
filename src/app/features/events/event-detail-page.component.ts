@@ -20,17 +20,16 @@ import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-ba
 import { SelectedFilePreviewComponent } from '../../shared/ui/selected-file-preview.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
 type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
 
-interface MediaDraft { title: string; caption: string; alt_text: string; access_mode: EventMedia['access_mode']; display_order: number; }
-
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, CrmDrawerComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, SelectedFilePreviewComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, CrmDrawerComponent, EventMediaWorkspaceComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, SelectedFilePreviewComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -65,7 +64,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly mediaError = signal<string | null>(null);
   readonly selectedFile = signal<File | null>(null);
   readonly selectedFilePreviewUrl = signal<string | null>(null);
-  readonly mediaDrafts = signal<Record<number, MediaDraft>>({});
+  readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
   readonly mediaBusyId = signal<number | null>(null);
   readonly mediaDownloadingId = signal<number | null>(null);
   readonly confirmOpen = signal(false);
@@ -182,7 +181,8 @@ export class EventDetailPageComponent implements OnDestroy {
     this.mediaForm.reset({ source_type: purpose === 'COVER' ? 'UPLOAD' : 'UPLOAD', purpose, media_kind: purpose === 'COVER' ? 'IMAGE' : purpose === 'RESOURCE' ? 'DOCUMENT' : 'IMAGE', title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', external_provider: 'YOUTUBE', external_video_id: '' });
   }
   closeMediaComposer(): void { if (!this.mediaSaving()) { this.composerPurpose.set(null); this.clearSelectedFile(); } }
-  openMediaEditor(item: EventMedia): void { this.editingMedia.set(item); }
+  openMediaEditor(item: EventMedia): void { if (this.canManageMedia()) this.editingMedia.set(item); }
+  previewMediaFromEditor(item: EventMedia): void { if (this.mediaBusyId()) return; this.editingMedia.set(null); this.openMediaPreview(item); }
   closeMediaEditor(): void { if (!this.mediaBusyId()) this.editingMedia.set(null); }
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
   closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
@@ -393,8 +393,8 @@ export class EventDetailPageComponent implements OnDestroy {
     this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
   }
 
-  updateDraft(id: number, field: keyof MediaDraft, value: string | number): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: value } as MediaDraft })); }
-  draft(id: number): MediaDraft { return this.mediaDrafts()[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }; }
+  updateDraft(id: number, field: EventMediaDraftField, value: string): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: field === 'access_mode' ? value as EventMedia['access_mode'] : value } })); }
+  draft(id: number): EventMediaDraft { return this.mediaDrafts()[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }; }
 
   statusLabel(status: EventStatus): string { return { SCHEDULED: 'Scheduled', POSTPONED: 'Postponed', COMPLETED: 'Completed', CANCELLED: 'Cancelled' }[status]; }
   statusTone(status: EventStatus): StatusBadgeTone { return ({ SCHEDULED: 'info', POSTPONED: 'warning', COMPLETED: 'success', CANCELLED: 'error' } as Record<EventStatus, StatusBadgeTone>)[status]; }
@@ -442,7 +442,7 @@ export class EventDetailPageComponent implements OnDestroy {
 
   private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
   private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
-  private toDraft(item: EventMedia): MediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
+  private toDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
   private isDeletableDraft(item: EventRecord | null): boolean { return !!item && !item.is_archived && item.status === 'SCHEDULED' && item.publication_status === 'UNPUBLISHED' && !item.first_published_at; }
   private idempotencyKey(): string { return globalThis.crypto?.randomUUID?.() ?? `crm-${this.id}-${Date.now()}`; }
   private toIso(value: string): string | null {

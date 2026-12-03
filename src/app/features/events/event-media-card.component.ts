@@ -15,6 +15,7 @@ export class EventMediaCardComponent {
   readonly item = input.required<EventMedia>();
   readonly previewUrl = input<string | null>(null);
   readonly canManage = input(false);
+  readonly canEdit = input(false);
   readonly canReorder = input(false);
   readonly reorderBusy = input(false);
   readonly isFirst = input(false);

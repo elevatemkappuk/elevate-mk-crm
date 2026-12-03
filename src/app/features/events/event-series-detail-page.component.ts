@@ -12,13 +12,14 @@ import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, EventMediaWorkspaceComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, EventMediaWorkspaceComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })
@@ -33,6 +34,9 @@ export class EventSeriesDetailPageComponent {
   readonly preview = signal<RecurrenceOccurrence[]>([]);
   readonly generatedEvents = signal<EventRecord[]>([]);
   readonly media = signal<EventMedia[]>([]);
+  readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
+  readonly editingMedia = signal<EventMedia | null>(null);
+  readonly mediaEditingBusyId = signal<number | null>(null);
   readonly mediaError = signal<string | null>(null);
   readonly previewMedia = signal<EventMedia | null>(null);
   readonly previewError = signal(false);
@@ -63,6 +67,7 @@ export class EventSeriesDetailPageComponent {
         if (this.preview().length) this.preview.set([]);
         if (this.generatedEvents().length) this.generatedEvents.set([]);
         if (this.media().length) this.media.set([]);
+        this.mediaDrafts.set({}); this.editingMedia.set(null); this.mediaEditingBusyId.set(null);
         this.mediaDownloadingId.set(null);
         this.mediaDownloadVersion++;
         this.previewMedia.set(null); this.previewError.set(false);
@@ -89,6 +94,7 @@ export class EventSeriesDetailPageComponent {
           this.preview.set(result.preview);
           this.generatedEvents.set(result.events.filter(event => event.series === this.id));
           this.media.set(result.media);
+          this.mediaDrafts.set(Object.fromEntries(result.media.map(item => [item.id, this.toMediaDraft(item)])));
           this.mediaError.set(null);
           this.loading.set(false);
           if (!series) this.error.set('The Event Series could not be found.');
@@ -159,6 +165,31 @@ export class EventSeriesDetailPageComponent {
   }
 
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
+  openMediaEditor(item: EventMedia): void { if (this.canManageSeriesMedia()) this.editingMedia.set(item); }
+  previewMediaFromEditor(item: EventMedia): void { if (this.mediaEditingBusyId()) return; this.editingMedia.set(null); this.openMediaPreview(item); }
+  closeMediaEditor(): void { if (!this.mediaEditingBusyId()) this.editingMedia.set(null); }
+  mediaDraft(id: number): EventMediaDraft {
+    return this.mediaDrafts()[id] ?? (this.media().find(item => item.id === id) ? this.toMediaDraft(this.media().find(item => item.id === id)!) : { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 });
+  }
+  updateMediaDraft(id: number, field: EventMediaDraftField, value: string): void {
+    const existing = this.mediaDraft(id);
+    this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...existing, [field]: field === 'access_mode' ? value as EventMedia['access_mode'] : value } }));
+  }
+  saveMediaDetails(item: EventMedia): void {
+    if (!this.canManageSeriesMedia() || this.mediaEditingBusyId() !== null) return;
+    const draft = this.mediaDraft(item.id);
+    this.mediaEditingBusyId.set(item.id);
+    this.service.updateSeriesMedia(this.id, item.id, { title: draft.title, caption: draft.caption, alt_text: draft.alt_text, access_mode: draft.access_mode }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') { this.mediaEditingBusyId.set(null); return; }
+        this.media.update(items => items.map(current => current.id === updated.id ? { ...updated } : current));
+        this.mediaDrafts.update(drafts => ({ ...drafts, [updated.id]: this.toMediaDraft(updated) }));
+        this.mediaEditingBusyId.set(null); this.editingMedia.set(null);
+        this.toast.success('Media updated', 'The Event Series media details have been saved.');
+      },
+      error: () => { this.mediaEditingBusyId.set(null); this.toast.error('Media not updated', 'The media details could not be saved. Your changes are still available in the editor.'); },
+    });
+  }
   downloadResource(item: EventMedia): void {
     if (!this.canRead() || this.access.status() !== 'ready' || item.purpose !== 'RESOURCE' || item.source_type !== 'UPLOAD' || this.mediaDownloadingId() !== null) return;
     const downloadVersion = ++this.mediaDownloadVersion;
@@ -213,4 +244,5 @@ export class EventSeriesDetailPageComponent {
   }
   closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
   private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
+  private toMediaDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
 }

@@ -60,6 +60,19 @@ describe('EventMediaWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('.resource-list .media-card__actions')).toBeNull();
   });
 
+  it('allows the Event Series media editor to expose edit details without exposing removal or section management', () => {
+    const edits: EventMedia[] = [];
+    fixture.componentInstance.editRequested.subscribe(item => edits.push(item));
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelectorAll('.cover-media-actions button') as NodeListOf<HTMLButtonElement>;
+    expect(actions.length).toBe(2);
+    expect(actions[1].getAttribute('aria-label')).toBe('Edit details for Cover image');
+    actions[1].click();
+    expect(edits).toEqual([image]);
+    expect(fixture.nativeElement.querySelectorAll('.section-action').length).toBe(0);
+  });
+
   it('uses shared inline resource actions, human-readable type, metadata, and download event', () => {
     fixture.componentRef.setInput('media', [resource]);
     fixture.detectChanges();

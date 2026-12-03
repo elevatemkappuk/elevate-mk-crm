@@ -8,6 +8,7 @@ import { Component, input, output } from '@angular/core';
 export class EventMediaActionsComponent {
   readonly label = input.required<string>();
   readonly canManage = input(false);
+  readonly canEdit = input(false);
   readonly showReorder = input(false);
   readonly showDownload = input(false);
   readonly downloadBusy = input(false);
