@@ -1,16 +1,21 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, Injector, input, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, Injector, input, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { CatalogueService } from '../../core/catalogue/catalogue.service';
+import { FacilityCategory, FacilityDefinition as CatalogueFacility, LayoutType } from '../../core/catalogue/catalogue.types';
 import { ProtectedMediaService } from '../../core/media/protected-media.service';
 import { VenueService } from '../../core/venues/venue.service';
 import { FacilityDefinition, LifecycleState, VenueContact, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity } from '../../core/venues/venue.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { RouterLink } from '@angular/router';
+import { FacilityAssignmentDrawerComponent } from './facility-assignment-drawer.component';
+import { LayoutAssignmentDrawerComponent } from './layout-assignment-drawer.component';
 
 type Layout = VenueLayoutCapacity | VenueSpaceLayoutCapacity;
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
@@ -18,7 +23,8 @@ type Rate = VenueHireRate | VenueSpaceHireRate;
 type OperationsTab = 'facilities' | 'rates' | 'photos' | 'contacts';
 type ConfirmAction =
   | { kind: 'layout'; id: number; label: string }
-  | { kind: 'facility'; id: number; label: string }
+  | { kind: 'layout-reactivate'; id: number; label: string }
+  | { kind: 'facility'; id: number; label: string; active?: boolean }
   | { kind: 'definition'; id: number; label: string; active: boolean }
   | { kind: 'rate'; id: number; label: string; active: boolean }
   | { kind: 'contact'; id: number; label: string; active: boolean }
@@ -26,7 +32,7 @@ type ConfirmAction =
 
 @Component({
   selector: 'app-venue-operations-editor',
-  imports: [CommonModule, FormsModule, ConfirmationDialogComponent, CrmDrawerComponent],
+  imports: [CommonModule, FormsModule, RouterLink, ConfirmationDialogComponent, CrmDrawerComponent, FacilityAssignmentDrawerComponent, LayoutAssignmentDrawerComponent],
   templateUrl: './venue-operations-editor.component.html',
   styleUrl: './venue-operations-editor.component.css',
 })
@@ -38,6 +44,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly activeTab = input<OperationsTab>('facilities');
   readonly access = inject(StaffAccessService);
   private readonly service = inject(VenueService);
+  private readonly catalogue = inject(CatalogueService);
   private readonly media = inject(ProtectedMediaService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -47,6 +54,11 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
 
   readonly layouts = signal<Layout[]>([]);
   readonly facilities = signal<FacilityAssignment[]>([]);
+  readonly catalogueFacilities = signal<CatalogueFacility[]>([]);
+  readonly facilityCategories = signal<FacilityCategory[]>([]);
+  readonly layoutTypes = signal<LayoutType[]>([]);
+  readonly showRemovedFacilities = signal(false);
+  readonly showRemovedLayouts = signal(false);
   readonly definitions = signal<FacilityDefinition[]>([]);
   readonly rates = signal<Rate[]>([]);
   readonly contacts = signal<VenueContact[]>([]);
@@ -65,6 +77,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly facilityNotes = signal('');
   readonly editingFacilityId = signal<number | null>(null);
   readonly facilityDrawerOpen = signal(false);
+  readonly facilitySelectionOpen = signal(false);
   readonly catalogueDrawerOpen = signal(false);
   readonly editingFacilityNotes = signal('');
   readonly definitionName = signal('');
@@ -94,6 +107,10 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly confirmAction = signal<ConfirmAction | null>(null);
   readonly confirmBusy = signal(false);
   readonly photoSources = signal<Record<string, string>>({});
+  readonly bulkFacilityIds = signal<readonly number[]>([]);
+  readonly bulkFacilityImpact = signal<{ requested_count: number; existing_active_count: number; removed_assignment_count: number; new_assignment_count: number; impact_token: string } | null>(null);
+  readonly bulkFacilityReason = signal('');
+  readonly bulkFacilityConfirmOpen = signal(false);
 
   private readonly previewControllers = new Map<string, AbortController>();
   private previewGeneration = 0;
@@ -105,7 +122,15 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
       const ready = this.access.status() === 'ready' && this.canOpsRead();
       if (!ready && (this.layouts().length || this.facilities().length || this.definitions().length || this.rates().length || this.contacts().length || this.photos().length || Object.keys(this.photoSources()).length)) this.clearProtectedState();
       if (!this.access.hasCapability('EVENTS_VENUE_CONTACT_READ') && this.contacts().length) this.contacts.set([]);
-      if (!this.canOpsManage()) this.confirmAction.set(null);
+      if (!this.canOpsManage()) {
+        this.confirmAction.set(null);
+        this.facilitySelectionOpen.set(false);
+        this.bulkFacilityConfirmOpen.set(false);
+        this.bulkFacilityImpact.set(null);
+        this.bulkFacilityIds.set([]);
+        this.layoutDrawerOpen.set(false);
+        this.facilityDrawerOpen.set(false);
+      }
     }, { injector: this.injector });
     effect(() => { const id = this.venueId(); this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: venue => this.loadedVenueState.set(venue.lifecycle_state) }); if (this.spaceId() !== null) this.service.spaces(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: spaces => this.loadedSpaceState.set(spaces.find(space => space.id === this.spaceId())?.lifecycle_state || null) }); }, { injector: this.injector });
     if (this.canOpsRead() || this.activeTab() === 'contacts') this.refresh();
@@ -113,6 +138,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
 
   canOpsRead(): boolean { return this.access.hasCapability('EVENTS_READ') && this.access.hasCapability('EVENTS_VENUE_OPERATIONS_READ'); }
   canOpsManage(): boolean { return this.venueLifecycleState() !== 'ARCHIVED' && this.spaceLifecycleState() !== 'ARCHIVED' && this.loadedVenueState() !== null && this.loadedVenueState() !== 'ARCHIVED' && (this.spaceId() === null ? true : this.loadedSpaceState() !== null && this.loadedSpaceState() !== 'ARCHIVED') && this.access.hasCapability('EVENTS_VENUE_MANAGE') && this.access.hasCapability('EVENTS_VENUE_OPERATIONS_MANAGE'); }
+  canCatalogueManage(): boolean { return this.access.hasCapability('EVENTS_FACILITY_CATALOGUE_MANAGE') || this.access.hasCapability('EVENTS_LAYOUT_CATALOGUE_MANAGE'); }
   canContactManage(): boolean { return this.venueLifecycleState() !== 'ARCHIVED' && this.loadedVenueState() !== null && this.loadedVenueState() !== 'ARCHIVED' && this.access.hasCapability('EVENTS_VENUE_CONTACT_MANAGE'); }
   isSpace(): boolean { return this.spaceId() !== null; }
 
@@ -125,15 +151,18 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
     if (!this.canOpsRead()) { this.clearProtectedState(); return; }
     const id = this.venueId(); const space = this.spaceId(); this.message.set(null);
     this.load(this.service.facilityDefinitions(), values => this.definitions.set(values), 'Facility definitions could not be loaded.');
+    this.load(this.catalogue.categories(), values => this.facilityCategories.set(values), 'Facility categories could not be loaded.');
+    this.load(this.catalogue.facilities(), values => this.catalogueFacilities.set(values), 'Facility catalogue could not be loaded.');
+    this.load(this.catalogue.layouts(), values => this.layoutTypes.set(values), 'Layout catalogue could not be loaded.');
     if (space === null) {
-      this.load(this.service.layouts(id), values => this.layouts.set(values), 'Layouts could not be loaded.');
-      this.load(this.service.facilities(id), values => this.facilities.set(values), 'Facilities could not be loaded.');
+      this.load(this.service.layouts(id, this.showRemovedLayouts()), values => this.layouts.set(values), 'Layouts could not be loaded.');
+      this.load(this.service.facilities(id, this.showRemovedFacilities()), values => this.facilities.set(values), 'Facilities could not be loaded.');
       this.load(this.service.rates(id), values => this.rates.set(values), 'Hire rates could not be loaded.');
       if (this.access.hasCapability('EVENTS_VENUE_CONTACT_READ')) this.load(this.service.contacts(id), values => this.contacts.set(values), 'Venue contacts could not be loaded.');
       this.load(this.service.photos(id, this.showRemovedPhotos() ? 'all' : 'active'), values => { this.photos.set(values); this.loadPhotoPreviews(values); }, 'Photographs could not be loaded.');
     } else {
-      this.load(this.service.spaceLayouts(id, space), values => this.layouts.set(values), 'Space layouts could not be loaded.');
-      this.load(this.service.spaceFacilities(id, space), values => this.facilities.set(values), 'Space facilities could not be loaded.');
+      this.load(this.service.spaceLayouts(id, space, this.showRemovedLayouts()), values => this.layouts.set(values), 'Space layouts could not be loaded.');
+      this.load(this.service.spaceFacilities(id, space, this.showRemovedFacilities()), values => this.facilities.set(values), 'Facilities could not be loaded.');
       this.load(this.service.spaceRates(id, space), values => this.rates.set(values), 'Space hire rates could not be loaded.');
       this.load(this.service.spacePhotos(id, space, this.showRemovedPhotos() ? 'all' : 'active'), values => { this.photos.set(values); this.loadPhotoPreviews(values); }, 'Space photographs could not be loaded.');
     }
@@ -141,7 +170,67 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
 
   private load<T>(request: Observable<T>, apply: (value: T) => void, error: string): void { request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (this.canOpsRead()) apply(value); }, error: () => { if (this.canOpsRead()) this.message.set(error); } }); }
   filteredDefinitions(): FacilityDefinition[] { const query = this.facilitySearch().trim().toLowerCase(); return this.definitions().filter(item => item.is_active && (!query || `${item.name} ${item.category || ''}`.toLowerCase().includes(query))); }
-  definitionLabel(id: number): string { return this.definitions().find(item => item.id === id)?.name || `Facility #${id}`; }
+  definitionLabel(id: number): string { return this.catalogueFacilities().find(item => item.id === id)?.name || this.definitions().find(item => item.id === id)?.name || `Facility #${id}`; }
+  layoutLabel(code: string): string { return this.layoutTypes().find(item => item.slug === code)?.name || code; }
+  activeLayoutSlugs(): ReadonlySet<string> { return new Set(this.layouts().filter(item => item.is_active).map(item => item.layout_code)); }
+  facilityRows(): FacilityAssignment[] { return this.facilities().filter(item => this.showRemovedFacilities() || item.is_active); }
+  layoutRows(): Layout[] { return this.layouts().filter(item => this.showRemovedLayouts() || item.is_active); }
+  toggleRemovedFacilities(): void { if (!this.canOpsManage()) return; this.showRemovedFacilities.update(value => !value); this.refresh(); }
+  toggleRemovedLayouts(): void { if (!this.canOpsManage()) return; this.showRemovedLayouts.update(value => !value); this.refresh(); }
+
+  openFacilitySelection(): void { if (this.canOpsManage()) this.facilitySelectionOpen.set(true); }
+  closeFacilitySelection(): void { if (!this.bulkFacilityConfirmOpen()) this.facilitySelectionOpen.set(false); }
+  facilityCreated(facility: CatalogueFacility): void { this.catalogueFacilities.update(values => [...values.filter(item => item.id !== facility.id), facility]); }
+  submitFacilitySelection(ids: readonly number[]): void {
+    if (!this.canOpsManage() || this.busy() || !ids.length) return;
+    this.bulkFacilityIds.set(ids);
+    this.bulkFacilityReason.set('');
+    this.busy.set(true);
+    this.service.bulkFacilityImpact(this.venueId(), ids, this.spaceId() ?? undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: impact => { if (!this.canOpsManage()) return; this.bulkFacilityImpact.set(impact); this.bulkFacilityConfirmOpen.set(true); this.busy.set(false); },
+      error: error => {
+        this.busy.set(false);
+        this.message.set(this.validationMessage(error));
+        if (error?.error && typeof error.error === 'object' && 'impact_token' in error.error) {
+          this.bulkFacilityConfirmOpen.set(false);
+          this.bulkFacilityImpact.set(null);
+          this.message.set('The facility assignment changed while you were reviewing it. Review the selection and try again.');
+        }
+      },
+    });
+  }
+  confirmBulkFacilities(): void {
+    const impact = this.bulkFacilityImpact(); const ids = this.bulkFacilityIds();
+    if (!impact || !ids.length || !this.canOpsManage() || !this.bulkFacilityReason().trim() || this.busy()) return;
+    this.busy.set(true);
+    this.service.bulkAssignFacilities(this.venueId(), ids, { spaceId: this.spaceId() ?? undefined, reactivate: this.facilities().some(item => !item.is_active && ids.includes(item.facility)), reason: this.bulkFacilityReason().trim(), confirm: true, impact_token: impact.impact_token }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.busy.set(false); this.bulkFacilityConfirmOpen.set(false); this.bulkFacilityImpact.set(null); this.bulkFacilityIds.set([]); this.facilitySelectionOpen.set(false); this.toast.success('Facilities updated'); this.refresh(); },
+      error: error => {
+        this.busy.set(false);
+        this.message.set(this.validationMessage(error));
+        if (error?.error && typeof error.error === 'object' && 'impact_token' in error.error) {
+          this.bulkFacilityConfirmOpen.set(false);
+          this.bulkFacilityImpact.set(null);
+          this.message.set('The facility assignment changed while you were reviewing it. Review the selection and try again.');
+        }
+      },
+    });
+  }
+  cancelBulkFacilities(): void { if (!this.busy()) { this.bulkFacilityConfirmOpen.set(false); this.bulkFacilityImpact.set(null); } }
+  bulkFacilitySummary(): string { const impact = this.bulkFacilityImpact(); if (!impact) return 'Review this atomic facility update.'; return `${impact.new_assignment_count} new assignment${impact.new_assignment_count === 1 ? '' : 's'} and ${impact.removed_assignment_count} removed assignment${impact.removed_assignment_count === 1 ? '' : 's'} will be processed together.`; }
+  layoutEditing(): Layout | null { const id = this.editingLayoutId(); return id === null ? null : this.layouts().find(item => item.id === id) || null; }
+  layoutCreated(layout: LayoutType): void { this.layoutTypes.update(values => [...values.filter(item => item.public_id !== layout.public_id), layout]); }
+  saveLayoutSelection(value: { layoutCode: string; capacity: number; reactivation: boolean }): void {
+    if (!this.canOpsManage()) return;
+    if (value.reactivation) { this.pendingLayoutValue.set(value); this.confirmAction.set({ kind: 'layout-reactivate', id: this.editingLayoutId() || 0, label: this.layoutLabel(value.layoutCode) }); return; }
+    this.dispatchLayoutValue(value);
+  }
+  private readonly pendingLayoutValue = signal<{ layoutCode: string; capacity: number; reactivation: boolean } | null>(null);
+  private dispatchLayoutValue(value: { layoutCode: string; capacity: number; reactivation: boolean }): void {
+    const id = this.editingLayoutId();
+    const request = this.spaceId() === null ? id === null ? this.service.saveLayout(this.venueId(), { layout_code: value.layoutCode, capacity: value.capacity }) : this.service.updateLayout(this.venueId(), id, { layout_code: value.layoutCode, capacity: value.capacity, reactivate: value.reactivation }) : id === null ? this.service.saveSpaceLayout(this.venueId(), this.spaceId()!, { layout_code: value.layoutCode, capacity: value.capacity }) : this.service.updateSpaceLayout(this.venueId(), this.spaceId()!, id, { layout_code: value.layoutCode, capacity: value.capacity, reactivate: value.reactivation });
+    this.mutate(request, id === null ? 'Layout added' : 'Layout updated', () => this.closeLayoutDrawer());
+  }
   galleryPhotos(): VenuePhoto[] { return this.photos().filter(photo => !photo.is_cover && photo.is_active); }
   galleryIndex(photo: VenuePhoto): number { return this.galleryPhotos().findIndex(item => item.id === photo.id); }
   toggleRemovedPhotos(): void { if (!this.canOpsRead()) return; this.showRemovedPhotos.update(value => !value); this.refresh(); }
@@ -163,7 +252,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   resetFacility(): void { this.editingFacilityId.set(null); this.editingFacilityNotes.set(''); }
   saveFacilityNotes(): void { const id = this.editingFacilityId(); if (id === null || !this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), id, { notes: this.editingFacilityNotes() }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, id, { notes: this.editingFacilityNotes() }); this.mutate(request, 'Assignment notes updated', () => this.closeFacilityDrawer()); }
   closeFacilityDrawer(): void { this.facilityDrawerOpen.set(false); this.resetFacility(); this.selectedFacility.set(null); this.facilityNotes.set(''); }
-  updateFacilityNotes(assignment: FacilityAssignment): void { if (!this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), assignment.id, { is_active: !assignment.is_active }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, assignment.id, { is_active: !assignment.is_active }); this.mutate(request, assignment.is_active ? 'Facility assignment removed' : 'Facility assignment restored'); }
+  updateFacilityNotes(assignment: FacilityAssignment): void { if (!this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), assignment.id, { is_active: !assignment.is_active, reactivate: !assignment.is_active }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, assignment.id, { is_active: !assignment.is_active, reactivate: !assignment.is_active }); this.mutate(request, assignment.is_active ? 'Facility assignment removed' : 'Facility assignment restored'); }
 
   startDefinition(definition?: FacilityDefinition): void { this.editingDefinitionId.set(definition?.id ?? null); this.definitionName.set(definition?.name || ''); this.definitionSlug.set(definition?.slug || ''); this.definitionCategory.set(definition?.category || ''); this.definitionDescription.set(definition?.description || ''); }
   openCatalogue(): void { this.catalogueDrawerOpen.set(true); this.startDefinition(); }
@@ -187,8 +276,8 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   reorder(photo: VenuePhoto, direction: -1 | 1): void { if (this.reorderBusy() || !this.canOpsManage() || !photo.is_active || photo.is_cover) return; const photos = this.galleryPhotos(); const current = photos.findIndex(item => item.id === photo.id); const target = current + direction; if (current < 0 || target < 0 || target >= photos.length) return; [photos[current], photos[target]] = [photos[target], photos[current]]; this.reorderBusy.set(true); const request = this.spaceId() === null ? this.service.reorderPhotos(this.venueId(), photos.map(item => item.id)) : this.service.reorderSpacePhotos(this.venueId(), this.spaceId()!, photos.map(item => item.id)); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.photos.set(value); this.reorderBusy.set(false); this.toast.success('Gallery order updated'); }, error: () => { this.reorderBusy.set(false); this.message.set('The gallery order could not be saved.'); this.toast.error('Gallery order failed'); } }); }
 
   requestAction(action: ConfirmAction): void { if (this.canOpsManage()) this.confirmAction.set(action); }
-  confirmMessage(): string { const action = this.confirmAction(); if (!action) return 'Confirm this operation?'; if (action.kind === 'layout' || action.kind === 'facility' || action.kind === 'photo') return `This will remove “${action.label}” from the active operational data.`; return `This will ${'active' in action && action.active ? 'deactivate' : 'reactivate'} “${action.label}”.`; }
-  confirm(): void { const action = this.confirmAction(); if (!action || this.confirmBusy()) return; this.confirmBusy.set(true); let request: Observable<unknown>; if (action.kind === 'layout') request = this.spaceId() === null ? this.service.deleteLayout(this.venueId(), action.id) : this.service.deleteSpaceLayout(this.venueId(), this.spaceId()!, action.id); else if (action.kind === 'facility') request = this.spaceId() === null ? this.service.deleteFacilityAssignment(this.venueId(), action.id) : this.service.deleteSpaceFacilityAssignment(this.venueId(), this.spaceId()!, action.id); else if (action.kind === 'definition') request = this.service.updateFacilityDefinition(action.id, { is_active: !action.active }); else if (action.kind === 'rate') request = this.spaceId() === null ? this.service.updateRate(this.venueId(), action.id, { is_active: !action.active }) : this.service.updateSpaceRate(this.venueId(), this.spaceId()!, action.id, { is_active: !action.active }); else if (action.kind === 'contact') request = this.service.updateContact(this.venueId(), action.id, { is_active: !action.active }); else request = this.spaceId() === null ? this.service.updatePhoto(this.venueId(), action.id, { is_active: !action.active }) : this.service.updateSpacePhoto(this.venueId(), this.spaceId()!, action.id, { is_active: !action.active }); const active = 'active' in action ? action.active : true; request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.confirmBusy.set(false); this.confirmAction.set(null); this.toast.success(active ? 'Item deactivated' : 'Item reactivated'); this.refresh(); }, error: () => { this.confirmBusy.set(false); this.message.set('The requested operation could not be completed.'); this.toast.error('Operation failed'); } }); }
+  confirmMessage(): string { const action = this.confirmAction(); if (!action) return 'Confirm this operation?'; if (action.kind === 'layout-reactivate') return `This will restore “${action.label}” and revalidate its capacity against the current Venue or Space limits.`; if (action.kind === 'layout' || action.kind === 'facility' || action.kind === 'photo') return `This will remove “${action.label}” from the active operational data.`; return `This will ${'active' in action && action.active ? 'deactivate' : 'reactivate'} “${action.label}”.`; }
+  confirm(): void { const action = this.confirmAction(); if (!action || this.confirmBusy()) return; if (action.kind === 'layout-reactivate') { const value = this.pendingLayoutValue(); this.confirmAction.set(null); this.pendingLayoutValue.set(null); if (value) this.dispatchLayoutValue(value); return; } this.confirmBusy.set(true); let request: Observable<unknown>; if (action.kind === 'layout') request = this.spaceId() === null ? this.service.deleteLayout(this.venueId(), action.id) : this.service.deleteSpaceLayout(this.venueId(), this.spaceId()!, action.id); else if (action.kind === 'facility') { request = action.active ? (this.spaceId() === null ? this.service.deleteFacilityAssignment(this.venueId(), action.id) : this.service.deleteSpaceFacilityAssignment(this.venueId(), this.spaceId()!, action.id)) : (this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), action.id, { is_active: true, reactivate: true }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, action.id, { is_active: true, reactivate: true })); } else if (action.kind === 'definition') request = this.service.updateFacilityDefinition(action.id, { is_active: !action.active }); else if (action.kind === 'rate') request = this.spaceId() === null ? this.service.updateRate(this.venueId(), action.id, { is_active: !action.active }) : this.service.updateSpaceRate(this.venueId(), this.spaceId()!, action.id, { is_active: !action.active }); else if (action.kind === 'contact') request = this.service.updateContact(this.venueId(), action.id, { is_active: !action.active }); else request = this.spaceId() === null ? this.service.updatePhoto(this.venueId(), action.id, { is_active: !action.active }) : this.service.updateSpacePhoto(this.venueId(), this.spaceId()!, action.id, { is_active: !action.active }); const active = 'active' in action ? action.active : true; request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.confirmBusy.set(false); this.confirmAction.set(null); this.toast.success(active ? 'Item deactivated' : 'Item reactivated'); this.refresh(); }, error: () => { this.confirmBusy.set(false); this.message.set('The requested operation could not be completed.'); this.toast.error('Operation failed'); } }); }
   dispatchConfirmation(): void { if (!this.canOpsManage()) { this.confirmAction.set(null); return; } this.confirm(); }
   cancelConfirm(): void { if (!this.confirmBusy()) this.confirmAction.set(null); }
 
@@ -197,7 +286,8 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   retryPhoto(photo: VenuePhoto): void { this.loadPhotoPreviews([photo]); }
   loadPhotoPreviews(photos: VenuePhoto[]): void { const generation = ++this.previewGeneration; photos.filter(photo => photo.is_active).forEach(photo => { const key = this.photoKey(photo); if (this.photoSources()[key]) return; this.previewControllers.get(key)?.abort(); const controller = new AbortController(); this.previewControllers.set(key, controller); const accessUrl = this.spaceId() === null ? this.service.photoAccessUrl(this.venueId(), photo.id) : this.service.spacePhotoAccessUrl(this.venueId(), this.spaceId()!, photo.id); const previewUrl = this.spaceId() === null ? this.service.photoPreviewUrl(this.venueId(), photo.id) : this.service.spacePhotoPreviewUrl(this.venueId(), this.spaceId()!, photo.id); this.media.load$(accessUrl, previewUrl, controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: bytes => { if (generation !== this.previewGeneration || !this.canOpsRead()) return; const url = URL.createObjectURL(new Blob([bytes], { type: photo.mime_type || 'image/jpeg' })); this.photoSources.update(values => ({ ...values, [key]: url })); }, error: () => { if (generation === this.previewGeneration && !controller.signal.aborted) this.message.set('One or more photograph previews could not be loaded.'); } }); }); }
   private clearPhotoSources(): void { this.previewGeneration++; this.previewControllers.forEach(controller => controller.abort()); this.previewControllers.clear(); Object.values(this.photoSources()).forEach(url => URL.revokeObjectURL(url)); this.photoSources.set({}); }
-  private clearProtectedState(): void { this.clearPhotoSources(); this.layouts.set([]); this.facilities.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); }
+  private clearProtectedState(): void { this.clearPhotoSources(); this.layouts.set([]); this.facilities.set([]); this.catalogueFacilities.set([]); this.facilityCategories.set([]); this.layoutTypes.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); this.facilitySelectionOpen.set(false); this.bulkFacilityConfirmOpen.set(false); this.bulkFacilityImpact.set(null); }
   private mutate(request: Observable<any>, success: string, after?: () => void, requiresOpsManage = true): void { if (requiresOpsManage ? !this.canOpsManage() : !this.canContactManage()) return; this.busy.set(true); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); after?.(); this.toast.success(success); this.refresh(); }, error: () => { this.busy.set(false); this.message.set('The requested operation could not be completed.'); this.toast.error('Operation failed'); } }); }
+  private validationMessage(error: { error?: unknown }): string { const body = error?.error; if (body && typeof body === 'object') { const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string'); if (values.length) return values.join(' '); } return 'The requested operation could not be completed.'; }
   ngOnDestroy(): void { this.clearProtectedState(); }
 }

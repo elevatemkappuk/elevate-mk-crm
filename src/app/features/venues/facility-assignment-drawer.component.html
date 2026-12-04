@@ -1,0 +1,26 @@
+<app-crm-drawer title="Add facilities" description="Select one or more facilities available at this Venue or Space." [busy]="busy() || createBusy()" (closed)="closed.emit()">
+  @if (creating()) {
+    <div class="drawer-form">
+      <button class="crm-button crm-button--quiet back-link" type="button" (click)="cancelCreate()" [disabled]="createBusy()">Back to facility selection</button>
+      <div class="crm-field"><label class="crm-label" for="quick-facility-name">Facility name</label><input id="quick-facility-name" class="crm-control" [value]="createName()" (input)="createName.set($any($event.target).value)" autocomplete="off" /></div>
+      <div class="crm-field"><label class="crm-label" for="quick-facility-category">Category</label><select id="quick-facility-category" class="crm-control" [value]="createCategory() || ''" (change)="createCategory.set($any($event.target).value || null)"><option value="">Uncategorized</option>@for (category of orderedCategories(); track category.public_id) { <option [value]="category.public_id" [disabled]="!category.is_active">{{ category.name }}{{ category.is_active ? '' : ' (inactive)' }}</option> }</select></div>
+      <div class="crm-field"><label class="crm-label" for="quick-facility-description">Description</label><textarea id="quick-facility-description" class="crm-control" rows="3" [value]="createDescription()" (input)="createDescription.set($any($event.target).value)"></textarea></div>
+      @if (error(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
+    </div>
+    <div drawerFooter class="crm-actions"><button class="crm-button crm-button--secondary" type="button" (click)="cancelCreate()" [disabled]="createBusy()">Cancel</button><button class="crm-button crm-button--primary" type="button" (click)="createFacility()" [disabled]="createBusy() || !createName().trim()">{{ createBusy() ? 'Creating...' : 'Create facility' }}</button></div>
+  } @else {
+    <div class="drawer-form">
+      <div class="selection-toolbar"><div class="crm-field"><label class="crm-label" for="facility-catalogue-search">Search facilities</label><input id="facility-catalogue-search" class="crm-control" [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Search by facility name" autocomplete="off" /></div><span class="selected-count" aria-live="polite">{{ selectedCount() }} selected</span></div>
+      @if (canCatalogueManage()) { <button class="crm-button crm-button--secondary" type="button" (click)="startCreate()">Create facility catalogue entry</button> }
+      <div class="facility-groups">
+        @for (category of orderedCategories(); track category.public_id) {
+          @if (categoryFacilities(category.public_id).length) { <section class="facility-group"><h3>{{ category.name }}</h3>@for (facility of categoryFacilities(category.public_id); track facility.id) { <label class="facility-option" [class.facility-option--removed]="removedIds().has(facility.id)"><input type="checkbox" [checked]="isSelected(facility.id)" [disabled]="!facility.is_active" (change)="toggle(facility.id)" /><span><strong>{{ facility.name }}</strong>@if (removedIds().has(facility.id)) { <small>Previously removed — select to restore</small> } @if (facility.description) { <small>{{ facility.description }}</small> }</span></label> }</section> }
+        }
+        @if (categoryFacilities(null).length) { <section class="facility-group"><h3>Uncategorized</h3>@for (facility of categoryFacilities(null); track facility.id) { <label class="facility-option" [class.facility-option--removed]="removedIds().has(facility.id)"><input type="checkbox" [checked]="isSelected(facility.id)" [disabled]="!facility.is_active" (change)="toggle(facility.id)" /><span><strong>{{ facility.name }}</strong>@if (removedIds().has(facility.id)) { <small>Previously removed — select to restore</small> } @if (facility.description) { <small>{{ facility.description }}</small> }</span></label> }</section> }
+      </div>
+      @if (!visibleFacilities().length) { <p class="empty-state">No eligible facilities match this search. Active facilities in inactive categories remain available.</p> }
+      @if (error(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
+    </div>
+    <div drawerFooter class="crm-actions"><button class="crm-button crm-button--secondary" type="button" (click)="closed.emit()" [disabled]="busy()">Cancel</button><button class="crm-button crm-button--primary" type="button" (click)="submit()" [disabled]="busy() || !selectedCount()">{{ busy() ? 'Preparing...' : 'Add ' + selectedCount() + ' facilit' + (selectedCount() === 1 ? 'y' : 'ies') }}</button></div>
+  }
+</app-crm-drawer>

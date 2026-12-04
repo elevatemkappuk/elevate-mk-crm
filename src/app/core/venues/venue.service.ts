@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../http/api-config';
-import { FacilityDefinition, PaginatedVenues, Venue, VenueActivity, VenueAssociation, VenueContact, VenueDependencies, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpace, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity, VenueDirectoryQuery, VenueDuplicateCandidate } from './venue.types';
+import { BulkFacilityImpact, FacilityDefinition, PaginatedVenues, Venue, VenueActivity, VenueAssociation, VenueContact, VenueDependencies, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpace, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity, VenueDirectoryQuery, VenueDuplicateCandidate } from './venue.types';
 
 @Injectable({ providedIn: 'root' })
 export class VenueService {
@@ -19,12 +19,12 @@ export class VenueService {
   createSpace(id: number, value: Partial<VenueSpace>): Observable<VenueSpace> { return this.http.post<VenueSpace>(`${this.base}/${id}/spaces/`, value); }
   updateSpace(id: number, spaceId: number, value: Partial<VenueSpace>): Observable<VenueSpace> { return this.http.patch<VenueSpace>(`${this.base}/${id}/spaces/${spaceId}/`, value); }
   spaceLifecycle(id: number, spaceId: number, action: string, reason: string): Observable<VenueSpace> { return this.http.post<VenueSpace>(`${this.base}/${id}/spaces/${spaceId}/lifecycle/`, { action, reason, confirm: true }); }
-  layouts(id: number): Observable<VenueLayoutCapacity[]> { return this.http.get<VenueLayoutCapacity[]>(`${this.base}/${id}/layouts/`); }
-  spaceLayouts(id: number, spaceId: number): Observable<VenueSpaceLayoutCapacity[]> { return this.http.get<VenueSpaceLayoutCapacity[]>(`${this.base}/${id}/spaces/${spaceId}/layouts/`); }
+  layouts(id: number, includeRemoved = false): Observable<VenueLayoutCapacity[]> { return this.http.get<VenueLayoutCapacity[]>(`${this.base}/${id}/layouts/`, { params: includeRemoved ? { include_removed: 'true' } : {} }); }
+  spaceLayouts(id: number, spaceId: number, includeRemoved = false): Observable<VenueSpaceLayoutCapacity[]> { return this.http.get<VenueSpaceLayoutCapacity[]>(`${this.base}/${id}/spaces/${spaceId}/layouts/`, { params: includeRemoved ? { include_removed: 'true' } : {} }); }
   rates(id: number): Observable<VenueHireRate[]> { return this.http.get<VenueHireRate[]>(`${this.base}/${id}/rates/`); }
   spaceRates(id: number, spaceId: number): Observable<VenueSpaceHireRate[]> { return this.http.get<VenueSpaceHireRate[]>(`${this.base}/${id}/spaces/${spaceId}/rates/`); }
-  facilities(id: number): Observable<VenueFacility[]> { return this.http.get<VenueFacility[]>(`${this.base}/${id}/facilities/`); }
-  spaceFacilities(id: number, spaceId: number): Observable<VenueSpaceFacility[]> { return this.http.get<VenueSpaceFacility[]>(`${this.base}/${id}/spaces/${spaceId}/facilities/`); }
+  facilities(id: number, includeRemoved = false): Observable<VenueFacility[]> { return this.http.get<VenueFacility[]>(`${this.base}/${id}/facilities/`, { params: includeRemoved ? { include_removed: 'true' } : {} }); }
+  spaceFacilities(id: number, spaceId: number, includeRemoved = false): Observable<VenueSpaceFacility[]> { return this.http.get<VenueSpaceFacility[]>(`${this.base}/${id}/spaces/${spaceId}/facilities/`, { params: includeRemoved ? { include_removed: 'true' } : {} }); }
   contacts(id: number): Observable<VenueContact[]> { return this.http.get<VenueContact[]>(`${this.base}/${id}/contacts/`); }
   facilityDefinitions(): Observable<FacilityDefinition[]> { return this.http.get<FacilityDefinition[]>(`${this.apiBaseUrl}/facilities/`); }
   createFacilityDefinition(value: Partial<FacilityDefinition>): Observable<FacilityDefinition> { return this.http.post<FacilityDefinition>(`${this.apiBaseUrl}/facilities/`, value); }
@@ -43,6 +43,8 @@ export class VenueService {
   updateFacilityAssignment(id: number, assignmentId: number, value: Partial<VenueFacility>): Observable<VenueFacility> { return this.http.patch<VenueFacility>(`${this.base}/${id}/facilities/${assignmentId}/`, value); }
   deleteFacilityAssignment(id: number, assignmentId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/facilities/${assignmentId}/`); }
   assignSpaceFacility(id: number, spaceId: number, facility: number, notes = '', is_active = true): Observable<VenueSpaceFacility> { return this.http.post<VenueSpaceFacility>(`${this.base}/${id}/spaces/${spaceId}/facilities/`, { facility, notes, is_active }); }
+  bulkFacilityImpact(id: number, facilityIds: readonly number[], spaceId?: number): Observable<BulkFacilityImpact> { const path = spaceId === undefined ? `${this.base}/${id}/facilities/bulk-impact/` : `${this.base}/${id}/spaces/${spaceId}/facilities/bulk-impact/`; return this.http.get<BulkFacilityImpact>(path, { params: { facility_ids: facilityIds.join(',') } }); }
+  bulkAssignFacilities(id: number, facilityIds: readonly number[], options: { spaceId?: number; reactivate: boolean; reason: string; confirm: boolean; impact_token: string; notes_by_id?: Record<string, string> }): Observable<VenueFacility[] | VenueSpaceFacility[]> { const path = options.spaceId === undefined ? `${this.base}/${id}/facilities/bulk/` : `${this.base}/${id}/spaces/${options.spaceId}/facilities/bulk/`; return this.http.post<VenueFacility[] | VenueSpaceFacility[]>(path, { facility_ids: facilityIds, reactivate: options.reactivate, reason: options.reason, confirm: options.confirm, impact_token: options.impact_token, ...(options.notes_by_id ? { notes_by_id: options.notes_by_id } : {}) }); }
   updateSpaceFacilityAssignment(id: number, spaceId: number, assignmentId: number, value: Partial<VenueSpaceFacility>): Observable<VenueSpaceFacility> { return this.http.patch<VenueSpaceFacility>(`${this.base}/${id}/spaces/${spaceId}/facilities/${assignmentId}/`, value); }
   deleteSpaceFacilityAssignment(id: number, spaceId: number, assignmentId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/spaces/${spaceId}/facilities/${assignmentId}/`); }
   createContact(id: number, value: Partial<VenueContact>): Observable<VenueContact> { return this.http.post<VenueContact>(`${this.base}/${id}/contacts/`, value); }

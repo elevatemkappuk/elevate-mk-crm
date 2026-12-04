@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { CatalogueService } from '../../core/catalogue/catalogue.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { ProtectedMediaService } from '../../core/media/protected-media.service';
 import { VenueService } from '../../core/venues/venue.service';
@@ -15,6 +16,7 @@ describe('VenueOperationsEditorComponent', () => {
       providers: [
         { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => false } },
         { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]) } },
+        { provide: CatalogueService, useValue: { categories: () => of([]), facilities: () => of([]), layouts: () => of([]) } },
         { provide: ProtectedMediaService, useValue: {} },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
       ],

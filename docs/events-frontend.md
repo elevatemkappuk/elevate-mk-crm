@@ -198,6 +198,23 @@ stored object was cleaned up. The API's `status=active|inactive|all` filter is
 owner-scoped and preserves safe metadata projection; binary access remains
 active-photo and read-capability protected.
 
+The Capacity & facilities tab is shared by Venue and Space workspaces. Layouts
+are selected from the backend LayoutType catalogue and store capacity
+separately; facilities are selected from the categorized FacilityDefinition
+catalogue. Active assignments are excluded from new selection, while removed
+assignments can be restored by authorized staff. Multi-selection uses the
+backend impact projection and atomic bulk-assignment contract, requiring a
+reason, explicit confirmation and the returned impact token. Individual
+assignment notes remain editable, and removal is soft rather than destructive.
+
+Catalogue creation from an assignment drawer is available only to the relevant
+catalogue capability, preserves the current selection, and never assigns the
+new entry automatically. Catalogue administration is centralized at the
+Administration links; the operational tab does not embed a second catalogue
+management interface. Permission loss closes protected drawers and
+confirmations and clears operational state; venue and space lifecycle guards
+remain enforced immediately before every write.
+
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
 

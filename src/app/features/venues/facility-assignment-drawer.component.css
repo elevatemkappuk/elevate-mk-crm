@@ -1,0 +1,14 @@
+.drawer-form { display: grid; gap: var(--crm-space-4); padding-bottom: var(--crm-space-4); }
+.selection-toolbar { display: grid; gap: var(--crm-space-2); }
+.selected-count { color: var(--crm-text-secondary); font-weight: var(--crm-weight-medium); }
+.facility-groups { display: grid; gap: var(--crm-space-4); }
+.facility-group { display: grid; gap: var(--crm-space-2); }
+.facility-group h3 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-md); }
+.facility-option { display: flex; gap: var(--crm-space-3); align-items: flex-start; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); cursor: pointer; }
+.facility-option:has(input:focus-visible) { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
+.facility-option input { margin-top: .25rem; }
+.facility-option span { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.facility-option small { color: var(--crm-text-muted); }
+.facility-option--removed { background: var(--crm-surface-subtle); }
+.back-link { justify-self: start; }
+.empty-state { margin: 0; color: var(--crm-text-muted); }

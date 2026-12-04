@@ -1,0 +1,121 @@
+import { CommonModule } from '@angular/common';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+
+import { CatalogueService } from '../../core/catalogue/catalogue.service';
+import { FacilityCategory, FacilityDefinition } from '../../core/catalogue/catalogue.types';
+import { VenueFacility, VenueSpaceFacility } from '../../core/venues/venue.types';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
+import { ToastService } from '../../shared/ui/toast.service';
+
+type FacilityAssignment = VenueFacility | VenueSpaceFacility;
+
+@Component({
+  selector: 'app-facility-assignment-drawer',
+  imports: [CommonModule, CrmDrawerComponent],
+  templateUrl: './facility-assignment-drawer.component.html',
+  styleUrl: './facility-assignment-drawer.component.css',
+})
+export class FacilityAssignmentDrawerComponent {
+  readonly assignments = input<readonly FacilityAssignment[]>([]);
+  readonly facilities = input<readonly FacilityDefinition[]>([]);
+  readonly categories = input<readonly FacilityCategory[]>([]);
+  readonly canManage = input(false);
+  readonly canCatalogueManage = input(false);
+  readonly busy = input(false);
+  readonly closed = output<void>();
+  readonly submitted = output<readonly number[]>();
+  readonly catalogueCreated = output<FacilityDefinition>();
+
+  private readonly catalogue = inject(CatalogueService);
+  private readonly toast = inject(ToastService);
+  readonly search = signal('');
+  readonly selected = signal<ReadonlySet<number>>(new Set());
+  readonly creating = signal(false);
+  readonly createName = signal('');
+  readonly createDescription = signal('');
+  readonly createCategory = signal<string | null>(null);
+  readonly error = signal<string | null>(null);
+  readonly createBusy = signal(false);
+
+  readonly activeAssignedIds = computed(() => new Set(this.assignments().filter(item => item.is_active).map(item => item.facility)));
+  readonly removedIds = computed(() => new Set(this.assignments().filter(item => !item.is_active).map(item => item.facility)));
+  readonly selectedCount = computed(() => this.selected().size);
+  readonly orderedCategories = computed(() => [...this.categories()].sort((a, b) => a.display_order - b.display_order || a.name.localeCompare(b.name)));
+  readonly visibleFacilities = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    return this.facilities().filter(item => {
+      if (this.activeAssignedIds().has(item.id)) return false;
+      if (!item.is_active && !this.removedIds().has(item.id)) return false;
+      return !query || `${item.name} ${item.description}`.toLowerCase().includes(query);
+    }).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+  });
+
+  categoryFacilities(categoryId: string | null): FacilityDefinition[] {
+    return this.visibleFacilities().filter(item => item.category_public_id === categoryId);
+  }
+
+  categoryName(categoryId: string | null): string {
+    return this.categories().find(category => category.public_id === categoryId)?.name ?? 'Uncategorized';
+  }
+
+  isSelected(id: number): boolean { return this.selected().has(id); }
+
+  toggle(id: number): void {
+    const facility = this.facilities().find(item => item.id === id);
+    if (!facility?.is_active || this.activeAssignedIds().has(id)) return;
+    const next = new Set(this.selected());
+    next.has(id) ? next.delete(id) : next.add(id);
+    this.selected.set(next);
+    this.error.set(null);
+  }
+
+  submit(): void {
+    if (!this.canManage() || this.busy() || !this.selectedCount()) return;
+    this.submitted.emit([...this.selected()]);
+  }
+
+  startCreate(): void {
+    if (!this.canCatalogueManage()) return;
+    this.error.set(null);
+    this.creating.set(true);
+  }
+
+  cancelCreate(): void {
+    if (this.createBusy()) return;
+    this.creating.set(false);
+    this.createName.set('');
+    this.createDescription.set('');
+    this.createCategory.set(null);
+    this.error.set(null);
+  }
+
+  createFacility(): void {
+    const name = this.createName().trim();
+    if (!name || this.createBusy() || !this.canCatalogueManage()) return;
+    this.createBusy.set(true);
+    this.error.set(null);
+    this.catalogue.createFacility({ name, category: this.createCategory(), description: this.createDescription().trim() })
+      .subscribe({
+        next: facility => {
+          this.createBusy.set(false);
+          this.selected.update(values => new Set(values).add(facility.id));
+          this.catalogueCreated.emit(facility);
+          this.cancelCreate();
+          this.toast.success('Facility catalogue entry created');
+        },
+        error: error => {
+          this.createBusy.set(false);
+          this.error.set(this.validationMessage(error));
+        },
+      });
+  }
+
+  private validationMessage(error: { error?: unknown }): string {
+    const body = error?.error;
+    if (body && typeof body === 'object') {
+      const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string');
+      if (values.length) return values.join(' ');
+    }
+    return 'The facility catalogue entry could not be created.';
+  }
+}
