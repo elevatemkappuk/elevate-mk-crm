@@ -14,8 +14,8 @@ describe('VenueOperationsEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [VenueOperationsEditorComponent],
       providers: [
-        { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => false } },
-        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]) } },
+        { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => true } },
+        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]) } },
         { provide: CatalogueService, useValue: { categories: () => of([]), facilities: () => of([]), layouts: () => of([]) } },
         { provide: ProtectedMediaService, useValue: {} },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
@@ -41,5 +41,27 @@ describe('VenueOperationsEditorComponent', () => {
     expect(fixture.componentInstance.catalogueDrawerOpen()).toBe(true);
     fixture.componentInstance.closeCatalogue();
     expect(fixture.componentInstance.catalogueDrawerOpen()).toBe(false);
+  });
+
+  it('uses the shared status badge tones for active and removed assignments', () => {
+    expect(fixture.componentInstance.layoutStatusTone({ id: 1, layout_code: 'theatre', capacity: 10, is_active: true } as any)).toBe('success');
+    expect(fixture.componentInstance.layoutStatusTone({ id: 2, layout_code: 'theatre', capacity: 10, is_active: false } as any)).toBe('muted');
+    expect(fixture.componentInstance.facilityStatusTone({ id: 3, facility: 4, notes: '', is_active: true } as any)).toBe('success');
+    expect(fixture.componentInstance.facilityStatusTone({ id: 4, facility: 5, notes: '', is_active: false } as any)).toBe('muted');
+  });
+
+  it('renders accessible icon actions for layout and facility assignments', () => {
+    fixture.componentInstance.layouts.set([{ id: 1, layout_code: 'theatre', capacity: 10, is_active: true } as any]);
+    fixture.componentInstance.facilities.set([{ id: 2, facility: 3, notes: '', is_active: true } as any]);
+    fixture.detectChanges();
+
+    const layoutActions = fixture.nativeElement.querySelectorAll('.compact-table--layouts .compact-cell--actions button') as NodeListOf<HTMLButtonElement>;
+    const facilityActions = fixture.nativeElement.querySelectorAll('.compact-table--facilities .compact-cell--actions button') as NodeListOf<HTMLButtonElement>;
+    expect(layoutActions[0].classList.contains('icon-button--primary')).toBe(true);
+    expect(layoutActions[0].getAttribute('aria-label')).toBe('Edit layout theatre');
+    expect(layoutActions[1].classList.contains('icon-button--destructive')).toBe(true);
+    expect(layoutActions[1].getAttribute('title')).toBe('Remove layout theatre');
+    expect(facilityActions[0].classList.contains('icon-button--primary')).toBe(true);
+    expect(facilityActions[0].getAttribute('aria-label')).toBe('Edit facility notes for Facility #3');
   });
 });

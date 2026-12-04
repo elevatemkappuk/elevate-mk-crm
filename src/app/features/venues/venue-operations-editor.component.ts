@@ -12,6 +12,7 @@ import { VenueService } from '../../core/venues/venue.service';
 import { FacilityDefinition, LifecycleState, VenueContact, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity } from '../../core/venues/venue.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { RouterLink } from '@angular/router';
 import { FacilityAssignmentDrawerComponent } from './facility-assignment-drawer.component';
@@ -32,7 +33,7 @@ type ConfirmAction =
 
 @Component({
   selector: 'app-venue-operations-editor',
-  imports: [CommonModule, FormsModule, RouterLink, ConfirmationDialogComponent, CrmDrawerComponent, FacilityAssignmentDrawerComponent, LayoutAssignmentDrawerComponent],
+  imports: [CommonModule, FormsModule, RouterLink, ConfirmationDialogComponent, CrmDrawerComponent, StatusBadgeComponent, FacilityAssignmentDrawerComponent, LayoutAssignmentDrawerComponent],
   templateUrl: './venue-operations-editor.component.html',
   styleUrl: './venue-operations-editor.component.css',
 })
@@ -172,6 +173,8 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   filteredDefinitions(): FacilityDefinition[] { const query = this.facilitySearch().trim().toLowerCase(); return this.definitions().filter(item => item.is_active && (!query || `${item.name} ${item.category || ''}`.toLowerCase().includes(query))); }
   definitionLabel(id: number): string { return this.catalogueFacilities().find(item => item.id === id)?.name || this.definitions().find(item => item.id === id)?.name || `Facility #${id}`; }
   layoutLabel(code: string): string { return this.layoutTypes().find(item => item.slug === code)?.name || code; }
+  layoutStatusTone(layout: Layout): StatusBadgeTone { return layout.is_active ? 'success' : 'muted'; }
+  facilityStatusTone(assignment: FacilityAssignment): StatusBadgeTone { return assignment.is_active ? 'success' : 'muted'; }
   activeLayoutSlugs(): ReadonlySet<string> { return new Set(this.layouts().filter(item => item.is_active).map(item => item.layout_code)); }
   facilityRows(): FacilityAssignment[] { return this.facilities().filter(item => this.showRemovedFacilities() || item.is_active); }
   layoutRows(): Layout[] { return this.layouts().filter(item => this.showRemovedLayouts() || item.is_active); }
