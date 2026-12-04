@@ -63,13 +63,13 @@ PostgreSQL validation, while the CRM capability consumer is
 source-inspected with focused tests, build, and configuration checks verified;
 runtime remains unverified.
 
-The API repository is authoritative for the current 29-code source capability
-catalogue and its 28-code ordinary CRM disclosure allowlist;
+The API repository is authoritative for the current source capability catalogue
+and its ordinary CRM disclosure allowlist;
 the original six-capability capability-foundation baseline and separately audited
 `LEGAL_HOLD_ADMIN` catalogue extension remain distinct. `PERSON_RESTRICTED_ACCESS`
-is intentionally excluded from the ordinary CRM projection. The two approved
-catalogue-management capabilities are not yet implemented or disclosed. The API
-is authoritative for role defaults,
+is intentionally excluded from the ordinary CRM projection. The two
+catalogue-management capabilities are independently disclosed and consumed by
+the CRM catalogue routes. The API is authoritative for role defaults,
 evaluator precedence, governance boundary, schema, and indexes. CRM maintains
 links to the API's [GDPR guide](../../elevate-mk-api/docs/GDPR.md),
 [AUTHORIZATION.md](../../elevate-mk-api/docs/AUTHORIZATION.md), and
@@ -79,13 +79,15 @@ is introduced. The API's Staff Access contract remains authoritative; CRM
 consumption is implemented as memory-only presentation state and remains
 runtime-unverified.
 
-The CRM now recognizes 30 disclosure codes: the existing 28-code ordinary
-projection plus the two approved future catalogue-management codes
+The CRM recognizes the existing ordinary projection plus the two
+catalogue-management codes
 `EVENTS_FACILITY_CATALOGUE_MANAGE` and `EVENTS_LAYOUT_CATALOGUE_MANAGE`.
-Recognition is compatibility-only. The API currently defines 29 capabilities,
-does not yet register or disclose either catalogue code, and
-`PERSON_RESTRICTED_ACCESS` remains intentionally rejected by the ordinary CRM
-projection.
+The catalogue administration routes remain fail-closed when the relevant
+management code is absent. Backend catalogue reads may additionally be
+authorized by Venue operations read, but that alternative does not expose
+operational Venue/Space information or grant catalogue mutation. The
+`PERSON_RESTRICTED_ACCESS` capability remains intentionally rejected by the
+ordinary CRM projection.
 
 The approved Django superuser authority change is backend-only. Active
 superusers may use the API's audited direct governance service path, while

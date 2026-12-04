@@ -1,0 +1,14 @@
+<div class="illustration" role="img" [attr.aria-label]="label()">
+  @switch (identifier()) {
+    @case ('theatre') { <span class="stage"></span><span class="seats seats--rows"></span> }
+    @case ('classroom') { <span class="stage"></span><span class="seats seats--desks"></span> }
+    @case ('banquet') { <span class="tables tables--round"></span> }
+    @case ('cabaret') { <span class="tables tables--cabaret"></span> }
+    @case ('boardroom') { <span class="table table--long"></span> }
+    @case ('u_shape') { <span class="shape shape--u"></span> }
+    @case ('hollow_square') { <span class="shape shape--square"></span> }
+    @case ('standing_reception') { <span class="tables tables--small"></span><span class="people"></span> }
+    @case ('exhibition') { <span class="tables tables--booths"></span> }
+    @default { <span class="shape shape--generic"></span> }
+  }
+</div>

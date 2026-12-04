@@ -9,6 +9,7 @@ import {
   privacyAdministrationGuard,
   legalHoldGuard,
   staffManagementGuard,
+  catalogueGuard,
 } from './core/guards/auth.guards';
 export const routes: Routes = [
   { path: 'staff/invitation/accept', loadComponent: () => import('./features/staff-management/staff-invitation-accept-page.component').then(m => m.StaffInvitationAcceptPageComponent) },
@@ -112,6 +113,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/administration/administration-page.component').then((module) => module.AdministrationPageComponent),
         canActivate: [administrationGuard],
       },
+      { path: 'administration/catalogue/facilities', loadComponent: () => import('./features/administration/catalogue-admin-page.component').then(m => m.CatalogueAdminPageComponent), canActivate: [catalogueGuard], data: { catalogueKind: 'facilities', catalogueCapability: 'EVENTS_FACILITY_CATALOGUE_MANAGE' } },
+      { path: 'administration/catalogue/categories', loadComponent: () => import('./features/administration/catalogue-admin-page.component').then(m => m.CatalogueAdminPageComponent), canActivate: [catalogueGuard], data: { catalogueKind: 'categories', catalogueCapability: 'EVENTS_FACILITY_CATALOGUE_MANAGE' } },
+      { path: 'administration/catalogue/layout-types', loadComponent: () => import('./features/administration/catalogue-admin-page.component').then(m => m.CatalogueAdminPageComponent), canActivate: [catalogueGuard], data: { catalogueKind: 'layouts', catalogueCapability: 'EVENTS_LAYOUT_CATALOGUE_MANAGE' } },
+      { path: 'administration/catalogue/activity', loadComponent: () => import('./features/administration/catalogue-admin-page.component').then(m => m.CatalogueAdminPageComponent), canActivate: [catalogueGuard], data: { catalogueKind: 'activity', catalogueCapability: 'EVENTS_FACILITY_CATALOGUE_MANAGE,EVENTS_LAYOUT_CATALOGUE_MANAGE' } },
       {
         path: 'privacy-administration',
         loadComponent: () => import('./features/administration/privacy-administration-page.component').then((module) => module.PrivacyAdministrationPageComponent),

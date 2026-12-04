@@ -125,10 +125,48 @@ Deployment compatibility requires CRM support for these codes before the API
 begins returning them to deployed clients. Existing API responses without the
 codes remain supported, and no API, Community, or Mobile files were modified.
 
-The CRM compatibility release must precede API registration and disclosure of
-the two approved catalogue-management codes. Missing codes confer no access;
-unknown, duplicate, malformed or extra response data remains rejected. This
-compatibility change enables no catalogue UI, route or API request.
+The CRM catalogue workspace consumes the two disclosed capability codes
+independently. Missing codes confer no access; unknown, duplicate, malformed or
+extra response data remains rejected. Catalogue routes are guarded directly by
+the relevant capability and do not require a CRM Administrator role.
+
+### Venue configuration catalogues
+
+**Implemented / source-inspected; automated specs and browser UAT remain
+unexecuted.** Administration catalogue routes provide Facilities, Facility
+categories, Layout types and a combined catalogue activity view. Facilities and
+categories require `EVENTS_FACILITY_CATALOGUE_MANAGE` for management and the
+backend accepts either `EVENTS_VENUE_OPERATIONS_READ` or the facility catalogue
+management capability for catalogue reads. Layout types use the analogous
+`EVENTS_VENUE_OPERATIONS_READ` or `EVENTS_LAYOUT_CATALOGUE_MANAGE` read rule;
+the combined initialization activity
+requires both catalogue capabilities. The API list responses are unpaginated
+and the CRM sends only supported
+`q`, `active` and facility `category` filters.
+
+Create and edit drawers use explicit writable payloads. Facility categories are
+submitted as public UUIDs, nullable category clearing is preserved, and an
+existing inactive category remains selectable during unrelated facility edits.
+Lifecycle actions obtain a fresh impact projection, display only backend-provided
+counts, require a reason and explicit confirmation, and send the returned
+`impact_token` with `expected_updated_at`. Failed mutations retain the drawer
+state; authoritative lists are refreshed after success. Catalogue entries are
+never permanently deleted.
+
+Categories and layout types support complete-list drag ordering and refresh the
+authoritative order after success. Layout illustrations are local presentation
+only and map backend `icon_identifier` values (`theatre`, `classroom`,
+`banquet`, `cabaret`, `boardroom`, `u_shape`, `hollow_square`,
+`standing_reception`, and `exhibition`) with a neutral fallback. They do not
+infer capacity or define catalogue data.
+
+Catalogue activity uses the shared audit timeline and redacts impact tokens and
+internal audit metadata. Individual category, facility and layout activity is
+available from each directory row; the combined `EventsCatalogue` initialization
+projection is requested only when both catalogue capabilities are present.
+Permission loss clears catalogue rows, category options, activity, open drawers
+and confirmations; API authorization remains authoritative and late responses
+are ignored by capability checks.
 
 ### Venue and Space operational controls
 
@@ -230,7 +268,9 @@ The current CRM reference does not currently provide a workflow for:
   creation, detail, recurrence preview and bounded occurrence generation;
 - consumer media delivery; protected staff preview uses the API access contract
   described below and does not create a public/consumer delivery workflow;
-- taxonomy or reusable-venue administration screens;
+- consuming the new catalogue records from Venue/Space assignment drawers; that
+  integration remains a separate future workflow. Existing operational assignment
+  controls remain documented in `venues-frontend.md` and are not changed here;
 - online-access administration beyond the capability-aware event form;
 - consumer/public event views, Community/Mobile integration, registration,
   ticketing, attendance, or payments.

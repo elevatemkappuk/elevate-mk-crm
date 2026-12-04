@@ -1,0 +1,21 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { LayoutIllustrationComponent } from './layout-illustration.component';
+
+@Component({ imports: [LayoutIllustrationComponent], template: '<app-layout-illustration [identifier]="identifier" />' })
+class HostComponent { identifier: string | null = 'theatre'; }
+
+describe('LayoutIllustrationComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  beforeEach(async () => { await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents(); fixture = TestBed.createComponent(HostComponent); fixture.detectChanges(); });
+
+  it('renders a supported arrangement without external assets', () => {
+    expect(fixture.nativeElement.querySelector('.stage')).not.toBeNull();
+  });
+
+  it('renders the neutral fallback for unknown identifiers', () => {
+    fixture.componentInstance.identifier = 'future_identifier'; fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.shape--generic')).not.toBeNull();
+  });
+});
