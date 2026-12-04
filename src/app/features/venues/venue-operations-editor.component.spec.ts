@@ -69,6 +69,19 @@ describe('VenueOperationsEditorComponent', () => {
     expect(facilityActions[0].getAttribute('aria-label')).toBe('Edit facility notes for Facility #3');
   });
 
+  it('renders contacts as separate aligned columns with optional-value dashes', () => {
+    fixture.componentRef.setInput('activeTab', 'contacts');
+    fixture.componentInstance.contacts.set([{ id: 1, venue: 7, name: 'Sarah Mitchell', role: 'Events manager', email: 'sarah@example.com', phone: '', notes: '', is_primary: true, is_active: true }]);
+    fixture.detectChanges();
+
+    const headings = Array.from(fixture.nativeElement.querySelectorAll('.compact-table--contacts .compact-row--heading span') as NodeListOf<Element>).map(item => item.textContent?.trim());
+    expect(headings).toEqual(['Name', 'Role', 'Telephone', 'Email', 'Status', 'Actions']);
+    const row = fixture.nativeElement.querySelector('.compact-table--contacts .compact-row:not(.compact-row--heading)') as HTMLElement;
+    expect(row.querySelector('.compact-cell--role')?.textContent).toContain('Events manager');
+    expect(row.querySelector('.compact-cell--phone')?.textContent).toContain('—');
+    expect(row.querySelector('.compact-cell--email a')?.getAttribute('href')).toBe('mailto:sarah@example.com');
+  });
+
   it('dispatches one ordinary assignment after a successful impact preview', () => {
     fixture.componentInstance.facilitySelectionOpen.set(true);
     fixture.componentInstance.submitFacilitySelection([2]);
@@ -99,5 +112,48 @@ describe('VenueOperationsEditorComponent', () => {
     expect(fixture.componentInstance.confirmVariant()).toBe('destructive');
     expect(fixture.componentInstance.displayConfirmMessage()).toContain('remove “Wi-Fi” from this space?');
     expect(fixture.componentInstance.displayConfirmMessage()).toContain('You can restore this facility later if needed.');
+  });
+
+  it('renders separate cover and gallery photo workspaces', () => {
+    fixture.componentRef.setInput('activeTab', 'photos');
+    fixture.componentInstance.photos.set([{ id: 1, title: 'Cover', caption: '', alt_text: '', is_cover: true, is_active: true, mime_type: 'image/jpeg', file_size: 10, display_order: 0 } as any, { id: 2, title: 'Gallery', caption: '', alt_text: '', is_cover: false, is_active: true, mime_type: 'image/jpeg', file_size: 10, display_order: 1 } as any]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Cover photograph');
+    expect(fixture.nativeElement.textContent).toContain('Gallery (1)');
+    expect(fixture.nativeElement.textContent).not.toContain('Show removed');
+    expect(fixture.nativeElement.textContent).not.toContain('No caption provided');
+    expect(fixture.nativeElement.querySelector('.photo-cover .cover-media-actions')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.photo-cover .photo-card__actions')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('app-event-media-actions').length).toBeGreaterThan(0);
+    expect(fixture.nativeElement.querySelectorAll('input[type="file"]').length).toBe(0);
+  });
+
+  it('uses contextual destructive confirmation content for photo removal', () => {
+    fixture.componentInstance.confirmAction.set({ kind: 'photo', id: 3, label: 'Entrance', active: true });
+    expect(fixture.componentInstance.confirmTitle()).toBe('Remove photograph?');
+    expect(fixture.componentInstance.confirmActionLabel()).toBe('Remove photograph');
+    expect(fixture.componentInstance.confirmVariant()).toBe('destructive');
+    expect(fixture.componentInstance.displayConfirmMessage()).toContain('remove “Entrance” from this venue?');
+  });
+
+  it('retains an unchanged cover object URL when a refreshed collection adds gallery media', () => {
+    const instance = fixture.componentInstance as any;
+    const cover = { id: 1, is_cover: true, is_active: true, mime_type: 'image/jpeg' } as any;
+    const gallery = { id: 2, is_cover: false, is_active: true, mime_type: 'image/jpeg' } as any;
+    instance.photoSources.set({ 'venue:1': 'blob:cover' });
+    instance.applyPhotoCollection([cover, gallery]);
+
+    expect(instance.photoSources()['venue:1']).toBe('blob:cover');
+  });
+
+  it('clears a failed preview into a retryable empty state rather than retaining a broken URL', () => {
+    const instance = fixture.componentInstance as any;
+    const cover = { id: 1, is_cover: true, is_active: true, mime_type: 'image/jpeg' } as any;
+    instance.photoSources.set({ 'venue:1': 'blob:cover' });
+    instance.invalidatePhotoPreview(cover);
+
+    expect(instance.securePreview(cover)).toBe('');
+    expect(instance.photoSources()['venue:1']).toBeUndefined();
   });
 });
