@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, input, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, Injector, input, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -38,6 +38,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   private readonly media = inject(ProtectedMediaService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly loadedVenueState = signal<LifecycleState | null>(null);
   private readonly loadedSpaceState = signal<LifecycleState | null>(null);
 
@@ -99,8 +100,8 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
       if (!ready && (this.layouts().length || this.facilities().length || this.definitions().length || this.rates().length || this.contacts().length || this.photos().length || Object.keys(this.photoSources()).length)) this.clearProtectedState();
       if (!this.access.hasCapability('EVENTS_VENUE_CONTACT_READ') && this.contacts().length) this.contacts.set([]);
       if (!this.canOpsManage()) this.confirmAction.set(null);
-    });
-    effect(() => { const id = this.venueId(); this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: venue => this.loadedVenueState.set(venue.lifecycle_state) }); if (this.spaceId() !== null) this.service.spaces(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: spaces => this.loadedSpaceState.set(spaces.find(space => space.id === this.spaceId())?.lifecycle_state || null) }); });
+    }, { injector: this.injector });
+    effect(() => { const id = this.venueId(); this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: venue => this.loadedVenueState.set(venue.lifecycle_state) }); if (this.spaceId() !== null) this.service.spaces(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: spaces => this.loadedSpaceState.set(spaces.find(space => space.id === this.spaceId())?.lifecycle_state || null) }); }, { injector: this.injector });
     if (this.canOpsRead()) this.refresh();
   }
 

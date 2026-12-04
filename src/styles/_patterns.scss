@@ -23,6 +23,11 @@
 .crm-button--brand { background: var(--crm-shell-accent); color: var(--crm-text-strong); }
 .crm-button--secondary { border-color: var(--crm-control-border); }
 .crm-button--quiet { background: transparent; color: var(--crm-action); }
+.back-link { display: inline-flex; align-items: center; gap: var(--crm-space-2); width: max-content; color: var(--crm-action); }
+.back-link::before { content: '←'; flex: 0 0 auto; font-size: 1.15em; line-height: 1; }
+.back-link > svg, .back-link > span[aria-hidden='true'] { display: none; }
+.crm-page-heading__copy > :is(a, button).crm-button--quiet:first-child:not(.back-link) { display: inline-flex; align-items: center; gap: var(--crm-space-2); width: max-content; color: var(--crm-action); }
+.crm-page-heading__copy > :is(a, button).crm-button--quiet:first-child:not(.back-link)::before { content: '←'; flex: 0 0 auto; font-size: 1.15em; line-height: 1; }
 .crm-button--destructive { background: var(--crm-destructive); color: var(--crm-on-action); }
 .crm-button--destructive-outline { border-color: var(--crm-destructive); background: transparent; color: var(--crm-destructive); }
 .crm-button:not(:disabled):not([aria-disabled='true']):hover {

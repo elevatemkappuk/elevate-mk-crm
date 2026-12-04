@@ -25,7 +25,7 @@
     <app-state-message title="Loading legal holds" message="Retrieving authorized legal-hold records." />
   } @else if (selectedReleaseRequest(); as selectedRequest) {
     <section class="detail-view" aria-labelledby="release-request-title">
-      <button class="crm-button crm-button--quiet back-link" type="button" (click)="backToLegalHoldList()"><span aria-hidden="true">&larr;</span> Back to {{ selectedRequest.fromHistory ? 'history' : 'release requests' }}</button>
+      <button class="crm-button crm-button--quiet back-link" type="button" (click)="backToLegalHoldList()">Back to {{ selectedRequest.fromHistory ? 'history' : 'release requests' }}</button>
       <header class="detail-header"><div><h2 id="release-request-title">Release request</h2><p>{{ holdTypeLabel(selectedRequest.hold.scope) }} &middot; {{ holdTargetLabel(selectedRequest.hold) }}</p></div><span [class]="statusClass(selectedRequest.request.status)">{{ releaseStatusLabel(selectedRequest.request.status) }}</span></header>
       <dl class="detail-meta">
         <div><dt>Requested by</dt><dd>{{ actorLabel(selectedRequest.request.requested_by) }}</dd></div>
@@ -48,7 +48,7 @@
     </section>
   } @else if (selectedHold(); as selected) {
     <section class="detail-view" aria-labelledby="hold-detail-title">
-      <button class="crm-button crm-button--quiet back-link" type="button" (click)="backToLegalHoldList()"><span aria-hidden="true">&larr;</span> Back to {{ activeTab() === 'history' ? 'history' : 'active holds' }}</button>
+      <button class="crm-button crm-button--quiet back-link" type="button" (click)="backToLegalHoldList()">Back to {{ activeTab() === 'history' ? 'history' : 'active holds' }}</button>
       <header class="detail-header"><div><h2 id="hold-detail-title">{{ holdTypeLabel(selected.scope) }}</h2><p>{{ holdTargetLabel(selected) }}</p></div><span [class]="selected.release_requests.some(request => request.status === 'PENDING') ? 'status-badge status-badge--warning' : statusClass(selected.status)">{{ selected.release_requests.some(request => request.status === 'PENDING') ? 'Release pending approval' : statusLabel(selected.status) }}</span></header>
       <dl class="detail-meta">
         <div><dt>Placed by</dt><dd>{{ actorLabel(selected.placed_by) }}</dd></div>

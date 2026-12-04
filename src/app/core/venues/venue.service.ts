@@ -6,7 +6,9 @@ import { FacilityDefinition, PaginatedVenues, Venue, VenueActivity, VenueAssocia
 
 @Injectable({ providedIn: 'root' })
 export class VenueService {
-  private readonly http = inject(HttpClient); private readonly base = `${inject(API_CONFIG).apiBaseUrl}/venues`;
+  private readonly http = inject(HttpClient);
+  private readonly apiBaseUrl = inject(API_CONFIG).apiBaseUrl;
+  private readonly base = `${this.apiBaseUrl}/venues`;
   list(query: VenueDirectoryQuery): Observable<PaginatedVenues> { let params = new HttpParams().set('page', query.page).set('page_size', query.page_size); if (query.q) params = params.set('q', query.q); if (query.lifecycle) params = params.set('lifecycle', query.lifecycle); if (query.facility) params = params.set('facility', query.facility); return this.http.get<PaginatedVenues>(`${this.base}/`, { params }); }
   get(id: number): Observable<Venue> { return this.http.get<Venue>(`${this.base}/${id}/`); }
   duplicates(value: Partial<Venue> & { exclude_id?: number | null }): Observable<{ candidates: VenueDuplicateCandidate[] }> { return this.http.post<{ candidates: VenueDuplicateCandidate[] }>(`${this.base}/duplicates/`, value); }
@@ -24,9 +26,9 @@ export class VenueService {
   facilities(id: number): Observable<VenueFacility[]> { return this.http.get<VenueFacility[]>(`${this.base}/${id}/facilities/`); }
   spaceFacilities(id: number, spaceId: number): Observable<VenueSpaceFacility[]> { return this.http.get<VenueSpaceFacility[]>(`${this.base}/${id}/spaces/${spaceId}/facilities/`); }
   contacts(id: number): Observable<VenueContact[]> { return this.http.get<VenueContact[]>(`${this.base}/${id}/contacts/`); }
-  facilityDefinitions(): Observable<FacilityDefinition[]> { return this.http.get<FacilityDefinition[]>(`${inject(API_CONFIG).apiBaseUrl}/facilities/`); }
-  createFacilityDefinition(value: Partial<FacilityDefinition>): Observable<FacilityDefinition> { return this.http.post<FacilityDefinition>(`${inject(API_CONFIG).apiBaseUrl}/facilities/`, value); }
-  updateFacilityDefinition(id: number, value: Partial<FacilityDefinition>): Observable<FacilityDefinition> { return this.http.patch<FacilityDefinition>(`${inject(API_CONFIG).apiBaseUrl}/facilities/${id}/`, value); }
+  facilityDefinitions(): Observable<FacilityDefinition[]> { return this.http.get<FacilityDefinition[]>(`${this.apiBaseUrl}/facilities/`); }
+  createFacilityDefinition(value: Partial<FacilityDefinition>): Observable<FacilityDefinition> { return this.http.post<FacilityDefinition>(`${this.apiBaseUrl}/facilities/`, value); }
+  updateFacilityDefinition(id: number, value: Partial<FacilityDefinition>): Observable<FacilityDefinition> { return this.http.patch<FacilityDefinition>(`${this.apiBaseUrl}/facilities/${id}/`, value); }
   saveLayout(id: number, value: { layout_code: string; capacity: number }): Observable<VenueLayoutCapacity> { return this.http.post<VenueLayoutCapacity>(`${this.base}/${id}/layouts/`, value); }
   updateLayout(id: number, layoutId: number, value: Partial<VenueLayoutCapacity>): Observable<VenueLayoutCapacity> { return this.http.patch<VenueLayoutCapacity>(`${this.base}/${id}/layouts/${layoutId}/`, value); }
   deleteLayout(id: number, layoutId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/layouts/${layoutId}/`); }
