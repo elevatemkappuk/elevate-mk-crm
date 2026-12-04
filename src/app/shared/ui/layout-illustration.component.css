@@ -1,15 +1,10 @@
-:host { display: inline-block; }
-.illustration { position: relative; display: grid; place-items: center; width: 5rem; height: 3.5rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-action); overflow: hidden; }
-.stage, .table, .tables, .shape, .people { display: block; position: absolute; border: 2px solid currentColor; }
-.stage { top: .35rem; width: 2.5rem; height: .35rem; border-radius: .2rem; background: currentColor; }
-.seats { width: 3rem; height: 1.7rem; background: repeating-linear-gradient(to bottom, transparent 0 .2rem, currentColor .2rem .28rem); }
-.seats--desks { background: repeating-linear-gradient(to bottom, transparent 0 .38rem, currentColor .38rem .46rem); }
-.table--long { width: 3.4rem; height: .8rem; border-radius: .5rem; }
-.tables--round { width: 3.2rem; height: 2rem; border-radius: 50%; border-style: dotted; }
-.tables--cabaret { width: 3.2rem; height: 1.8rem; border-radius: 50% 50% 0 0; border-bottom: 0; }
-.tables--small { width: .8rem; height: .8rem; border-radius: 50%; box-shadow: -1.2rem .7rem 0 -.1rem var(--crm-surface-subtle), 1.2rem -.7rem 0 -.1rem var(--crm-surface-subtle); }
-.tables--booths { width: 3.4rem; height: 2rem; background: repeating-linear-gradient(90deg, transparent 0 .65rem, currentColor .65rem .75rem); }
-.shape--u { width: 2.8rem; height: 2rem; border-top: 0; border-radius: 0 0 1rem 1rem; }
-.shape--square { width: 2.6rem; height: 1.8rem; }
-.shape--generic { width: 2rem; height: 1.5rem; border-radius: 50%; border-style: dashed; }
-.people { width: .3rem; height: .3rem; border-radius: 50%; box-shadow: -1.2rem 0 currentColor, 1.2rem 0 currentColor, 0 1rem currentColor; }
+:host { display: block; width: 100%; }
+.illustration { display: grid; place-items: center; width: 100%; height: 4.25rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-action); overflow: hidden; }
+svg { display: block; width: 100%; height: 100%; padding: .3rem; box-sizing: border-box; }
+.room { fill: none; stroke: var(--crm-border-strong, currentColor); stroke-width: 1.5; }
+.stage, .table, .booth { fill: color-mix(in srgb, var(--crm-action) 12%, transparent); stroke: currentColor; stroke-width: 2; }
+.seat-row circle, .seat, .guest { fill: currentColor; stroke: none; }
+.aisle, .presentation, .chair { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.stand circle { fill: var(--crm-surface); stroke: currentColor; stroke-width: 2; }
+.guest circle { fill: currentColor; stroke: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

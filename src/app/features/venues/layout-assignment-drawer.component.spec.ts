@@ -17,7 +17,7 @@ describe('LayoutAssignmentDrawerComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(LayoutAssignmentDrawerComponent);
-    fixture.componentRef.setInput('layoutTypes', [{ public_id: 'one', name: 'Theatre', slug: 'theatre', description: '', icon_identifier: 'theatre', is_active: true, display_order: 1, created_at: '', updated_at: '' }]);
+    fixture.componentRef.setInput('layoutTypes', [{ public_id: 'one', name: 'Theatre', slug: 'theatre', description: 'Rows facing a presentation area.', icon_identifier: 'theatre', is_active: true, display_order: 1, created_at: '', updated_at: '' }]);
     fixture.detectChanges();
     fixture.componentInstance.initialize();
   });
@@ -32,5 +32,29 @@ describe('LayoutAssignmentDrawerComponent', () => {
     fixture.componentInstance.capacity.set(120);
     fixture.componentInstance.submit();
     expect(fixture.componentInstance.error()).toBeNull();
+  });
+
+  it('exposes the selected catalogue description separately from the option cards', () => {
+    expect(fixture.componentInstance.selectedType()?.description).toBe('Rows facing a presentation area.');
+    fixture.componentInstance.select('theatre');
+    expect(fixture.componentInstance.selectedType()?.slug).toBe('theatre');
+  });
+
+  it('preserves capacity when a permitted quick-created type is selected', () => {
+    fixture.componentRef.setInput('canCatalogueManage', true);
+    fixture.componentInstance.capacity.set(180);
+    fixture.componentInstance.createName.set('Boardroom');
+    fixture.componentInstance.startCreate();
+    fixture.componentInstance.createLayout();
+    expect(fixture.componentInstance.capacity()).toBe(180);
+    expect(fixture.componentInstance.selectedSlug()).toBe('boardroom');
+    expect(fixture.componentInstance.creating()).toBe(false);
+  });
+
+  it('projects assignment actions through the shared drawer footer slot', () => {
+    const footer = fixture.nativeElement.querySelector('[drawerFooter]') as HTMLElement;
+    expect(footer).not.toBeNull();
+    expect(footer.querySelector('.crm-button--secondary')?.textContent).toContain('Cancel');
+    expect(footer.querySelector('.crm-button--primary')?.textContent).toContain('Add layout');
   });
 });

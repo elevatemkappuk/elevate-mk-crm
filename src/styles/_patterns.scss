@@ -109,6 +109,10 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .crm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--crm-space-3); }
 .crm-actions--end { justify-content: flex-end; }
 .crm-drawer-actions { display: flex; justify-content: space-between; gap: var(--crm-space-3); }
+/* Projected content inside the shared drawer footer is styled globally so
+   Angular view encapsulation cannot leave drawer actions left-aligned. */
+.footer-content > .crm-actions,
+.footer-content > .crm-drawer-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; width: 100%; gap: var(--crm-space-3); }
 .action-icon { width: 1rem; height: 1rem; flex: 0 0 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .activity-description { margin: calc(var(--crm-space-2) * -1) 0 var(--crm-space-5); color: var(--crm-text-secondary); }
 .actions-menu__panel button { font-weight: var(--crm-weight-medium); }

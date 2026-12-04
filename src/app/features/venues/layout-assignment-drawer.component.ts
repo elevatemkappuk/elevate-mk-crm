@@ -39,6 +39,7 @@ export class LayoutAssignmentDrawerComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly createBusy = signal(false);
   readonly availableTypes = computed(() => this.layoutTypes().filter(item => item.is_active || item.slug === this.assignment()?.layout_code).sort((a, b) => a.display_order - b.display_order || a.name.localeCompare(b.name)));
+  readonly selectedType = computed(() => this.availableTypes().find(item => item.slug === this.selectedSlug()) ?? null);
 
   ngOnInit(): void { this.initialize(); }
 
