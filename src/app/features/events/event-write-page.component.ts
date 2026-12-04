@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, LocationSource, Venue } from '../../core/events/events.types';
+import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, LocationSource } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
@@ -15,12 +15,14 @@ import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.comp
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
-import { EventLocationEditorComponent, EventLocationEditorValue } from './event-location-editor.component';
+import { EventLocationEditorComponent, EventLocationOption, EventLocationEditorValue } from './event-location-editor.component';
+import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
+import { Venue as VenueRecord } from '../../core/venues/venue.types';
 
 @Component({
   selector: 'app-event-write-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent, EventLocationEditorComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent, EventLocationEditorComponent, VenueWriteDrawerComponent],
   templateUrl: './event-write-page.component.html',
   styleUrl: './event-write-page.component.css',
 })
@@ -42,7 +44,8 @@ export class EventWritePageComponent implements OnDestroy {
   readonly error = signal<string | null>(null);
   readonly categories = signal<EventCategory[]>([]);
   readonly tags = signal<EventTag[]>([]);
-  readonly venues = signal<Venue[]>([]);
+  readonly venues = signal<EventLocationOption[]>([]);
+  readonly addVenueOpen = signal(false);
   readonly createCoverFile = signal<File | null>(null);
   readonly createCoverPreviewUrl = signal<string | null>(null);
   readonly persistedCover = signal<EventMedia | null>(null);
@@ -76,16 +79,18 @@ export class EventWritePageComponent implements OnDestroy {
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
   readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT');
   readonly canOnlineAccess = () => this.access.hasCapability('EVENTS_ONLINE_ACCESS_READ');
+  readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   readonly canWrite = () => this.eventId ? this.canEdit() : this.canCreate();
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
     let details = null;
     try { details = raw.location_details.trim() ? JSON.parse(raw.location_details) : null; } catch { details = null; }
-    return { location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: raw.location_name, location_details: details ?? {}, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
+    return { format: raw.format, location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: raw.location_name, location_details: details ?? {}, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
   }
   applyLocationEditor(value: EventLocationEditorValue): void {
-    this.form.patchValue({ location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_name: value.location_name, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions });
+    this.form.patchValue({ format: value.format, location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_name: value.location_name, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions });
   }
+  venueCreated(value: VenueRecord): void { this.addVenueOpen.set(false); this.venues.update(values => [...values.filter(item => item.id !== value.id), value]); this.form.patchValue({ venue: value.id, venue_space: null, format: 'IN_PERSON', location_source: 'REUSABLE_VENUE' }); }
   setLocationSource(value: import('../../core/events/events.types').LocationSource | null): void { this.form.controls.location_source.setValue(value); }
   setLocationVenue(value: number | null): void { this.form.controls.venue.setValue(value); }
   setLocationSpace(value: number | null): void { this.form.controls.venue_space.setValue(value); }

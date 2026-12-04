@@ -6,14 +6,16 @@ import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventSeriesWriteRequest, LocationSource, Venue } from '../../core/events/events.types';
+import { EventSeriesWriteRequest, LocationSource } from '../../core/events/events.types';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
-import { EventLocationEditorComponent, EventLocationEditorValue } from './event-location-editor.component';
+import { EventLocationEditorComponent, EventLocationOption, EventLocationEditorValue } from './event-location-editor.component';
+import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
+import { Venue as VenueRecord } from '../../core/venues/venue.types';
 
 @Component({
   selector: 'app-event-series-write-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, EventLocationEditorComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, EventLocationEditorComponent, VenueWriteDrawerComponent],
   templateUrl: './event-series-write-page.component.html',
   styleUrl: './event-series-write-page.component.css',
 })
@@ -26,7 +28,8 @@ export class EventSeriesWritePageComponent {
   readonly access = inject(StaffAccessService);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
-  readonly venues = signal<Venue[]>([]);
+  readonly venues = signal<EventLocationOption[]>([]);
+  readonly addVenueOpen = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(255)]],
@@ -53,13 +56,15 @@ export class EventSeriesWritePageComponent {
 
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
   readonly canOnlineAccess = () => this.access.hasCapability('EVENTS_ONLINE_ACCESS_READ');
+  readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
     let details = null;
     try { details = raw.location_details.trim() ? JSON.parse(raw.location_details) : null; } catch { details = null; }
-    return { location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: '', location_details: details ?? {}, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
+    return { format: raw.format, location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: '', location_details: details ?? {}, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
   }
-  applyLocationEditor(value: EventLocationEditorValue): void { this.form.patchValue({ location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions }); }
+  applyLocationEditor(value: EventLocationEditorValue): void { this.form.patchValue({ format: value.format, location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions }); }
+  venueCreated(value: VenueRecord): void { this.addVenueOpen.set(false); this.venues.update(values => [...values.filter(item => item.id !== value.id), value]); this.form.patchValue({ venue: value.id, venue_space: null, format: 'IN_PERSON', location_source: 'REUSABLE_VENUE' }); }
   setLocationSource(value: LocationSource | null): void { this.form.controls.location_source.setValue(value); }
   setLocationVenue(value: number | null): void { this.form.controls.venue.setValue(value); }
   setLocationSpace(value: number | null): void { this.form.controls.venue_space.setValue(value); }

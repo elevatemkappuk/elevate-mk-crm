@@ -483,7 +483,24 @@ Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts)
 
 ## Current Event location contract
 
+Event and Event Series create/edit workflows use the shared
+`EventLocationEditorComponent` as the single location presentation and state
+owner. It presents In person or Online, then either an existing Venue (with an
+optional Venue-owned Space) or a one-off structured location. Venue selection
+loads eligible non-archived Spaces from the existing Venue API, and the
+existing Venue drawer can be opened inline; a successful creation refreshes the
+selector and selects the new Venue. The editor displays country names through
+the shared country selector, defaults new one-off locations to GB, clears
+incompatible physical or online fields when the format changes, and keeps
+additional location details collapsible.
+
+The legacy Event location card is not an active presentation path. Its values
+remain mapped only for compatibility with the existing form payload while the
+shared editor emits the authoritative format, source, Venue, Space, structured
+details and online values.
+
 The CRM event contract represents `ONLINE`, `REUSABLE_VENUE`,
+`ONE_OFF_STRUCTURED`, and `LEGACY_UNSTRUCTURED` sources, optional `venue_space`,
 `ONE_OFF_STRUCTURED`, and `LEGACY_UNSTRUCTURED` sources, optional `venue_space`,
 structured `location_details`, and the server-managed `venue_snapshot`.
 `EventsService` exposes navigation, freshness, controlled preview/apply refresh,
