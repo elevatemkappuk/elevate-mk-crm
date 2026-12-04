@@ -1,0 +1,1 @@
+.editor { display:grid; gap:var(--crm-space-4); max-width:40rem; }.editor label { display:grid; gap:var(--crm-space-2); } textarea { min-height:7rem; resize:vertical; }

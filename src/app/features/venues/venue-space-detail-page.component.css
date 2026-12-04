@@ -1,0 +1,1 @@
+.workspace { display:grid; gap:var(--crm-space-5); max-width:var(--crm-width-wide); }.crm-section-card { display:grid; gap:var(--crm-space-4); padding:var(--crm-space-5); border:1px solid var(--crm-border); border-radius:var(--crm-radius-lg); background:var(--crm-surface); }.crm-section-card h2 { margin:0; }
