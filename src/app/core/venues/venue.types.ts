@@ -16,7 +16,7 @@ export interface FacilityDefinition { id: number; name: string; slug: string; ca
 export interface VenueFacility { id: number; venue: number; facility: number; notes?: string | null; is_active: boolean; }
 export interface VenueSpaceFacility { id: number; space: number; facility: number; notes?: string | null; is_active: boolean; }
 export interface VenueContact { id: number; venue: number; name: string; role?: string | null; email?: string | null; phone?: string | null; notes?: string | null; is_primary: boolean; is_active: boolean; }
-export interface VenuePhoto { id: number; caption?: string | null; title?: string | null; alt_text?: string | null; mime_type: string; file_size: number; width?: number | null; height?: number | null; display_order: number; is_cover: boolean; is_active: boolean; created_at: string; updated_at: string; }
+export interface VenuePhoto { id: number; caption?: string | null; title?: string | null; alt_text?: string | null; mime_type: string; file_size: number | null; width?: number | null; height?: number | null; display_order: number; is_cover: boolean; is_active: boolean; created_at: string; updated_at: string; }
 export interface VenueActivity { id: number; action: string; occurred_at: string; actor_id?: number | null; metadata?: { operation?: string; outcome?: string; reason_provided?: boolean; fields?: string[] }; changes?: Record<string, { changed: boolean }>; }
 export interface VenueAssociation { events: Array<{ id: number; name: string; start_at: string; status: string; publication_status: string }>; series: Array<{ id: number; title: string; first_start_at: string; is_active: boolean }>; }
 export interface PaginatedVenues { count: number; next: string | null; previous: string | null; results: Venue[]; }

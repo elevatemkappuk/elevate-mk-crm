@@ -99,14 +99,11 @@ The frontend uses the existing Django CRM session and CSRF-enabled HTTP client.
 only; it is not a security boundary. The API must enforce `EVENTS_*` capability
 checks on every request.
 
-The API source now includes the Events capability codes in
+The API source includes the Events capability codes in
 `CRM_EFFECTIVE_ACCESS_DISCLOSURE_ALLOWLIST`, matching the CRM capability
-types. The API `0013_events_capabilities` migration seeds the event
-capabilities and role defaults, while `0014_events_venue_location_capabilities`
-adds the Stage 1B venue/location capability definitions; runtime projection
-authorization coverage remains an API responsibility.
+types. Runtime projection authorization coverage remains an API responsibility.
 
-### Stage 1B capability compatibility
+### Capability compatibility
 
 **Implemented / source-inspected; automated tests and runtime API compatibility
 remain unverified.** The CRM now recognizes the nine additive API capability
@@ -121,18 +118,31 @@ codes introduced by API commit `21775c2`:
 The existing strict projection validation remains fail-closed: unknown,
 duplicate, malformed, or extra capability response data is still rejected.
 Missing new capabilities do not imply access, and no frontend default grants
-any capability. Existing Events navigation and action guards remain unchanged;
-Stage 1B does not add Venue screens or operational workflows. Django/API
-authorization remains authoritative.
+any capability. Existing Events navigation and action guards remain unchanged.
+Django/API authorization remains authoritative.
 
 Deployment compatibility requires CRM support for these codes before the API
 begins returning them to deployed clients. Existing API responses without the
-codes remain supported. Migration `staff_access.0014_events_venue_location_capabilities`
-has not been applied as part of this CRM-only change, and no API, Community, or
-Mobile files were modified.
+codes remain supported, and no API, Community, or Mobile files were modified.
 
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
+
+## Security behavior
+
+Venue and Space photograph previews use `ProtectedMediaService`: each preview
+obtains a fresh API access grant, validates the API/preview pairing, keeps API
+cookies off storage-origin requests, disables caching and redirects, and stores
+only short-lived in-memory object URLs. Permission loss aborts pending requests,
+revokes object URLs, clears protected collections and closes pending protected
+dialogs. Late responses are ignored when the current read or management
+capabilities no longer permit the operation.
+
+Venue and Space write payloads are constructed from explicitly authorized
+fields. Operational, contact and restricted-location values are cleared from
+draft state when their read capability is revoked. Archived Venues, Spaces and
+Events are read-only in the CRM except for explicitly authorized restoration;
+inactive records remain maintainable subject to current capabilities.
 
 ### Event and Event Series activity history (2026-12-03)
 
@@ -378,3 +388,14 @@ Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts)
 [`document-preview.component.ts`](../src/app/shared/ui/document-preview.component.ts),
 [`write-environment.mjs`](../scripts/write-environment.mjs), and
 [`environment.development.ts`](../src/environments/environment.development.ts).
+
+## Current Event location contract
+
+The CRM event contract represents `ONLINE`, `REUSABLE_VENUE`,
+`ONE_OFF_STRUCTURED`, and `LEGACY_UNSTRUCTURED` sources, optional `venue_space`,
+structured `location_details`, and the server-managed `venue_snapshot`.
+`EventsService` exposes navigation, freshness, controlled preview/apply refresh,
+bulk refresh, future-series updates, and series recovery methods against the
+existing API routes. Clients must not submit `venue_snapshot`; the API captures
+and projects snapshots according to capability and privacy rules. Publication
+and recurrence eligibility remain backend decisions.

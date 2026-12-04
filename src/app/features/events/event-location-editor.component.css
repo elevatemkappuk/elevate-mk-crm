@@ -1,0 +1,13 @@
+:host { display: block; }
+.location-editor { display: grid; gap: var(--crm-space-4); margin: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
+.location-editor legend { padding: 0 var(--crm-space-2); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-3); }
+.crm-field { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.crm-field--wide { grid-column: 1 / -1; }
+.crm-help { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.crm-help-inline { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-normal); }
+.state { margin: 0; color: var(--crm-text-secondary); }
+.state--error { color: var(--crm-danger); }
+.state--success { color: var(--crm-success); }
+textarea { box-sizing: border-box; resize: vertical; }
+@media (max-width: 36rem) { .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } }

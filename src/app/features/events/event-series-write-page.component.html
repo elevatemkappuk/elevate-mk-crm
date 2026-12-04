@@ -4,6 +4,7 @@
   @else {
     @if (error()) { <p class="crm-error" role="alert">{{ error() }}</p> }
     <form class="form-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <app-event-location-editor [value]="locationEditorValue()" [venues]="venues()" [onlineAllowed]="canOnlineAccess()" (valueChange)="applyLocationEditor($event)" />
       <div class="form-grid">
         <div class="crm-field crm-field--wide"><label class="crm-label" for="series-title">Title <span aria-hidden="true">*</span></label><input class="crm-control" id="series-title" formControlName="title" /></div>
         <div class="crm-field crm-field--wide"><label class="crm-label" for="series-short-description">Short description</label><textarea class="crm-control" id="series-short-description" formControlName="short_description" rows="3"></textarea></div>
@@ -25,3 +26,4 @@
     </form>
   }
 </section>
+<app-event-location-editor [value]="locationEditorValue()" [venues]="venues()" [onlineAllowed]="canOnlineAccess()" (valueChange)="applyLocationEditor($event)" />

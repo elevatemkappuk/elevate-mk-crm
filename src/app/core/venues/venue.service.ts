@@ -51,12 +51,14 @@ export class VenueService {
   reorderPhotos(id: number, photo_ids: number[]): Observable<VenuePhoto[]> { return this.http.post<VenuePhoto[]>(`${this.base}/${id}/photos/reorder/`, { photo_ids }); }
   deletePhoto(id: number, photoId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/photos/${photoId}/`); }
   photoPreviewUrl(id: number, photoId: number): string { return `${this.base}/${id}/photos/${photoId}/preview/`; }
+  photoAccessUrl(id: number, photoId: number): string { return `${this.base}/${id}/photos/${photoId}/access/`; }
   spacePhotos(id: number, spaceId: number): Observable<VenuePhoto[]> { return this.http.get<VenuePhoto[]>(`${this.base}/${id}/spaces/${spaceId}/photos/`); }
   uploadSpacePhoto(id: number, spaceId: number, value: { file: File; caption?: string; title?: string; alt_text?: string; is_cover?: boolean }): Observable<VenuePhoto> { const body = new FormData(); Object.entries(value).forEach(([key, item]) => { if (item !== undefined) body.append(key, item instanceof File ? item : String(item)); }); return this.http.post<VenuePhoto>(`${this.base}/${id}/spaces/${spaceId}/photos/`, body); }
   updateSpacePhoto(id: number, spaceId: number, photoId: number, value: Partial<VenuePhoto>): Observable<VenuePhoto> { return this.http.patch<VenuePhoto>(`${this.base}/${id}/spaces/${spaceId}/photos/${photoId}/`, value); }
   reorderSpacePhotos(id: number, spaceId: number, photo_ids: number[]): Observable<VenuePhoto[]> { return this.http.post<VenuePhoto[]>(`${this.base}/${id}/spaces/${spaceId}/photos/reorder/`, { photo_ids }); }
   deleteSpacePhoto(id: number, spaceId: number, photoId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/spaces/${spaceId}/photos/${photoId}/`); }
   spacePhotoPreviewUrl(id: number, spaceId: number, photoId: number): string { return `${this.base}/${id}/spaces/${spaceId}/photos/${photoId}/preview/`; }
+  spacePhotoAccessUrl(id: number, spaceId: number, photoId: number): string { return `${this.base}/${id}/spaces/${spaceId}/photos/${photoId}/access/`; }
   activity(id: number): Observable<VenueActivity[]> { return this.http.get<VenueActivity[]>(`${this.base}/${id}/activity/`); }
   associations(id: number): Observable<VenueAssociation> { return this.http.get<VenueAssociation>(`${this.base}/${id}/associations/`); }
 }

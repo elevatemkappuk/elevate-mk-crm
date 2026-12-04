@@ -2,6 +2,10 @@ export type EventStatus = 'SCHEDULED' | 'POSTPONED' | 'COMPLETED' | 'CANCELLED';
 export type EventPublicationStatus = 'UNPUBLISHED' | 'SCHEDULED' | 'PUBLISHED';
 export type EventOrdering = 'name' | '-name' | 'start_at' | '-start_at' | 'updated_at' | '-updated_at';
 export type EventPageSize = 25 | 50 | 100;
+export type LocationSource = 'ONLINE' | 'REUSABLE_VENUE' | 'ONE_OFF_STRUCTURED' | 'LEGACY_UNSTRUCTURED';
+export interface LocationDetails { display_name?: string; address_line_1?: string; address_line_2?: string; town?: string; region?: string; postcode?: string; country_code?: string; latitude?: number | null; longitude?: number | null; directions?: string; parking?: string; accessibility_information?: string; arrival_instructions?: string; restricted_arrival_instructions?: string; }
+export interface LocationFreshness { record_id: number; eligible: boolean; changed: boolean; general_changed: boolean; restricted_changed: boolean | null; }
+export interface LocationRefreshPreview { record_id: number; revision: string | null; candidate_revision: string; changed: boolean; general_changed?: boolean; restricted_changed: boolean | null; snapshot?: Record<string, unknown>; }
 
 export interface EventDirectoryQuery {
   q: string;
@@ -35,6 +39,10 @@ export interface EventRecord {
   timezone: string;
   location_name?: string;
   format: 'IN_PERSON' | 'ONLINE';
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails;
+  venue_space?: number | null;
+  venue_space_name?: string | null;
   venue_snapshot?: Record<string, unknown>;
   series_title?: string | null;
   category_name?: string | null;
@@ -69,6 +77,9 @@ export interface EventWriteRequest {
   format: 'IN_PERSON' | 'ONLINE';
   visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
   venue?: number | null;
+  venue_space?: number | null;
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails;
   category?: number | null;
   tags?: number[];
   online_platform?: string;
@@ -85,7 +96,11 @@ export interface EventSeries {
   category: number | null;
   tags: number[];
   venue: number | null;
-  venue_snapshot: Record<string, unknown>;
+  venue_space?: number | null;
+  venue_space_name?: string | null;
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails;
+  venue_snapshot?: Record<string, unknown>;
   format: 'IN_PERSON' | 'ONLINE';
   online_platform: string;
   online_join_url?: string;

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { ProtectedMediaService } from '../media/protected-media.service';
-import { EventActivity, EventCategory, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+import { EventActivity, EventCategory, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -78,4 +78,11 @@ export class EventsService {
   listCategories(): Observable<EventCategory[]> { return this.http.get<EventCategory[]>(`${this.apiConfig.apiBaseUrl}/event-categories/`); }
   listTags(): Observable<EventTag[]> { return this.http.get<EventTag[]>(`${this.apiConfig.apiBaseUrl}/event-tags/`); }
   listVenues(): Observable<Venue[]> { return this.http.get<Venue[]>(`${this.apiConfig.apiBaseUrl}/venues/`); }
+  locationNavigation(id: number, series = false): Observable<{ available: boolean; url: string | null; source: string }> { return this.http.get<{ available: boolean; url: string | null; source: string }>(`${series ? this.seriesUrl : this.baseUrl}/${id}/location/navigation/`); }
+  locationFreshness(id: number, series = false): Observable<LocationFreshness> { return this.http.get<LocationFreshness>(`${series ? this.seriesUrl : this.baseUrl}/${id}/location/freshness/`); }
+  previewLocationRefresh(id: number, series = false): Observable<LocationRefreshPreview> { return this.http.post<LocationRefreshPreview>(`${series ? this.seriesUrl : this.baseUrl}/${id}/location-refresh/preview/`, {}); }
+  applyLocationRefresh(id: number, payload: { reason: string; confirm: true; expected_revision?: string | null; expected_candidate_revision: string }, series = false): Observable<EventRecord | EventSeries> { return this.http.post<EventRecord | EventSeries>(`${series ? this.seriesUrl : this.baseUrl}/${id}/location-refresh/apply/`, payload); }
+  bulkLocationRefresh(recordType: 'events' | 'event-series', record_ids: number[], reason: string, expected_revisions: Record<string, string> = {}): Observable<Array<EventRecord | EventSeries>> { return this.http.post<Array<EventRecord | EventSeries>>(`${this.apiConfig.apiBaseUrl}/location-refresh/${recordType}/bulk/`, { record_ids, reason, confirm: true, expected_revisions }); }
+  updateFutureSeries(id: number, fromOccurrenceKey: string, changes: Record<string, unknown>, includeCustomized = false): Observable<{ updated_count: number; updated_event_ids: number[] }> { return this.applyFutureSeriesUpdate(id, fromOccurrenceKey, changes, includeCustomized); }
+  recoverSeries(id: number, action: 'preview' | 'apply', payload: { reason: string; confirm: boolean; expected_revision?: string; limit?: number }): Observable<unknown> { return this.http.post(`${this.seriesUrl}/${id}/recovery/${action}/`, payload); }
 }

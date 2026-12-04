@@ -303,9 +303,10 @@ export class EventDetailPageComponent implements OnDestroy {
   requestMediaRemoval(mediaId: number): void { this.confirmMediaId.set(mediaId); this.confirmAction.set('removeMedia'); this.confirmOpen.set(true); }
   requestScheduleCancellation(scheduleId: number): void { this.confirmScheduleId.set(scheduleId); this.confirmAction.set('cancelSchedule'); this.confirmOpen.set(true); }
 
+  private canConfirmAction(action: Exclude<ConfirmAction, null>): boolean { if (action === 'removeMedia') return this.canManageMedia(); if (action === 'cancelSchedule') return this.canPublish(); if (action === 'delete') return this.canDelete(); if (action === 'publish' || action === 'unpublish') return this.canPublish(); if (action === 'cancel' || action === 'postpone') return this.canCancel(); if (action === 'archive') return this.canArchive(); if (action === 'restore') return this.canRestore(); return false; }
   confirm(): void {
     const action = this.confirmAction();
-    if (!action || this.confirmBusy()) return;
+    if (!action || this.confirmBusy() || !this.canConfirmAction(action)) { this.finishConfirmation(); return; }
     this.confirmBusy.set(true); this.operationError.set(null);
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();

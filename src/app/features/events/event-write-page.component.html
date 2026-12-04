@@ -34,3 +34,4 @@
   <app-confirmation-dialog [open]="discardOpen()" preset="unsaved-changes" title="Discard unsaved changes?" message="You have unsaved changes. If you leave now, your changes will be lost." (discardRequested)="confirmDiscard()" (continueEditing)="continueEditing()" />
   @if (previewCover(); as cover) { <app-media-preview-dialog [media]="cover" [url]="coverPreviewUrl(cover)" [documentLoader]="null" (closed)="closeCoverPreview()" /> }
 </section>
+<app-event-location-editor [value]="locationEditorValue()" [venues]="venues()" [onlineAllowed]="canOnlineAccess()" (valueChange)="applyLocationEditor($event)" />

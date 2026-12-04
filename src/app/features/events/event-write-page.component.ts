@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, Venue } from '../../core/events/events.types';
+import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, LocationSource, Venue } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
@@ -15,10 +15,11 @@ import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.comp
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventLocationEditorComponent, EventLocationEditorValue } from './event-location-editor.component';
 
 @Component({
   selector: 'app-event-write-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent, EventLocationEditorComponent],
   templateUrl: './event-write-page.component.html',
   styleUrl: './event-write-page.component.css',
 })
@@ -55,6 +56,9 @@ export class EventWritePageComponent implements OnDestroy {
     end_at: [''],
     timezone: ['Europe/London', Validators.required],
     location_name: [''],
+    location_source: [null as LocationSource | null],
+    location_details: [''],
+    venue_space: [null as number | null],
     format: ['IN_PERSON' as 'IN_PERSON' | 'ONLINE', Validators.required],
     online_platform: [''],
     online_join_url: [''],
@@ -69,6 +73,20 @@ export class EventWritePageComponent implements OnDestroy {
   readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT');
   readonly canOnlineAccess = () => this.access.hasCapability('EVENTS_ONLINE_ACCESS_READ');
   readonly canWrite = () => this.eventId ? this.canEdit() : this.canCreate();
+  locationEditorValue(): EventLocationEditorValue {
+    const raw = this.form.getRawValue();
+    let details = null;
+    try { details = raw.location_details.trim() ? JSON.parse(raw.location_details) : null; } catch { details = null; }
+    return { location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: raw.location_name, location_details: details, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
+  }
+  applyLocationEditor(value: EventLocationEditorValue): void {
+    this.form.patchValue({ location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_name: value.location_name, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions });
+  }
+  setLocationSource(value: import('../../core/events/events.types').LocationSource | null): void { this.form.controls.location_source.setValue(value); }
+  setLocationVenue(value: number | null): void { this.form.controls.venue.setValue(value); }
+  setLocationSpace(value: number | null): void { this.form.controls.venue_space.setValue(value); }
+  setLocationDetails(value: import('../../core/events/events.types').LocationDetails): void { this.form.controls.location_details.setValue(JSON.stringify(value, null, 2)); }
+  private clearRestrictedLocationDetails(): void { const raw = this.form.controls.location_details.value; if (!raw.trim()) return; try { const value = JSON.parse(raw); if (value && typeof value === 'object') { delete value.restricted_arrival_instructions; this.form.controls.location_details.setValue(JSON.stringify(value)); } } catch { this.form.controls.location_details.setValue(''); } }
 
   constructor() {
     effect(() => {
@@ -83,6 +101,8 @@ export class EventWritePageComponent implements OnDestroy {
         if (this.previewCover() !== null) this.previewCover.set(null);
       }
       if (authenticationLost || (accessReady && !canManageMedia)) this.clearPendingCover();
+      if (accessReady && !this.canOnlineAccess()) { this.form.controls.online_platform.setValue(''); this.form.controls.online_join_url.setValue(''); this.form.controls.online_access_instructions.setValue(''); }
+      if (accessReady && !this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) this.clearRestrictedLocationDetails();
     });
     this.loadCatalogues();
     if (this.eventId) {
@@ -97,6 +117,9 @@ export class EventWritePageComponent implements OnDestroy {
             end_at: event.end_at ? this.toLocalInput(event.end_at) : '',
             timezone: event.timezone,
             location_name: event.location_name || '',
+            location_source: event.location_source ?? null,
+            location_details: event.location_details ? JSON.stringify(event.location_details, null, 2) : '',
+            venue_space: event.venue_space ?? null,
             format: event.format,
             online_platform: event.online_platform || '',
             online_join_url: event.online_join_url || '',
@@ -262,9 +285,12 @@ export class EventWritePageComponent implements OnDestroy {
       format: raw.format,
       visibility: raw.visibility,
       venue: raw.format === 'IN_PERSON' ? raw.venue : null,
+      venue_space: raw.format === 'IN_PERSON' ? raw.venue_space : null,
+      location_source: raw.format === 'ONLINE' ? 'ONLINE' : (raw.location_source || (raw.venue ? 'REUSABLE_VENUE' : 'LEGACY_UNSTRUCTURED')),
       category: raw.category,
       tags: raw.tags,
     };
+    if (raw.location_details.trim()) { try { request.location_details = JSON.parse(raw.location_details) as EventWriteRequest['location_details']; } catch { request.location_details = { display_name: raw.location_details.trim() }; } }
     if (this.canOnlineAccess() && (raw.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
       request.online_platform = raw.online_platform.trim();
       request.online_join_url = raw.online_join_url.trim();

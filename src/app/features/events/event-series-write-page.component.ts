@@ -1,18 +1,19 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventSeriesWriteRequest } from '../../core/events/events.types';
+import { EventSeriesWriteRequest, LocationSource, Venue } from '../../core/events/events.types';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventLocationEditorComponent, EventLocationEditorValue } from './event-location-editor.component';
 
 @Component({
   selector: 'app-event-series-write-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, EventLocationEditorComponent],
   templateUrl: './event-series-write-page.component.html',
   styleUrl: './event-series-write-page.component.css',
 })
@@ -25,6 +26,7 @@ export class EventSeriesWritePageComponent {
   readonly access = inject(StaffAccessService);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly venues = signal<Venue[]>([]);
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(255)]],
@@ -39,6 +41,10 @@ export class EventSeriesWritePageComponent {
     generation_until: [''],
     rolling_horizon_days: [180, [Validators.required, Validators.min(1), Validators.max(1095)]],
     format: ['IN_PERSON' as 'IN_PERSON' | 'ONLINE', Validators.required],
+    location_source: [null as LocationSource | null],
+    venue: [null as number | null],
+    venue_space: [null as number | null],
+    location_details: [''],
     visibility: ['PUBLIC' as 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY', Validators.required],
     online_platform: [''],
     online_join_url: [''],
@@ -47,6 +53,22 @@ export class EventSeriesWritePageComponent {
 
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
   readonly canOnlineAccess = () => this.access.hasCapability('EVENTS_ONLINE_ACCESS_READ');
+  locationEditorValue(): EventLocationEditorValue {
+    const raw = this.form.getRawValue();
+    let details = null;
+    try { details = raw.location_details.trim() ? JSON.parse(raw.location_details) : null; } catch { details = null; }
+    return { location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: '', location_details: details, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
+  }
+  applyLocationEditor(value: EventLocationEditorValue): void { this.form.patchValue({ location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions }); }
+  setLocationSource(value: LocationSource | null): void { this.form.controls.location_source.setValue(value); }
+  setLocationVenue(value: number | null): void { this.form.controls.venue.setValue(value); }
+  setLocationSpace(value: number | null): void { this.form.controls.venue_space.setValue(value); }
+  setLocationDetails(value: import('../../core/events/events.types').LocationDetails): void { this.form.controls.location_details.setValue(JSON.stringify(value, null, 2)); }
+
+  constructor() {
+    effect(() => { if (!this.canOnlineAccess()) { this.form.controls.online_platform.setValue(''); this.form.controls.online_join_url.setValue(''); this.form.controls.online_access_instructions.setValue(''); } if (!this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) { const raw = this.form.controls.location_details.value; if (raw.trim()) { try { const value = JSON.parse(raw); if (value && typeof value === 'object') { delete value.restricted_arrival_instructions; this.form.controls.location_details.setValue(JSON.stringify(value)); } } catch { this.form.controls.location_details.setValue(''); } } } });
+    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.venues.set(values) });
+  }
 
   submit(): void {
     const raw = this.form.getRawValue();
@@ -72,7 +94,8 @@ export class EventSeriesWritePageComponent {
       category: null,
       tags: [],
       venue: null,
-      venue_snapshot: {},
+      venue_space: raw.format === 'IN_PERSON' ? raw.venue_space : null,
+      location_source: raw.format === 'ONLINE' ? 'ONLINE' : (raw.location_source || (raw.venue ? 'REUSABLE_VENUE' : 'LEGACY_UNSTRUCTURED')),
       format: raw.format,
       online_platform: this.canOnlineAccess() && raw.format === 'ONLINE' ? raw.online_platform.trim() : '',
       online_join_url: this.canOnlineAccess() && raw.format === 'ONLINE' ? raw.online_join_url.trim() : '',
@@ -86,6 +109,8 @@ export class EventSeriesWritePageComponent {
       generation_until: raw.generation_mode === 'FINITE' ? this.toIso(raw.generation_until) : null,
       rolling_horizon_days: raw.rolling_horizon_days,
     };
+    request.venue = raw.format === 'IN_PERSON' ? raw.venue : null;
+    if (raw.location_details.trim()) { try { request.location_details = JSON.parse(raw.location_details) as EventSeriesWriteRequest['location_details']; } catch { request.location_details = { display_name: raw.location_details.trim() }; } }
     this.service.createSeries(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: series => { this.saving.set(false); this.toast.success('Event Series created', 'Preview the schedule before applying occurrences.'); void this.router.navigate(['/event-series', series.id]); },
       error: () => { this.saving.set(false); this.error.set('The Event Series could not be saved. Check the recurrence boundary and your permissions.'); },
