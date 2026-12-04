@@ -1,0 +1,4 @@
+<app-crm-drawer [title]="writer()?.venueId ? 'Edit venue' : 'Add venue'" description="Maintain venue details and location information." [busy]="writer()?.saving() ?? false" [dirty]="writer()?.hasUnsavedEdits() ?? false" [closeBlocked]="writer()?.duplicateReview() ?? false" (closed)="closed.emit()">
+  <app-venue-write-page [drawer]="true" (cancelled)="requestClose()" (saved)="saved.emit($event)" />
+  <div drawerFooter class="crm-actions"><button class="crm-form-button crm-form-button--secondary" type="button" (click)="requestClose()">Cancel</button><button class="crm-form-button crm-form-button--primary" type="submit" form="venue-editor" [disabled]="writer()?.saving() || writer()?.checkingDuplicates()">{{ writer()?.checkingDuplicates() ? 'Checking similar venues…' : writer()?.saving() ? 'Saving…' : writer()?.venueId ? 'Save changes' : 'Add venue' }}</button></div>
+</app-crm-drawer>

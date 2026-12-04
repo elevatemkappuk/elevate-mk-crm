@@ -6,15 +6,16 @@ export interface VenueFormValue {
   accessibility_information: string; restricted_arrival_instructions: string; internal_notes: string; maximum_capacity: number | null;
 }
 
-export function buildVenuePayload(raw: VenueFormValue, operationsAllowed: boolean, restrictedAllowed: boolean): Partial<Venue> {
+export function buildVenuePayload(raw: VenueFormValue, operationsAllowed: boolean, restrictedAllowed: boolean, capacityAllowed = operationsAllowed): Partial<Venue> {
   const latitude = raw.latitude.trim();
   const longitude = raw.longitude.trim();
   const value: Partial<Venue> = {
     name: raw.name.trim(), address_line_1: raw.address_line_1.trim(), address_line_2: raw.address_line_2.trim(),
     town: raw.town.trim(), postcode: raw.postcode.trim(), country_code: raw.country_code.trim().toUpperCase(),
     latitude: latitude || null, longitude: longitude || null, official_website: raw.official_website.trim(),
-    directions: raw.directions, maximum_capacity: raw.maximum_capacity,
+    directions: raw.directions,
   };
+  if (capacityAllowed) value.maximum_capacity = raw.maximum_capacity;
   if (operationsAllowed) Object.assign(value, { parking: raw.parking, accessibility_information: raw.accessibility_information, internal_notes: raw.internal_notes });
   if (restrictedAllowed) value.restricted_arrival_instructions = raw.restricted_arrival_instructions;
   return value;

@@ -9,9 +9,16 @@ describe('venue payload construction', () => {
   it('uses empty strings for optional non-nullable Venue text and null for empty numeric fields', () => {
     expect(buildVenuePayload(venue(), false, false)).toMatchObject({ address_line_2: '', directions: '', official_website: '', latitude: null, longitude: null, maximum_capacity: null });
   });
+  it('submits the explicit United Kingdom ISO code used by the creation drawer', () => {
+    expect(buildVenuePayload(venue({ country_code: 'gb' }), false, false).country_code).toBe('GB');
+  });
   it('preserves explicit clearing and omits unauthorized protected fields', () => {
     const value = buildVenuePayload(venue({ directions: '', parking: '', internal_notes: '', restricted_arrival_instructions: '' }), false, false);
     expect(value.directions).toBe(''); expect(value).not.toHaveProperty('parking'); expect(value).not.toHaveProperty('internal_notes'); expect(value).not.toHaveProperty('restricted_arrival_instructions');
+  });
+  it('omits capacity when the operator cannot manage operational fields', () => {
+    const value = buildVenuePayload(venue({ maximum_capacity: 250 }), false, false, false);
+    expect(value).not.toHaveProperty('maximum_capacity');
   });
   it('limits duplicate detection to its supported fields', () => {
     expect(buildVenueDuplicatePayload(buildVenuePayload(venue(), true, true), null)).toEqual({ name: 'Hall', address_line_1: '1 Main Street', address_line_2: '', town: 'Milton Keynes', postcode: 'MK1 1AA', exclude_id: null });

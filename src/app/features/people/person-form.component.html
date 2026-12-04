@@ -1,4 +1,4 @@
-    <form [formGroup]="form" [class.drawer-layout]="drawer()" (ngSubmit)="submit()" novalidate>
+    <form [id]="formId() || null" [formGroup]="form" [class.drawer-layout]="drawer()" (ngSubmit)="submit()" novalidate>
       <fieldset [disabled]="pending()">
       <section class="field-group">
         <h3>{{ sectionTitle() }}</h3>

@@ -1,4 +1,188 @@
-<header class="crm-page-heading"><div class="crm-page-heading__copy"><button class="crm-button crm-button--quiet" type="button" (click)="requestCancel()">Back to venues</button><h1 class="crm-page-heading__title">{{ venueId ? 'Edit venue' : 'Create venue' }}</h1><p class="crm-page-heading__description">Maintain the venue address and management details.</p></div></header>
-@if (loading()) { <app-state-message title="Loading venue" message="Retrieving venue details." /> } @else { @if (error()) { <div class="error" role="alert"><p>{{ error() }}</p>@if (fieldErrors() | keyvalue; as errors) { @if (errors.length) { <ul>@for (entry of errors; track entry.key) { <li><strong>{{ entry.key }}:</strong> {{ entry.value }}</li> }</ul> } }</div> } <form id="venue-editor" class="editor" [formGroup]="form" (ngSubmit)="submit()"><section class="crm-section-card"><h2>Venue details</h2><div class="grid"><label><span class="crm-label">Name *</span><input class="crm-control" formControlName="name" /></label><label><span class="crm-label">Country code *</span><input class="crm-control" formControlName="country_code" maxlength="2" list="country-codes" /><datalist id="country-codes"><option value="GB">United Kingdom</option><option value="IE">Ireland</option><option value="US">United States</option><option value="CA">Canada</option><option value="AU">Australia</option><option value="NZ">New Zealand</option><option value="ZA">South Africa</option><option value="MW">Malawi</option><option value="DE">Germany</option><option value="FR">France</option><option value="ES">Spain</option><option value="IT">Italy</option><option value="NL">Netherlands</option><option value="AE">United Arab Emirates</option></datalist></label><label><span class="crm-label">Address line 1 *</span><input class="crm-control" formControlName="address_line_1" /></label><label><span class="crm-label">Address line 2</span><input class="crm-control" formControlName="address_line_2" /></label><label><span class="crm-label">Town or city *</span><input class="crm-control" formControlName="town" /></label><label><span class="crm-label">Postcode *</span><input class="crm-control" formControlName="postcode" /></label><label><span class="crm-label">Latitude</span><input class="crm-control" formControlName="latitude" inputmode="decimal" /></label><label><span class="crm-label">Longitude</span><input class="crm-control" formControlName="longitude" inputmode="decimal" /></label><label><span class="crm-label">Official website</span><input class="crm-control" formControlName="official_website" type="url" /></label><label><span class="crm-label">Maximum capacity</span><input class="crm-control" type="number" min="1" formControlName="maximum_capacity" /></label></div></section><section class="crm-section-card"><h2>Instructions and access</h2><div class="grid"><label><span class="crm-label">General arrival instructions</span><textarea class="crm-control" formControlName="directions"></textarea></label><label><span class="crm-label">Accessibility information</span><textarea class="crm-control" formControlName="accessibility_information"></textarea></label>@if (canOps()) { <label><span class="crm-label">Parking</span><textarea class="crm-control" formControlName="parking"></textarea></label><label><span class="crm-label">Internal notes</span><textarea class="crm-control" formControlName="internal_notes"></textarea></label> } @if (canRestricted()) { <label><span class="crm-label">Restricted arrival instructions</span><textarea class="crm-control" formControlName="restricted_arrival_instructions"></textarea></label> }</div></section><div class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" (click)="requestCancel()">Cancel</button><button class="crm-button crm-button--brand" type="submit" [disabled]="saving() || checkingDuplicates()">{{ checkingDuplicates() ? 'Checking similar venues…' : saving() ? 'Saving…' : 'Save venue' }}</button></div></form> }
-@if (duplicateReview()) { <section class="crm-section-card" role="dialog" aria-labelledby="duplicate-title"><h2 id="duplicate-title">Potential matching venues</h2><p>Review these possible matches before continuing. No record will be merged automatically.</p>@for (candidate of duplicateCandidates(); track candidate.id) { <p><button class="crm-button crm-button--quiet" type="button" (click)="openCandidate(candidate.id)"><strong>{{ candidate.name }}</strong></button> · {{ candidate.town }} · {{ candidate.postcode }} · {{ candidate.match_score }}% match</p> }<div class="crm-actions"><button class="crm-button crm-button--secondary" type="button" (click)="duplicateReview.set(false)">Go back</button><button class="crm-button crm-button--brand" type="button" (click)="proceedWithSave()">Proceed without merging</button></div></section> }
+@if (!drawer()) {
+  <header class="crm-page-heading venue-form-heading">
+    <div class="crm-page-heading__copy">
+      <button class="crm-button crm-button--quiet back-link" type="button" (click)="requestCancel()">← Back to venues</button>
+      <h1 class="crm-page-heading__title">{{ venueId ? 'Edit venue' : 'Create venue' }}</h1>
+      <p class="crm-page-heading__description">Maintain the venue address, visitor information and operational details.</p>
+    </div>
+  </header>
+}
+
+@if (loading()) {
+  <app-state-message title="Loading venue" message="Retrieving venue details." />
+} @else {
+  @if (error(); as message) {
+    <div class="form-summary" role="alert" aria-live="polite">
+      <strong>Review this form</strong>
+      <p>{{ message }}</p>
+      @if (fieldErrors() | keyvalue; as errors) {
+        @if (errors.length) {
+          <ul>
+            @for (entry of errors; track entry.key) {
+              <li><a [href]="'#venue-field-' + entry.key"><strong>{{ entry.key.replace('_', ' ') }}:</strong> {{ entry.value }}</a></li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  }
+
+  <form id="venue-editor" class="venue-form-shell" [class.venue-form-shell--drawer]="drawer()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    @if (drawer() && !venueId) {
+      <p class="crm-help">You can add website, capacity, visitor and restricted information after the venue has been created.</p>
+    }
+
+    <app-crm-section-card title="Basic information">
+      <div class="form-grid">
+        <div class="crm-field crm-field--wide venue-name-field">
+          <label class="crm-label" for="venue-field-name">Venue name <span aria-hidden="true">*</span></label>
+          <input class="crm-control" id="venue-field-name" formControlName="name" autocomplete="organization" />
+          @if (fieldError('name'); as message) { <p class="field-error">{{ message }}</p> }
+        </div>
+        @if (!drawer() || venueId) {
+          <div class="crm-field crm-field--wide">
+            <label class="crm-label" for="venue-field-website">Official website</label>
+            <input class="crm-control" id="venue-field-website" formControlName="official_website" type="url" autocomplete="url" />
+            @if (fieldError('official_website'); as message) { <p class="field-error">{{ message }}</p> }
+          </div>
+        }
+      </div>
+    </app-crm-section-card>
+
+    <app-crm-section-card title="Address details">
+      <div class="form-grid venue-address-grid">
+        <div class="crm-field crm-field--wide">
+          <label class="crm-label" for="venue-field-address-1">Address line 1 <span aria-hidden="true">*</span></label>
+          <input class="crm-control" id="venue-field-address-1" formControlName="address_line_1" autocomplete="address-line1" />
+          @if (fieldError('address_line_1'); as message) { <p class="field-error">{{ message }}</p> }
+        </div>
+        @if (!drawer() || venueId) {
+          <div class="crm-field crm-field--wide">
+            <label class="crm-label" for="venue-field-address-2">Address line 2</label>
+            <input class="crm-control" id="venue-field-address-2" formControlName="address_line_2" autocomplete="address-line2" />
+            @if (fieldError('address_line_2'); as message) { <p class="field-error">{{ message }}</p> }
+          </div>
+        }
+        <div class="crm-field">
+          <label class="crm-label" for="venue-field-town">Town or city <span aria-hidden="true">*</span></label>
+          <input class="crm-control" id="venue-field-town" formControlName="town" autocomplete="address-level2" />
+          @if (fieldError('town'); as message) { <p class="field-error">{{ message }}</p> }
+        </div>
+        <div class="crm-field">
+          <label class="crm-label" for="venue-field-postcode">Postcode <span aria-hidden="true">*</span></label>
+          <input class="crm-control" id="venue-field-postcode" formControlName="postcode" autocomplete="postal-code" />
+          @if (fieldError('postcode'); as message) { <p class="field-error">{{ message }}</p> }
+        </div>
+        <div class="crm-field crm-field--wide">
+          <label class="crm-label" for="venue-field-country">Country <span aria-hidden="true">*</span></label>
+          <app-country-selector id="venue-field-country" [value]="form.controls.country_code.value" [readonly]="true" />
+          @if (fieldError('country_code'); as message) { <p class="field-error">{{ message }}</p> }
+        </div>
+      </div>
+    </app-crm-section-card>
+
+    @if (!drawer() || venueId) {
+      <section class="form-section" [class.form-section--open]="advancedLocationOpen()">
+        <button class="form-section__toggle" type="button" [attr.aria-expanded]="advancedLocationOpen()" aria-controls="advanced-location-fields" (click)="advancedLocationOpen.set(!advancedLocationOpen())">
+          <span><strong>Advanced location settings</strong><small>Optional coordinates improve map placement and navigation.</small></span>
+          <span aria-hidden="true">{{ advancedLocationOpen() ? '−' : '+' }}</span>
+        </button>
+        @if (advancedLocationOpen()) {
+          <div class="form-section__body" id="advanced-location-fields">
+            <div class="form-grid">
+              <div class="crm-field">
+                <label class="crm-label" for="venue-field-latitude">Latitude</label>
+                <input class="crm-control" id="venue-field-latitude" formControlName="latitude" inputmode="decimal" />
+                @if (fieldError('latitude'); as message) { <p class="field-error">{{ message }}</p> }
+              </div>
+              <div class="crm-field">
+                <label class="crm-label" for="venue-field-longitude">Longitude</label>
+                <input class="crm-control" id="venue-field-longitude" formControlName="longitude" inputmode="decimal" />
+                @if (fieldError('longitude'); as message) { <p class="field-error">{{ message }}</p> }
+              </div>
+            </div>
+          </div>
+        }
+      </section>
+
+      @if (canOps()) {
+        <app-crm-section-card title="Capacity">
+          <div class="crm-field">
+            <label class="crm-label" for="venue-field-capacity">Maximum venue capacity</label>
+            <input class="crm-control" id="venue-field-capacity" type="number" min="1" formControlName="maximum_capacity" />
+            <small class="crm-help">Informational only; this does not set Event ticket capacity.</small>
+          </div>
+        </app-crm-section-card>
+      }
+
+      <app-crm-section-card title="Visitor information">
+        <div class="form-grid">
+          <div class="crm-field crm-field--wide">
+            <label class="crm-label" for="venue-field-directions">General arrival instructions</label>
+            <textarea class="crm-control" id="venue-field-directions" formControlName="directions" rows="4"></textarea>
+          </div>
+          @if (canOps()) {
+            <div class="crm-field">
+              <label class="crm-label" for="venue-field-parking">Parking</label>
+              <textarea class="crm-control" id="venue-field-parking" formControlName="parking" rows="4"></textarea>
+            </div>
+            <div class="crm-field">
+              <label class="crm-label" for="venue-field-accessibility">Accessibility information</label>
+              <textarea class="crm-control" id="venue-field-accessibility" formControlName="accessibility_information" rows="4"></textarea>
+            </div>
+          }
+        </div>
+      </app-crm-section-card>
+
+      @if (canRestricted() || canOps()) {
+        <section class="form-section form-section--restricted" [class.form-section--open]="restrictedOpen()">
+          <button class="form-section__toggle" type="button" [attr.aria-expanded]="restrictedOpen()" (click)="restrictedOpen.set(!restrictedOpen())">
+            <span><strong>🔒 Restricted information</strong><small>Visible only to staff with the relevant capability.</small></span>
+            <span aria-hidden="true">{{ restrictedOpen() ? '−' : '+' }}</span>
+          </button>
+          @if (restrictedOpen()) {
+            <div class="form-section__body">
+              <div class="form-grid">
+                @if (canRestricted()) {
+                  <div class="crm-field">
+                    <label class="crm-label" for="venue-field-restricted">Restricted arrival instructions</label>
+                    <textarea class="crm-control" id="venue-field-restricted" formControlName="restricted_arrival_instructions" rows="4"></textarea>
+                  </div>
+                }
+                @if (canOps()) {
+                  <div class="crm-field">
+                    <label class="crm-label" for="venue-field-notes">Internal staff notes</label>
+                    <textarea class="crm-control" id="venue-field-notes" formControlName="internal_notes" rows="4"></textarea>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      }
+    }
+
+    @if (!drawer()) {
+      <footer class="crm-actions venue-form-actions">
+        <button class="crm-button crm-button--secondary" type="button" (click)="requestCancel()">Cancel</button>
+        <button class="crm-button crm-button--brand" type="submit" [disabled]="saving() || checkingDuplicates()">{{ checkingDuplicates() ? 'Checking similar venues…' : saving() ? 'Saving…' : venueId ? 'Save changes' : 'Create venue' }}</button>
+      </footer>
+    }
+  </form>
+}
+
+@if (duplicateReview()) {
+  <section class="crm-section-card duplicate-review" role="dialog" aria-labelledby="duplicate-title">
+    <h2 id="duplicate-title">Potential matching venues</h2>
+    <p>Review these possible matches before continuing. No record will be merged automatically.</p>
+    @for (candidate of duplicateCandidates(); track candidate.id) {
+      <p><button class="crm-button crm-button--quiet" type="button" (click)="openCandidate(candidate.id)"><strong>{{ candidate.name }}</strong></button> · {{ candidate.town }} · {{ candidate.postcode }} · {{ candidate.match_score }}% match</p>
+    }
+    <div class="crm-actions">
+      <button class="crm-button crm-button--secondary" type="button" (click)="duplicateReview.set(false)">Go back</button>
+      <button class="crm-button crm-button--brand" type="button" (click)="proceedWithSave()">Proceed without merging</button>
+    </div>
+  </section>
+}
+
 <app-confirmation-dialog [open]="discardOpen()" preset="unsaved-changes" title="Discard unsaved changes?" message="" (discardRequested)="confirmDiscard()" (continueEditing)="continueEditing()" />

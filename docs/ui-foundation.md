@@ -221,3 +221,15 @@ their form-owned actions. `dialogId` optionally supplies an ID for an opener's
 `aria-controls`; `--crm-drawer-width` can refine the desktop width (Filters uses
 34rem). Filter drafts intentionally use `dirty=false`, so safe close discards
 unapplied selections without the business-form discard confirmation.
+
+## Standard create/edit drawer reference
+
+The Staff invitation drawer is the authoritative reference for CRM create and edit drawers.
+Use `CrmDrawerComponent` for the header, close behavior, focus management, backdrop, scrollable
+body, fixed footer and unsaved-change confirmation. Project footer actions through
+`[drawerFooter]` and use the shared `crm-form-button crm-form-button--secondary` and
+`crm-form-button crm-form-button--primary` classes, with Cancel immediately before the primary
+action. Form bodies use `crm-field`, `crm-label`, `crm-control`, `crm-help`, shared validation
+messages and token-based spacing. Keep drawer forms single-column unless the established
+reference pattern or content complexity requires a responsive grid; feature-specific cards and
+button styling should not be introduced for drawer-only presentation.
