@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { FacilityDefinition, Venue, VenueDirectoryQuery, PaginatedVenues } from '../../core/venues/venue.types';
@@ -23,6 +23,7 @@ import { VenueWriteDrawerComponent } from './venue-write-drawer.component';
 export class VenuesPageComponent {
   readonly access = inject(StaffAccessService);
   private readonly service = inject(VenueService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   readonly addOpen = signal(false);
@@ -64,6 +65,8 @@ export class VenuesPageComponent {
   update(patch: Partial<VenueDirectoryQuery>): void { this.query.update(value => ({ ...value, ...patch, page: 1 })); this.load(); }
   pageCount(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.query().page_size)); }
   go(page: number): void { if (page < 1 || page > this.pageCount()) return; this.query.update(value => ({ ...value, page })); this.load(); }
+  openVenueRow(event: Event, venue: Venue): void { if (event.target instanceof Element && event.target.closest('a,button')) return; void this.router.navigate(['/venues', venue.id]); }
+  openVenueRowKeydown(event: KeyboardEvent, venue: Venue): void { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); this.openVenueRow(event, venue); }
   countLabel(): string { const count = this.response()?.count ?? 0; return `${count} venue${count === 1 ? '' : 's'}`; }
   activeFilterCount(): number { const current = this.query(); return [current.q, current.facility, current.lifecycle !== 'ACTIVE,INACTIVE' ? current.lifecycle : ''].filter(Boolean).length; }
   selectFacility(slug: string): void { this.update({ facility: slug }); }

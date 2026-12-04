@@ -82,6 +82,8 @@ export class EventsPageComponent {
   }
 
   hasActiveFilters(): boolean { return this.activeFilterCount() > 0; }
+  openEventRow(event: Event, record: EventRecord): void { if (event.target instanceof Element && event.target.closest('a,button')) return; void this.router.navigate(['/events', record.id]); }
+  openEventRowKeydown(event: KeyboardEvent, record: EventRecord): void { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); this.openEventRow(event, record); }
   openCreate(): void { if (this.canCreate()) this.createOpen.set(true); }
   closeCreate(): void { this.createOpen.set(false); }
   created(event: EventRecord): void { this.createOpen.set(false); this.load(); void this.router.navigate(['/events', event.id]); }

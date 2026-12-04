@@ -10,6 +10,8 @@
 .results-meta { display: flex; justify-content: space-between; gap: var(--crm-space-3); margin-bottom: var(--crm-space-3); color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
 .crm-pagination { margin-top: var(--crm-space-4); }
 .venue-row, .venue-row:hover, .venue-row:focus-within, .venue-row > * { background: var(--crm-surface); }
+.venue-row { cursor: pointer; }
+.venue-row:focus-visible { outline: 3px solid var(--crm-focus-ring); outline-offset: -3px; }
 .venue-row th[scope="row"] { min-width: 15rem; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); overflow-wrap: anywhere; }
 .venue-identity { display: flex; align-items: center; gap: var(--crm-space-3); min-width: 0; }
 .venue-identity__copy { display: grid; min-width: 0; gap: var(--crm-space-1); }
