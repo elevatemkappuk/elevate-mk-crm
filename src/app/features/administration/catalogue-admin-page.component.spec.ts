@@ -47,4 +47,18 @@ describe('CatalogueAdminPageComponent', () => {
     expect(fixture.componentInstance.items()).toEqual([]);
     expect(fixture.componentInstance.drawerOpen()).toBe(false);
   });
+
+  it('uses contextual counts and shared icon actions for facility rows', () => {
+    fixture.componentInstance.items.set([{ id: 3, name: 'Chairs', category_public_id: null, description: '', is_active: true } as any]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.recordCountLabel()).toBe('1 facility');
+    expect(fixture.componentInstance.emptyResultsLabel()).toBe('No facilities found');
+    const actions = fixture.nativeElement.querySelectorAll('.catalogue-table .icon-button') as NodeListOf<HTMLButtonElement>;
+    expect(actions).toHaveLength(3);
+    expect(actions[0].getAttribute('aria-label')).toBe('Edit Chairs');
+    expect(actions[1].getAttribute('aria-label')).toBe('View activity for Chairs');
+    expect(actions[2].getAttribute('aria-label')).toBe('Deactivate Chairs');
+    expect(actions[2].classList.contains('icon-button--destructive')).toBe(true);
+  });
 });

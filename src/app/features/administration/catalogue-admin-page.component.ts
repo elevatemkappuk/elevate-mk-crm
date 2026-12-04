@@ -52,6 +52,14 @@ export class CatalogueAdminPageComponent {
   }
 
   title(): string { return this.kind === 'facilities' ? 'Facilities' : this.kind === 'categories' ? 'Facility categories' : this.kind === 'layouts' ? 'Layout types' : 'Catalogue activity'; }
+  recordNoun(singular = false): string {
+    if (this.kind === 'facilities') return singular ? 'facility' : 'facilities';
+    if (this.kind === 'categories') return singular ? 'category' : 'categories';
+    if (this.kind === 'layouts') return singular ? 'layout type' : 'layout types';
+    return singular ? 'activity record' : 'activity records';
+  }
+  recordCountLabel(): string { const count = this.items().length; return `${count} ${this.recordNoun(count === 1)}`; }
+  emptyResultsLabel(): string { return `No ${this.recordNoun()} found`; }
   descriptionText(): string { return this.kind === 'facilities' ? 'Manage reusable facilities available to Venues and Spaces.' : this.kind === 'categories' ? 'Organize facilities into clear, reusable categories.' : this.kind === 'layouts' ? 'Manage seating arrangements available to Venue and Space teams.' : 'Review safe, read-only activity for catalogue changes.'; }
   canFacilities(): boolean { return this.access.hasCapability('EVENTS_FACILITY_CATALOGUE_MANAGE'); }
   canLayouts(): boolean { return this.access.hasCapability('EVENTS_LAYOUT_CATALOGUE_MANAGE'); }
@@ -77,6 +85,7 @@ export class CatalogueAdminPageComponent {
   private failLoad(error: { status?: number }, version: number): void { if (!this.isCurrent(version)) return; this.loading.set(false); this.error.set(error.status === 403 ? 'You do not have access to this catalogue.' : 'The catalogue could not be loaded.'); }
   private loadActivity(version: number): void { this.activityLoading.set(true); this.service.activity(this.activityEntity(), 'events.0009_catalogue_foundation').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => { if (!this.isCurrent(version)) return; this.activity.set(rows); this.activityLoading.set(false); this.loading.set(false); }, error: error => { if (!this.isCurrent(version)) return; this.activityLoading.set(false); this.failLoad(error, version); } }); }
   applyFilters(): void { this.load(); }
+  clearSearch(): void { this.query.set(''); this.applyFilters(); }
   openCreate(): void { if (!this.canManageCurrent()) return; this.formKind.set(this.kind === 'categories' ? 'category' : this.kind === 'layouts' ? 'layout' : 'facility'); this.editingId.set(null); this.originalName.set(''); this.originalDescription.set(''); this.originalCategory.set(null); this.originalIcon.set(null); this.name.set(''); this.description.set(''); this.category.set(null); this.icon.set(null); this.formError.set(null); this.submitted.set(false); this.drawerOpen.set(true); }
   openEdit(item: RecordItem): void { if (!this.canManageCurrent()) return; this.formKind.set(this.kind === 'categories' ? 'category' : this.kind === 'layouts' ? 'layout' : 'facility'); this.editingId.set(this.idOf(item)); this.originalName.set(item.name); this.originalDescription.set(item.description || ''); this.originalCategory.set('category_public_id' in item ? item.category_public_id : null); this.originalIcon.set('icon_identifier' in item ? item.icon_identifier : null); this.name.set(item.name); this.description.set(item.description || ''); this.category.set('category_public_id' in item ? item.category_public_id : null); this.icon.set('icon_identifier' in item ? item.icon_identifier : null); this.formError.set(null); this.submitted.set(false); this.drawerOpen.set(true); }
   closeDrawer(): void { if (!this.busy()) this.drawerOpen.set(false); }

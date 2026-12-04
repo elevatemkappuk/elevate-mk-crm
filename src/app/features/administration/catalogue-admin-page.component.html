@@ -1,16 +1,74 @@
 <main class="catalogue-page" [attr.aria-busy]="loading() || busy()">
   <header class="crm-page-heading">
-    <div class="crm-page-heading__copy"><p class="eyebrow">Administration · Venue configuration</p><h1 class="crm-page-heading__title">{{ title() }}</h1><p class="crm-page-heading__description">{{ descriptionText() }}</p></div>
-    @if (kind !== 'activity') { <button class="crm-button crm-button--primary" type="button" (click)="openCreate()">Add {{ kind === 'facilities' ? 'facility' : kind === 'categories' ? 'category' : 'layout type' }}</button> }
+    <div class="crm-page-heading__copy">
+      <p class="eyebrow">Administration · Venue configuration</p>
+      <h1 class="crm-page-heading__title">{{ title() }}</h1>
+      <p class="crm-page-heading__description">{{ descriptionText() }}</p>
+    </div>
+    @if (kind !== 'activity') {
+      <button class="crm-button crm-button--primary" type="button" (click)="openCreate()">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+        Add {{ kind === 'facilities' ? 'facility' : kind === 'categories' ? 'category' : 'layout type' }}
+      </button>
+    }
   </header>
-  <nav class="catalogue-nav" aria-label="Venue configuration"><a routerLink="/administration/catalogue/facilities" routerLinkActive="active">Facilities</a><a routerLink="/administration/catalogue/categories" routerLinkActive="active">Facility categories</a><a routerLink="/administration/catalogue/layout-types" routerLinkActive="active">Layout types</a><a routerLink="/administration/catalogue/activity" routerLinkActive="active">Activity</a></nav>
-  @if (kind !== 'activity') { <form class="filters" (submit)="$event.preventDefault(); applyFilters()"><label class="crm-field"><span class="crm-label">Search</span><input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Search by name or description" /></label><label class="crm-field"><span class="crm-label">Status</span><select class="crm-control" [value]="status()" (change)="status.set($any($event.target).value); applyFilters()"><option value="all">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></select></label>@if (kind === 'facilities') { <label class="crm-field"><span class="crm-label">Category</span><select class="crm-control" [value]="selectedCategory()" (change)="selectedCategory.set($any($event.target).value); applyFilters()"><option value="">All categories</option>@for (category of categories(); track category.public_id) { <option [value]="category.public_id">{{ category.name }}</option> }</select></label> }</form> }
+
+  <nav class="catalogue-nav" aria-label="Venue configuration">
+    <a routerLink="/administration/catalogue/facilities" routerLinkActive="active" [attr.aria-current]="kind === 'facilities' ? 'page' : null">Facilities</a>
+    <a routerLink="/administration/catalogue/categories" routerLinkActive="active" [attr.aria-current]="kind === 'categories' ? 'page' : null">Facility categories</a>
+    <a routerLink="/administration/catalogue/layout-types" routerLinkActive="active" [attr.aria-current]="kind === 'layouts' ? 'page' : null">Layout types</a>
+    <a routerLink="/administration/catalogue/activity" routerLinkActive="active" [attr.aria-current]="kind === 'activity' ? 'page' : null">Activity</a>
+  </nav>
+
+  @if (kind !== 'activity') {
+    <form class="filters crm-filter-panel" aria-label="Catalogue filters" (submit)="$event.preventDefault(); applyFilters()">
+      <label class="crm-label search-field">
+        <span>Search</span>
+        <span class="search-input">
+          <svg class="search-input__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
+          <input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Search facilities..." />
+          @if (query()) { <button class="icon-button icon-button--neutral search-input__clear" type="button" aria-label="Clear search" title="Clear search" (click)="clearSearch()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button> }
+        </span>
+      </label>
+      <label class="crm-label"><span>Status</span><select class="crm-control" [value]="status()" (change)="status.set($any($event.target).value); applyFilters()"><option value="all">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></select></label>
+      @if (kind === 'facilities') { <label class="crm-label"><span>Category</span><select class="crm-control" [value]="selectedCategory()" (change)="selectedCategory.set($any($event.target).value); applyFilters()"><option value="">All categories</option>@for (category of categories(); track category.public_id) { <option [value]="category.public_id">{{ category.name }}</option> }</select></label> }
+    </form>
+  }
+
   @if (error(); as message) { <p class="crm-banner crm-banner--error" role="alert">{{ message }}</p> }
   @if (formError(); as message) { <p class="crm-banner crm-banner--error" role="alert">{{ message }}</p> }
-  @if (kind === 'activity') { <app-audit-timeline [events]="timeline()" [loading]="activityLoading()" [loaded]="!activityLoading()" emptyMessage="No catalogue activity is available." loadingTitle="Loading catalogue activity" loadingMessage="Retrieving recorded catalogue activity." /> }
-  @else if (loading()) { <p class="state-message" role="status">Loading {{ title().toLowerCase() }}…</p> }
-  @else if (!items().length) { <p class="state-message">No {{ title().toLowerCase() }} found.</p> }
-  @else { <p class="record-count">{{ items().length }} {{ items().length === 1 ? 'record' : 'records' }}</p><div class="crm-table-wrap"><table class="crm-table"><caption class="sr-only">{{ title() }}</caption><thead><tr><th scope="col">Name</th>@if (kind === 'facilities') { <th scope="col">Category</th> }@if (kind === 'layouts') { <th scope="col">Arrangement</th> }<th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>@for (item of items(); track idOf(item)) { <tr [class.is-dragging]="draggedId() === idOf(item)" (dragover)="$event.preventDefault()" (drop)="reorder($event, item)"><th scope="row"><div class="record-name">@if (kind === 'layouts') { <app-layout-illustration [identifier]="layoutIcon(item)" [label]="item.name + ' seating arrangement'" /> }<span><strong>{{ item.name }}</strong>@if (item.description) { <small>{{ item.description }}</small> }</span></div></th>@if (kind === 'facilities') { <td>{{ displayCategory(item) }}</td> }@if (kind === 'layouts') { <td>{{ layoutIcon(item) || 'Generic' }}</td> }<td><app-status-badge [label]="item.is_active ? 'Active' : 'Inactive'" [tone]="statusTone(item.is_active)" /></td><td><div class="row-actions"><button class="crm-button crm-button--quiet" type="button" (click)="openEdit(item)">Edit</button><button class="crm-button crm-button--quiet" type="button" (click)="openActivity(item)">Activity</button><button class="crm-button crm-button--quiet" type="button" (click)="requestLifecycle(item)">{{ item.is_active ? 'Deactivate' : 'Reactivate' }}</button>@if (kind === 'categories' || kind === 'layouts') { <button class="drag-handle" type="button" draggable="true" (dragstart)="draggedId.set(idOf(item))" (dragend)="draggedId.set(null)" aria-label="Reorder {{ item.name }}">↕</button> }</div></td></tr> }</tbody></table></div> }
+  @if (kind === 'activity') {
+    <app-audit-timeline [events]="timeline()" [loading]="activityLoading()" [loaded]="!activityLoading()" emptyMessage="No catalogue activity is available." loadingTitle="Loading catalogue activity" loadingMessage="Retrieving recorded catalogue activity." />
+  } @else if (loading()) {
+    <p class="state-message" role="status">Loading {{ title().toLowerCase() }}...</p>
+  } @else if (!items().length) {
+    <p class="state-message" role="status">{{ emptyResultsLabel() }}</p>
+  } @else {
+    <p class="record-count" aria-live="polite">{{ recordCountLabel() }}</p>
+    <div class="crm-table-wrap">
+      <table class="crm-table catalogue-table" [attr.aria-label]="title()">
+        <caption class="visually-hidden">{{ title() }} and their current status</caption>
+        <thead><tr><th scope="col">Name</th>@if (kind === 'facilities') { <th scope="col">Category</th> }@if (kind === 'layouts') { <th scope="col">Arrangement</th> }<th scope="col" class="status-column">Status</th><th scope="col" class="actions-column"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+          @for (item of items(); track idOf(item)) {
+            <tr [class.is-dragging]="draggedId() === idOf(item)" (dragover)="$event.preventDefault()" (drop)="reorder($event, item)">
+              <th scope="row"><div class="record-name">@if (kind === 'layouts') { <app-layout-illustration [identifier]="layoutIcon(item)" [label]="item.name + ' seating arrangement'" /> }<span><strong>{{ item.name }}</strong>@if (item.description) { <small>{{ item.description }}</small> }</span></div></th>
+              @if (kind === 'facilities') { <td>{{ displayCategory(item) }}</td> }
+              @if (kind === 'layouts') { <td>{{ layoutIcon(item) || 'Generic' }}</td> }
+              <td class="status-column"><app-status-badge [label]="item.is_active ? 'Active' : 'Inactive'" [tone]="statusTone(item.is_active)" /></td>
+              <td class="actions-column"><div class="row-actions">
+                <button class="icon-button icon-button--primary" type="button" (click)="openEdit(item)" [disabled]="busy()" [attr.aria-label]="'Edit ' + item.name" [attr.title]="'Edit ' + item.name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2" /></svg></button>
+                <button class="icon-button icon-button--neutral" type="button" (click)="openActivity(item)" [disabled]="busy()" [attr.aria-label]="'View activity for ' + item.name" [attr.title]="'View activity for ' + item.name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2" /></svg></button>
+                <button class="icon-button" [class.icon-button--destructive]="item.is_active" [class.icon-button--neutral]="!item.is_active" type="button" (click)="requestLifecycle(item)" [disabled]="busy()" [attr.aria-label]="(item.is_active ? 'Deactivate ' : 'Reactivate ') + item.name" [attr.title]="(item.is_active ? 'Deactivate ' : 'Reactivate ') + item.name">@if (item.is_active) { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg> } @else { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 5v5h5" /></svg> }</button>
+                @if (kind === 'categories' || kind === 'layouts') { <button class="icon-button icon-button--neutral drag-handle" type="button" draggable="true" (dragstart)="draggedId.set(idOf(item))" (dragend)="draggedId.set(null)" [attr.aria-label]="'Reorder ' + item.name" [attr.title]="'Reorder ' + item.name"><span aria-hidden="true">↕</span></button> }
+              </div></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
   @if (drawerOpen()) { <app-crm-drawer [title]="(editingId() === null ? 'Add ' : 'Edit ') + formKindLabel().toLowerCase()" description="Manage this catalogue entry." [busy]="busy()" [dirty]="dirty()" (closed)="closeDrawer()"><form id="catalogue-entry-form" class="drawer-form" (submit)="$event.preventDefault(); save()"><label class="crm-field"><span class="crm-label">Name <span aria-hidden="true">*</span></span><input class="crm-control" [class.crm-control--invalid]="submitted() && !name().trim()" [value]="name()" (input)="name.set($any($event.target).value)" required /></label><label class="crm-field"><span class="crm-label">Description</span><textarea class="crm-control" rows="4" [value]="description()" (input)="description.set($any($event.target).value)"></textarea></label>@if (formKind() === 'facility') { <label class="crm-field"><span class="crm-label">Category</span><select class="crm-control" [value]="category() || ''" (change)="category.set($any($event.target).value || null)"><option value="">Uncategorized</option>@for (option of categories(); track option.public_id) { @if (option.is_active || option.public_id === category()) { <option [value]="option.public_id">{{ option.name }}{{ option.is_active ? '' : ' (inactive)' }}</option> } }</select></label> }@if (formKind() === 'layout') { <fieldset class="icon-picker"><legend class="crm-label">Illustration</legend><div class="icon-grid">@for (option of icons; track option) { <label [class.selected]="icon() === option"><input type="radio" name="layout-icon" [value]="option" [checked]="icon() === option" (change)="icon.set(option)" /><app-layout-illustration [identifier]="option" [label]="option" /><span>{{ option.replaceAll('_', ' ') }}</span></label> }</div></fieldset> }@if (formError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }</form><footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" (click)="closeDrawer()" [disabled]="busy()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="catalogue-entry-form" [disabled]="busy()">{{ editingId() === null ? 'Add' : 'Save changes' }}</button></footer></app-crm-drawer> }
   @if (confirm(); as state) { <app-confirmation-dialog [open]="true" [title]="state.action === 'deactivate' ? 'Deactivate catalogue entry?' : state.action === 'reactivate' ? 'Reactivate catalogue entry?' : 'Confirm assigned-record rename?'" [message]="state.action === 'rename' ? 'This name is used by existing assignments. Confirm the rename after reviewing the impact.' : impactSummary()" [context]="state.record.name" [requireReason]="true" [reason]="confirmReason()" reasonLabel="Reason" [busy]="busy()" [actionVariant]="state.action === 'deactivate' ? 'caution' : 'primary'" confirmLabel="Confirm" (reasonChanged)="confirmReason.set($event)" (confirmed)="confirmLifecycle()" (cancelled)="confirm.set(null)" /> }
   @if (activityDrawerOpen()) { <app-crm-drawer title="Catalogue activity" [description]="activityTarget()" [busy]="recordActivityLoading()" (closed)="activityDrawerOpen.set(false)"><app-audit-timeline [events]="recordTimeline()" [loading]="recordActivityLoading()" [loaded]="!recordActivityLoading()" emptyMessage="No activity is available for this entry." loadingTitle="Loading activity" loadingMessage="Retrieving recorded activity." /><footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" (click)="activityDrawerOpen.set(false)">Close</button></footer></app-crm-drawer> }
