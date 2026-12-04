@@ -245,3 +245,18 @@ Operational status and publication status remain separate concepts for Events
 and Event Series. Directory filters must use existing backend contracts and
 only load operational selectors, such as facility definitions, when the
 operator has the corresponding read capability.
+
+## Detail workspace presentation
+
+Detail workspaces may use the Event-style `workspace-tabs` pattern when a record
+has independent overview, operational, media and activity areas. Tabs must be
+keyboard-operable, expose their selected state, remain responsive on narrow
+viewports, and may persist the selected tab through the route query string. A tab
+must not be used as an authorization boundary: protected tabs and data requests
+remain capability-aware, and protected state must be cleared when access is lost.
+
+Venue and Space workspaces are the current implementation reference for this
+pattern. Venue-specific tabs include Spaces and Contacts; Space workspaces retain
+parent Venue location as inherited context and do not expose a nested Spaces or
+independent Contacts tab. Operational editors should be scoped to the selected tab
+and should reuse `CrmDrawerComponent` for future form-drawer conversions.

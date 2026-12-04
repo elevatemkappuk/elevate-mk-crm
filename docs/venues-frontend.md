@@ -15,3 +15,28 @@ The photograph workspace uses authorized API preview endpoints and does not pers
 The API exposes layout create/upsert plus update/removal, facility-definition list/create/update, assignment update/soft-removal, rate create/update/deactivation, contact create/update/deactivation, and photograph metadata/reorder/soft-removal routes. Removal of operational records is soft where the model provides `is_active`; layout removal uses the dedicated layout route. All mutations remain parent-scoped and capability-protected. The Venue form presents the API's single general-arrival/directions field once; Venue descriptions are not sent because the current Venue contract does not expose a description field.
 
 Shared event-location editing, snapshot refresh and recovery workflows remain outside this implementation. Remaining runtime verification includes browser-level authorization-revocation behavior and live protected-media expiry handling; automated tests were added but not executed under the repository policy.
+
+## Detail workspace
+
+Venue detail uses a URL-backed tab workspace at `/venues/:id?tab=...` with Overview,
+Spaces, Facilities, Hire rates, Contacts, Photos and Activity tabs. Protected tabs
+are omitted when the operator lacks the corresponding read capability. Space detail
+uses the same pattern at `/venues/:venueId/spaces/:spaceId?tab=...` with Overview,
+Facilities, Hire rates, Photos and Activity; parent Venue location is displayed as
+inherited context and is not editable from the Space workspace.
+
+Overview cards use the current Venue serializer contract, including `directions`
+rather than an unsupported description or arrival-instructions field. Country codes
+are projected to human-readable names. Google Maps navigation prefers a complete
+coordinate pair and otherwise uses the structured address; restricted values are not
+included in navigation URLs.
+
+Operational content is scoped to the selected tab and remains capability-guarded by
+the existing `VenueOperationsEditorComponent`. The Facilities tab is composed of
+independent Layouts and capacities and Facilities cards. Layout creation/editing,
+facility assignment editing, and facility catalogue management use the shared
+`CrmDrawerComponent`; catalogue creation generates a safe slug while existing
+identifiers are preserved during rename. Contacts have an independent contact-read
+loading path and do not trigger unrelated operational requests when operations access
+is unavailable. Photograph controls, including removed-photograph visibility, are
+rendered only in the Photos tab.

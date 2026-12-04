@@ -9,11 +9,13 @@ import { ProtectedMediaService } from '../../core/media/protected-media.service'
 import { VenueService } from '../../core/venues/venue.service';
 import { FacilityDefinition, LifecycleState, VenueContact, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity } from '../../core/venues/venue.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 type Layout = VenueLayoutCapacity | VenueSpaceLayoutCapacity;
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
 type Rate = VenueHireRate | VenueSpaceHireRate;
+type OperationsTab = 'facilities' | 'rates' | 'photos' | 'contacts';
 type ConfirmAction =
   | { kind: 'layout'; id: number; label: string }
   | { kind: 'facility'; id: number; label: string }
@@ -24,7 +26,7 @@ type ConfirmAction =
 
 @Component({
   selector: 'app-venue-operations-editor',
-  imports: [CommonModule, FormsModule, ConfirmationDialogComponent],
+  imports: [CommonModule, FormsModule, ConfirmationDialogComponent, CrmDrawerComponent],
   templateUrl: './venue-operations-editor.component.html',
   styleUrl: './venue-operations-editor.component.css',
 })
@@ -33,6 +35,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly spaceId = input<number | null>(null);
   readonly venueLifecycleState = input<LifecycleState>('ACTIVE');
   readonly spaceLifecycleState = input<LifecycleState | null>(null);
+  readonly activeTab = input<OperationsTab>('facilities');
   readonly access = inject(StaffAccessService);
   private readonly service = inject(VenueService);
   private readonly media = inject(ProtectedMediaService);
@@ -56,10 +59,13 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly layoutCode = signal('');
   readonly layoutCapacity = signal<number | null>(null);
   readonly editingLayoutId = signal<number | null>(null);
+  readonly layoutDrawerOpen = signal(false);
   readonly facilitySearch = signal('');
   readonly selectedFacility = signal<number | null>(null);
   readonly facilityNotes = signal('');
   readonly editingFacilityId = signal<number | null>(null);
+  readonly facilityDrawerOpen = signal(false);
+  readonly catalogueDrawerOpen = signal(false);
   readonly editingFacilityNotes = signal('');
   readonly definitionName = signal('');
   readonly definitionSlug = signal('');
@@ -102,7 +108,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
       if (!this.canOpsManage()) this.confirmAction.set(null);
     }, { injector: this.injector });
     effect(() => { const id = this.venueId(); this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: venue => this.loadedVenueState.set(venue.lifecycle_state) }); if (this.spaceId() !== null) this.service.spaces(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: spaces => this.loadedSpaceState.set(spaces.find(space => space.id === this.spaceId())?.lifecycle_state || null) }); }, { injector: this.injector });
-    if (this.canOpsRead()) this.refresh();
+    if (this.canOpsRead() || this.activeTab() === 'contacts') this.refresh();
   }
 
   canOpsRead(): boolean { return this.access.hasCapability('EVENTS_READ') && this.access.hasCapability('EVENTS_VENUE_OPERATIONS_READ'); }
@@ -112,6 +118,10 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
 
   refresh(): void {
     this.clearPhotoSources();
+    if (this.activeTab() === 'contacts' && !this.canOpsRead()) {
+      if (!this.isSpace() && this.access.hasCapability('EVENTS_VENUE_CONTACT_READ')) this.service.contacts(this.venueId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (this.access.hasCapability('EVENTS_VENUE_CONTACT_READ')) this.contacts.set(values); } });
+      return;
+    }
     if (!this.canOpsRead()) { this.clearProtectedState(); return; }
     const id = this.venueId(); const space = this.spaceId(); this.message.set(null);
     this.load(this.service.facilityDefinitions(), values => this.definitions.set(values), 'Facility definitions could not be loaded.');
@@ -140,19 +150,25 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
     if (!this.canOpsManage()) return;
     const code = this.layoutCode().trim(); const capacity = this.layoutCapacity(); if (!code || !capacity || capacity < 1) { this.message.set('Enter a layout name and a positive capacity.'); return; }
     const id = this.editingLayoutId(); const request = this.spaceId() === null ? id === null ? this.service.saveLayout(this.venueId(), { layout_code: code, capacity }) : this.service.updateLayout(this.venueId(), id, { layout_code: code, capacity }) : id === null ? this.service.saveSpaceLayout(this.venueId(), this.spaceId()!, { layout_code: code, capacity }) : this.service.updateSpaceLayout(this.venueId(), this.spaceId()!, id, { layout_code: code, capacity });
-    this.mutate(request, id === null ? 'Layout added' : 'Layout updated', () => this.resetLayout());
+    this.mutate(request, id === null ? 'Layout added' : 'Layout updated', () => this.closeLayoutDrawer());
   }
+  openLayout(layout?: Layout): void { if (layout) this.editLayout(layout); else this.resetLayout(); this.layoutDrawerOpen.set(true); }
   editLayout(layout: Layout): void { this.editingLayoutId.set(layout.id); this.layoutCode.set(layout.layout_code); this.layoutCapacity.set(layout.capacity); }
   resetLayout(): void { this.editingLayoutId.set(null); this.layoutCode.set(''); this.layoutCapacity.set(null); }
+  closeLayoutDrawer(): void { this.layoutDrawerOpen.set(false); this.resetLayout(); }
 
-  assignFacility(): void { const facility = this.selectedFacility(); if (!facility || !this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.assignFacility(this.venueId(), facility, this.facilityNotes()) : this.service.assignSpaceFacility(this.venueId(), this.spaceId()!, facility, this.facilityNotes()); this.mutate(request, 'Facility assigned', () => { this.selectedFacility.set(null); this.facilityNotes.set(''); }); }
-  editFacility(assignment: FacilityAssignment): void { this.editingFacilityId.set(assignment.id); this.editingFacilityNotes.set(assignment.notes || ''); }
+  assignFacility(): void { const facility = this.selectedFacility(); if (!facility || !this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.assignFacility(this.venueId(), facility, this.facilityNotes()) : this.service.assignSpaceFacility(this.venueId(), this.spaceId()!, facility, this.facilityNotes()); this.mutate(request, 'Facility assigned', () => this.closeFacilityDrawer()); }
+  openFacility(assignment?: FacilityAssignment): void { this.selectedFacility.set(null); this.facilityNotes.set(''); if (assignment) this.editFacility(assignment); else this.resetFacility(); this.facilityDrawerOpen.set(true); }
+  editFacility(assignment: FacilityAssignment): void { this.editingFacilityId.set(assignment.id); this.selectedFacility.set(assignment.facility); this.editingFacilityNotes.set(assignment.notes || ''); }
   resetFacility(): void { this.editingFacilityId.set(null); this.editingFacilityNotes.set(''); }
-  saveFacilityNotes(): void { const id = this.editingFacilityId(); if (id === null || !this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), id, { notes: this.editingFacilityNotes() }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, id, { notes: this.editingFacilityNotes() }); this.mutate(request, 'Assignment notes updated', () => this.resetFacility()); }
+  saveFacilityNotes(): void { const id = this.editingFacilityId(); if (id === null || !this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), id, { notes: this.editingFacilityNotes() }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, id, { notes: this.editingFacilityNotes() }); this.mutate(request, 'Assignment notes updated', () => this.closeFacilityDrawer()); }
+  closeFacilityDrawer(): void { this.facilityDrawerOpen.set(false); this.resetFacility(); this.selectedFacility.set(null); this.facilityNotes.set(''); }
   updateFacilityNotes(assignment: FacilityAssignment): void { if (!this.canOpsManage()) return; const request = this.spaceId() === null ? this.service.updateFacilityAssignment(this.venueId(), assignment.id, { is_active: !assignment.is_active }) : this.service.updateSpaceFacilityAssignment(this.venueId(), this.spaceId()!, assignment.id, { is_active: !assignment.is_active }); this.mutate(request, assignment.is_active ? 'Facility assignment removed' : 'Facility assignment restored'); }
 
   startDefinition(definition?: FacilityDefinition): void { this.editingDefinitionId.set(definition?.id ?? null); this.definitionName.set(definition?.name || ''); this.definitionSlug.set(definition?.slug || ''); this.definitionCategory.set(definition?.category || ''); this.definitionDescription.set(definition?.description || ''); }
-  saveDefinition(): void { const name = this.definitionName().trim(); if (!name || !this.canOpsManage()) { this.message.set('Enter a facility definition name.'); return; } const value = { name, slug: this.definitionSlug().trim(), category: this.definitionCategory().trim(), description: this.definitionDescription().trim() }; const id = this.editingDefinitionId(); const request = id === null ? this.service.createFacilityDefinition({ ...value, is_active: true }) : this.service.updateFacilityDefinition(id, value); this.mutate(request, id === null ? 'Facility definition created' : 'Facility definition updated', () => this.startDefinition()); }
+  openCatalogue(): void { this.catalogueDrawerOpen.set(true); this.startDefinition(); }
+  closeCatalogue(): void { this.catalogueDrawerOpen.set(false); this.startDefinition(); }
+  saveDefinition(): void { const name = this.definitionName().trim(); if (!name || !this.canOpsManage()) { this.message.set('Enter a facility definition name.'); return; } const id = this.editingDefinitionId(); const slug = id === null ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : this.definitionSlug().trim(); const value = { name, slug, category: this.definitionCategory().trim(), description: this.definitionDescription().trim() }; const request = id === null ? this.service.createFacilityDefinition({ ...value, is_active: true }) : this.service.updateFacilityDefinition(id, value); this.mutate(request, id === null ? 'Facility definition created' : 'Facility definition updated', () => this.startDefinition()); }
 
   startRate(rate?: Rate): void { this.editingRateId.set(rate?.id ?? null); this.rateName.set(rate?.name || ''); this.rateAmount.set(rate?.amount === null || rate?.amount === undefined ? null : String(rate.amount)); this.rateCurrency.set(rate?.currency_code || 'GBP'); this.rateUnit.set(rate?.unit || 'SESSION'); this.chargingBasis.set(rate?.charging_basis || 'FIXED'); this.rateConditions.set(rate?.conditions || ''); }
   saveRate(): void { if (!this.canOpsManage()) return; const basis = this.chargingBasis(); if (!this.rateName().trim() || (basis !== 'FREE' && basis !== 'QUOTE_REQUIRED' && !this.rateAmount())) { this.message.set('Enter a name and a valid amount for this pricing type.'); return; } const value = { name: this.rateName().trim(), amount: basis === 'FREE' || basis === 'QUOTE_REQUIRED' ? null : this.rateAmount(), currency_code: this.rateCurrency().trim().toUpperCase(), unit: this.rateUnit().trim(), charging_basis: basis, conditions: this.rateConditions().trim(), is_active: true }; const id = this.editingRateId(); const request = this.spaceId() === null ? id === null ? this.service.createRate(this.venueId(), value) : this.service.updateRate(this.venueId(), id, value) : id === null ? this.service.createSpaceRate(this.venueId(), this.spaceId()!, value) : this.service.updateSpaceRate(this.venueId(), this.spaceId()!, id, value); this.mutate(request, id === null ? 'Hire rate added' : 'Hire rate updated', () => this.startRate()); }

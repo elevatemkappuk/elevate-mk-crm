@@ -1,1 +1,10 @@
 .workspace { display:grid; gap:var(--crm-space-5); max-width:var(--crm-width-wide); }.crm-section-card { display:grid; gap:var(--crm-space-4); padding:var(--crm-space-5); border:1px solid var(--crm-border); border-radius:var(--crm-radius-lg); background:var(--crm-surface); }.crm-section-card h2 { margin:0; }
+.workspace-tabs { margin-top: var(--crm-space-2); border-bottom: 1px solid var(--crm-border); overflow-x: auto; }
+.workspace-tabs ul { display: flex; gap: var(--crm-space-5); min-width: max-content; margin: 0; padding: 0; list-style: none; }
+.workspace-tabs button { padding: var(--crm-space-3) 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--crm-text-secondary); font: inherit; font-weight: var(--crm-weight-medium); cursor: pointer; }
+.workspace-tabs button.active { border-bottom-color: var(--crm-shell-accent); color: var(--crm-text-strong); }
+.workspace-tabs button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
+.workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-5); }
+.crm-section-card { display: grid; gap: var(--crm-space-4); }
+.muted { color: var(--crm-text-muted); }
+@media (max-width: 48rem) { .workspace-grid { grid-template-columns: 1fr; } }

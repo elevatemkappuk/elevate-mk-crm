@@ -28,4 +28,16 @@ describe('VenueOperationsEditorComponent', () => {
     expect(fixture.componentInstance.venueId()).toBe(7);
     expect(fixture.componentInstance.layouts()).toEqual([]);
   });
+
+  it('opens the shared facilities workflows without exposing inline forms', () => {
+    fixture.componentInstance.openLayout();
+    expect(fixture.componentInstance.layoutDrawerOpen()).toBe(true);
+    fixture.componentInstance.closeLayoutDrawer();
+    expect(fixture.componentInstance.layoutDrawerOpen()).toBe(false);
+
+    fixture.componentInstance.openCatalogue();
+    expect(fixture.componentInstance.catalogueDrawerOpen()).toBe(true);
+    fixture.componentInstance.closeCatalogue();
+    expect(fixture.componentInstance.catalogueDrawerOpen()).toBe(false);
+  });
 });
