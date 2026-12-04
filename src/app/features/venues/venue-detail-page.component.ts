@@ -14,6 +14,7 @@ import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { VenueOperationsEditorComponent } from './venue-operations-editor.component';
 import { VenueWriteDrawerComponent } from './venue-write-drawer.component';
 import { VenueSpaceWriteDrawerComponent } from './venue-space-write-drawer.component';
+import { venueActivityTimeline } from './venue-activity-presentation';
 
 type VenueDetailTab = 'overview' | 'spaces' | 'facilities' | 'rates' | 'contacts' | 'photos' | 'activity';
 
@@ -41,7 +42,7 @@ export class VenueDetailPageComponent implements OnDestroy {
   updateLifecycleReason(value: string): void { this.lifecycleReason.set(value); }
   googleMapsUrl(): string | null { const v = this.venue(); if (!v) return null; const query = v.latitude !== null && v.latitude !== undefined && v.longitude !== null && v.longitude !== undefined ? `${v.latitude},${v.longitude}` : [v.address_line_1, v.address_line_2, v.town, v.postcode, v.country_code].filter(Boolean).join(', '); return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null; }
   cancelLifecycle(): void { if (!this.lifecycleBusy()) this.lifecycleDialog.set(false); }
-  timeline(): AuditTimelineEvent[] { const labels: Record<string, string> = { VENUE_CREATED: 'Venue created', VENUE_UPDATED: 'Venue updated', VENUE_ARCHIVED: 'Venue archived', VENUE_RESTORED: 'Venue restored', VENUE_DEACTIVATED: 'Venue deactivated', VENUE_REACTIVATED: 'Venue reactivated' }; return this.activity().map(item => ({ id: item.id, event_type: item.metadata?.operation || item.action, title: labels[item.metadata?.operation || item.action] || item.metadata?.operation || item.action, occurred_at: item.occurred_at, actor: item.actor_id ? `Staff ${item.actor_id}` : 'Staff', outcome: item.metadata?.outcome || null, reason: item.metadata?.reason_provided ? 'Reason recorded' : null, changes: Object.keys(item.changes || {}).map(label => ({ label })) } as AuditTimelineEvent)); }
+  timeline(): AuditTimelineEvent[] { return this.access.hasCapability('EVENTS_READ') ? this.activity().map(venueActivityTimeline) : []; }
   photoUrl(photo: VenuePhoto): string { return this.photoSources()[photo.id] || ''; }
   private loadPhotoPreviews(photos: VenuePhoto[]): void { const generation = ++this.previewGeneration; photos.filter(photo => photo.is_active).forEach(photo => { if (this.photoSources()[photo.id]) return; const controller = new AbortController(); this.previewControllers.set(photo.id, controller); this.media.load$(this.service.photoAccessUrl(this.id, photo.id), this.service.photoPreviewUrl(this.id, photo.id), controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: bytes => { if (generation !== this.previewGeneration || !this.canOpsRead()) return; const url = URL.createObjectURL(new Blob([bytes], { type: photo.mime_type || 'image/jpeg' })); this.photoSources.update(values => ({ ...values, [photo.id]: url })); }, error: () => undefined }); }); }
   private clearProtectedPhotos(): void { this.previewGeneration++; this.previewControllers.forEach(controller => controller.abort()); this.previewControllers.clear(); Object.values(this.photoSources()).forEach(url => URL.revokeObjectURL(url)); this.photoSources.set({}); this.photos.set([]); this.rates.set([]); }

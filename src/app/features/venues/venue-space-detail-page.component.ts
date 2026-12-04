@@ -13,6 +13,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { VenueOperationsEditorComponent } from './venue-operations-editor.component';
 import { VenueSpaceWriteDrawerComponent } from './venue-space-write-drawer.component';
+import { venueActivityTimeline } from './venue-activity-presentation';
 
 type SpaceDetailTab = 'overview' | 'facilities' | 'rates' | 'photos' | 'activity';
 
@@ -32,5 +33,5 @@ export class VenueSpaceDetailPageComponent implements OnDestroy {
   private loadPhotoPreviews(photos: VenuePhoto[]): void { const generation = ++this.previewGeneration; photos.filter(photo => photo.is_active).forEach(photo => { if (this.photoSources()[photo.id]) return; const controller = new AbortController(); this.previewControllers.set(photo.id, controller); this.media.load$(this.service.spacePhotoAccessUrl(this.venueId, this.spaceId, photo.id), this.service.spacePhotoPreviewUrl(this.venueId, this.spaceId, photo.id), controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: bytes => { this.previewControllers.delete(photo.id); if (generation !== this.previewGeneration || controller.signal.aborted || !this.canOpsRead()) return; const url = URL.createObjectURL(new Blob([bytes], { type: photo.mime_type || 'image/jpeg' })); this.photoSources.update(values => ({ ...values, [photo.id]: url })); }, error: () => { this.previewControllers.delete(photo.id); } }); }); }
   private clearProtectedPhotos(): void { this.previewGeneration++; this.previewControllers.forEach(controller => controller.abort()); this.previewControllers.clear(); Object.values(this.photoSources()).forEach(url => URL.revokeObjectURL(url)); this.photoSources.set({}); this.photos.set([]); }
   ngOnDestroy(): void { this.clearProtectedPhotos(); }
-  timeline(): AuditTimelineEvent[] { return this.activity().map(item => ({ id: item.id, event_type: item.metadata?.operation || item.action, title: item.metadata?.operation || item.action, occurred_at: item.occurred_at, actor: item.actor_id ? `Staff ${item.actor_id}` : 'Staff', outcome: item.metadata?.outcome || null, reason: item.metadata?.reason_provided ? 'Reason recorded' : null, changes: Object.keys(item.changes || {}).map(label => ({ label })) } as AuditTimelineEvent)); }
+  timeline(): AuditTimelineEvent[] { return this.access.hasCapability('EVENTS_READ') ? this.activity().map(venueActivityTimeline) : []; }
 }

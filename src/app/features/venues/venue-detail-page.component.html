@@ -10,7 +10,7 @@
     @if (activeTab() === 'rates') { <app-venue-operations-editor [venueId]="id" activeTab="rates" /> }
     @if (activeTab() === 'contacts') { <app-venue-operations-editor [venueId]="id" activeTab="contacts" /> }
     @if (activeTab() === 'photos') { <app-venue-operations-editor [venueId]="id" activeTab="photos" /> }
-    @if (activeTab() === 'activity') { <section class="crm-section-card"><h2>Activity</h2><app-audit-timeline [events]="timeline()" [loaded]="true" emptyMessage="No venue activity recorded." /></section> }
+    @if (activeTab() === 'activity') { <section class="crm-section-card"><h2>Activity</h2><p class="muted">History of changes made to this venue.</p><app-audit-timeline [events]="timeline()" [loaded]="true" emptyMessage="No venue activity recorded." /></section> }
   }
 </section>
 <app-venue-write-drawer *ngIf="editOpen()" (closed)="editOpen.set(false)" (saved)="venueSaved()" /><app-venue-space-write-drawer *ngIf="addSpaceOpen()" [venueId]="id" (closed)="addSpaceOpen.set(false)" (saved)="spaceSaved()" /><app-confirmation-dialog [open]="lifecycleDialog()" [title]="lifecycleAction() | titlecase" message="Provide a reason for this lifecycle change. Records are never permanently deleted." confirmLabel="Confirm" [busy]="lifecycleBusy()" [requireReason]="true" [reason]="lifecycleReason()" reasonLabel="Reason for lifecycle change" (reasonChanged)="updateLifecycleReason($event)" (confirmed)="confirmLifecycle()" (cancelled)="cancelLifecycle()" />

@@ -8,7 +8,7 @@
     @if (activeTab() === 'facilities') { <app-venue-operations-editor [venueId]="venueId" [spaceId]="spaceId" [venueLifecycleState]="parentLifecycle()" [spaceLifecycleState]="item.lifecycle_state" activeTab="facilities" /> }
     @if (activeTab() === 'rates') { <app-venue-operations-editor [venueId]="venueId" [spaceId]="spaceId" [venueLifecycleState]="parentLifecycle()" [spaceLifecycleState]="item.lifecycle_state" activeTab="rates" /> }
     @if (activeTab() === 'photos') { <app-venue-operations-editor [venueId]="venueId" [spaceId]="spaceId" [venueLifecycleState]="parentLifecycle()" [spaceLifecycleState]="item.lifecycle_state" activeTab="photos" /> }
-    @if (activeTab() === 'activity') { <section class="crm-section-card"><h2>Activity</h2><app-audit-timeline [events]="timeline()" [loaded]="true" emptyMessage="No space activity recorded." /></section> }
+    @if (activeTab() === 'activity') { <section class="crm-section-card"><h2>Activity</h2><p class="muted">History of changes made to this space.</p><app-audit-timeline [events]="timeline()" [loaded]="true" emptyMessage="No space activity recorded." /></section> }
   }
 </section>
 <app-venue-space-write-drawer *ngIf="editOpen()" [venueId]="venueId" [spaceId]="spaceId" (closed)="editOpen.set(false)" (saved)="spaceSaved()" /><app-confirmation-dialog [open]="lifecycleDialog()" [title]="lifecycleAction() | titlecase" message="Provide a reason for this lifecycle change. Records are never permanently deleted." confirmLabel="Confirm" [busy]="lifecycleBusy()" [requireReason]="true" [reason]="lifecycleReason()" reasonLabel="Reason for lifecycle change" (reasonChanged)="updateLifecycleReason($event)" (confirmed)="confirmLifecycle()" (cancelled)="lifecycleDialog.set(false)" />
