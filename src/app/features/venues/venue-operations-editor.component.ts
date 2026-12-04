@@ -111,7 +111,8 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly bulkFacilityIds = signal<readonly number[]>([]);
   readonly bulkFacilityImpact = signal<{ requested_count: number; existing_active_count: number; removed_assignment_count: number; new_assignment_count: number; impact_token: string } | null>(null);
   readonly bulkFacilityReason = signal('');
-  readonly bulkFacilityConfirmOpen = signal(false);
+  readonly bulkFacilityError = signal<string | null>(null);
+  readonly bulkFacilityPhase = signal<'preparing' | 'adding' | 'restoring' | null>(null);
 
   private readonly previewControllers = new Map<string, AbortController>();
   private previewGeneration = 0;
@@ -126,7 +127,8 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
       if (!this.canOpsManage()) {
         this.confirmAction.set(null);
         this.facilitySelectionOpen.set(false);
-        this.bulkFacilityConfirmOpen.set(false);
+        if (this.bulkFacilityPhase() !== null) this.busy.set(false);
+        this.bulkFacilityPhase.set(null);
         this.bulkFacilityImpact.set(null);
         this.bulkFacilityIds.set([]);
         this.layoutDrawerOpen.set(false);
@@ -182,22 +184,61 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   toggleRemovedLayouts(): void { if (!this.canOpsManage()) return; this.showRemovedLayouts.update(value => !value); this.refresh(); }
 
   openFacilitySelection(): void { if (this.canOpsManage()) this.facilitySelectionOpen.set(true); }
-  closeFacilitySelection(): void { if (!this.bulkFacilityConfirmOpen()) this.facilitySelectionOpen.set(false); }
+  closeFacilitySelection(): void { this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityIds.set([]); this.bulkFacilityReason.set(''); this.bulkFacilityError.set(null); this.facilitySelectionOpen.set(false); }
   facilityCreated(facility: CatalogueFacility): void { this.catalogueFacilities.update(values => [...values.filter(item => item.id !== facility.id), facility]); }
   submitFacilitySelection(ids: readonly number[]): void {
     if (!this.canOpsManage() || this.busy() || !ids.length) return;
     this.bulkFacilityIds.set(ids);
     this.bulkFacilityReason.set('');
+    this.bulkFacilityError.set(null);
+    this.bulkFacilityPhase.set('preparing');
     this.busy.set(true);
     this.service.bulkFacilityImpact(this.venueId(), ids, this.spaceId() ?? undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: impact => { if (!this.canOpsManage()) return; this.bulkFacilityImpact.set(impact); this.bulkFacilityConfirmOpen.set(true); this.busy.set(false); },
+      next: impact => {
+        if (!impact || typeof impact.impact_token !== 'string' || !Number.isFinite(impact.removed_assignment_count)) {
+          this.busy.set(false);
+          this.bulkFacilityPhase.set(null);
+          this.bulkFacilityError.set('The facility assignment preview was invalid. Review the selection and try again.');
+          return;
+        }
+        if (!this.canOpsManage()) { this.busy.set(false); this.bulkFacilityPhase.set(null); return; }
+        this.bulkFacilityImpact.set(impact.removed_assignment_count ? impact : null);
+        this.busy.set(false);
+        if (impact.removed_assignment_count) {
+          this.bulkFacilityPhase.set(null);
+        } else {
+          this.bulkFacilityPhase.set('adding');
+          this.submitBulkFacilityAssignment(impact, false);
+        }
+      },
       error: error => {
         this.busy.set(false);
-        this.message.set(this.validationMessage(error));
+        this.bulkFacilityPhase.set(null);
+        this.bulkFacilityError.set(this.validationMessage(error));
         if (error?.error && typeof error.error === 'object' && 'impact_token' in error.error) {
-          this.bulkFacilityConfirmOpen.set(false);
           this.bulkFacilityImpact.set(null);
-          this.message.set('The facility assignment changed while you were reviewing it. Review the selection and try again.');
+          this.bulkFacilityError.set('The facility assignment changed while you were reviewing it. Review the selection and try again.');
+        }
+      },
+    });
+  }
+  private submitBulkFacilityAssignment(impact: { impact_token: string; removed_assignment_count: number }, reactivate: boolean, reason?: string): void {
+    const ids = this.bulkFacilityIds();
+    if (!ids.length || !this.canOpsManage() || this.busy()) return;
+    this.bulkFacilityPhase.set(reactivate ? 'restoring' : 'adding');
+    this.busy.set(true);
+    this.service.bulkAssignFacilities(this.venueId(), ids, { spaceId: this.spaceId() ?? undefined, reactivate, ...(reason ? { reason, confirm: true } : {}), impact_token: impact.impact_token }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (!this.canOpsManage()) { this.busy.set(false); this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityIds.set([]); this.bulkFacilityReason.set(''); this.facilitySelectionOpen.set(false); return; }
+        this.busy.set(false); this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityIds.set([]); this.bulkFacilityReason.set(''); this.bulkFacilityError.set(null); this.facilitySelectionOpen.set(false); this.toast.success('Facilities updated'); this.refresh();
+      },
+      error: error => {
+        this.busy.set(false);
+        this.bulkFacilityPhase.set(null);
+        this.bulkFacilityError.set(this.validationMessage(error));
+        if (error?.error && typeof error.error === 'object' && 'impact_token' in error.error) {
+          this.bulkFacilityImpact.set(null);
+          this.bulkFacilityError.set('The facility assignment changed while you were reviewing it. Review the selection and try again.');
         }
       },
     });
@@ -205,22 +246,11 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   confirmBulkFacilities(): void {
     const impact = this.bulkFacilityImpact(); const ids = this.bulkFacilityIds();
     if (!impact || !ids.length || !this.canOpsManage() || !this.bulkFacilityReason().trim() || this.busy()) return;
-    this.busy.set(true);
-    this.service.bulkAssignFacilities(this.venueId(), ids, { spaceId: this.spaceId() ?? undefined, reactivate: this.facilities().some(item => !item.is_active && ids.includes(item.facility)), reason: this.bulkFacilityReason().trim(), confirm: true, impact_token: impact.impact_token }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.busy.set(false); this.bulkFacilityConfirmOpen.set(false); this.bulkFacilityImpact.set(null); this.bulkFacilityIds.set([]); this.facilitySelectionOpen.set(false); this.toast.success('Facilities updated'); this.refresh(); },
-      error: error => {
-        this.busy.set(false);
-        this.message.set(this.validationMessage(error));
-        if (error?.error && typeof error.error === 'object' && 'impact_token' in error.error) {
-          this.bulkFacilityConfirmOpen.set(false);
-          this.bulkFacilityImpact.set(null);
-          this.message.set('The facility assignment changed while you were reviewing it. Review the selection and try again.');
-        }
-      },
-    });
+    this.bulkFacilityError.set(null);
+    this.bulkFacilityPhase.set('restoring');
+    this.submitBulkFacilityAssignment(impact, true, this.bulkFacilityReason().trim());
   }
-  cancelBulkFacilities(): void { if (!this.busy()) { this.bulkFacilityConfirmOpen.set(false); this.bulkFacilityImpact.set(null); } }
-  bulkFacilitySummary(): string { const impact = this.bulkFacilityImpact(); if (!impact) return 'Review this atomic facility update.'; return `${impact.new_assignment_count} new assignment${impact.new_assignment_count === 1 ? '' : 's'} and ${impact.removed_assignment_count} removed assignment${impact.removed_assignment_count === 1 ? '' : 's'} will be processed together.`; }
+  cancelBulkFacilities(): void { if (!this.busy()) { this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityReason.set(''); this.bulkFacilityError.set(null); } }
   layoutEditing(): Layout | null { const id = this.editingLayoutId(); return id === null ? null : this.layouts().find(item => item.id === id) || null; }
   layoutCreated(layout: LayoutType): void { this.layoutTypes.update(values => [...values.filter(item => item.public_id !== layout.public_id), layout]); }
   saveLayoutSelection(value: { layoutCode: string; capacity: number; reactivation: boolean }): void {
@@ -289,7 +319,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   retryPhoto(photo: VenuePhoto): void { this.loadPhotoPreviews([photo]); }
   loadPhotoPreviews(photos: VenuePhoto[]): void { const generation = ++this.previewGeneration; photos.filter(photo => photo.is_active).forEach(photo => { const key = this.photoKey(photo); if (this.photoSources()[key]) return; this.previewControllers.get(key)?.abort(); const controller = new AbortController(); this.previewControllers.set(key, controller); const accessUrl = this.spaceId() === null ? this.service.photoAccessUrl(this.venueId(), photo.id) : this.service.spacePhotoAccessUrl(this.venueId(), this.spaceId()!, photo.id); const previewUrl = this.spaceId() === null ? this.service.photoPreviewUrl(this.venueId(), photo.id) : this.service.spacePhotoPreviewUrl(this.venueId(), this.spaceId()!, photo.id); this.media.load$(accessUrl, previewUrl, controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: bytes => { if (generation !== this.previewGeneration || !this.canOpsRead()) return; const url = URL.createObjectURL(new Blob([bytes], { type: photo.mime_type || 'image/jpeg' })); this.photoSources.update(values => ({ ...values, [key]: url })); }, error: () => { if (generation === this.previewGeneration && !controller.signal.aborted) this.message.set('One or more photograph previews could not be loaded.'); } }); }); }
   private clearPhotoSources(): void { this.previewGeneration++; this.previewControllers.forEach(controller => controller.abort()); this.previewControllers.clear(); Object.values(this.photoSources()).forEach(url => URL.revokeObjectURL(url)); this.photoSources.set({}); }
-  private clearProtectedState(): void { this.clearPhotoSources(); this.layouts.set([]); this.facilities.set([]); this.catalogueFacilities.set([]); this.facilityCategories.set([]); this.layoutTypes.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); this.facilitySelectionOpen.set(false); this.bulkFacilityConfirmOpen.set(false); this.bulkFacilityImpact.set(null); }
+  private clearProtectedState(): void { this.clearPhotoSources(); this.layouts.set([]); this.facilities.set([]); this.catalogueFacilities.set([]); this.facilityCategories.set([]); this.layoutTypes.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); this.facilitySelectionOpen.set(false); this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityError.set(null); }
   private mutate(request: Observable<any>, success: string, after?: () => void, requiresOpsManage = true): void { if (requiresOpsManage ? !this.canOpsManage() : !this.canContactManage()) return; this.busy.set(true); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); after?.(); this.toast.success(success); this.refresh(); }, error: () => { this.busy.set(false); this.message.set('The requested operation could not be completed.'); this.toast.error('Operation failed'); } }); }
   private validationMessage(error: { error?: unknown }): string { const body = error?.error; if (body && typeof body === 'object') { const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string'); if (values.length) return values.join(' '); } return 'The requested operation could not be completed.'; }
   ngOnDestroy(): void { this.clearProtectedState(); }

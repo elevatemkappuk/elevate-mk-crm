@@ -8,6 +8,9 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
+export interface FacilityAssignmentImpactReview {
+  removed_assignment_count: number;
+}
 
 @Component({
   selector: 'app-facility-assignment-drawer',
@@ -21,10 +24,18 @@ export class FacilityAssignmentDrawerComponent {
   readonly categories = input<readonly FacilityCategory[]>([]);
   readonly canManage = input(false);
   readonly canCatalogueManage = input(false);
+  readonly owner = input<'venue' | 'space'>('venue');
+  readonly impactReview = input<FacilityAssignmentImpactReview | null>(null);
+  readonly impactReviewReason = input('');
+  readonly impactReviewError = input<string | null>(null);
+  readonly assignmentPhase = input<'preparing' | 'adding' | 'restoring' | null>(null);
   readonly busy = input(false);
   readonly closed = output<void>();
   readonly submitted = output<readonly number[]>();
   readonly catalogueCreated = output<FacilityDefinition>();
+  readonly impactReviewReasonChanged = output<string>();
+  readonly impactReviewConfirmed = output<void>();
+  readonly impactReviewCancelled = output<void>();
 
   private readonly catalogue = inject(CatalogueService);
   private readonly toast = inject(ToastService);
@@ -59,6 +70,10 @@ export class FacilityAssignmentDrawerComponent {
   }
 
   isSelected(id: number): boolean { return this.selected().has(id); }
+  clearSearch(): void { this.search.set(''); }
+  clearSelection(): void { this.selected.set(new Set()); this.error.set(null); }
+  submitLabel(): string { const count = this.selectedCount(); return count === 0 ? 'Add facilities' : count === 1 ? 'Add 1 facility' : `Add ${count} facilities`; }
+  noResultsMessage(): string { return this.search().trim() ? 'No facilities match your search.' : 'No eligible facilities are available. Active facilities in inactive categories remain available.'; }
 
   toggle(id: number): void {
     const facility = this.facilities().find(item => item.id === id);

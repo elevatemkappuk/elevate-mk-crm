@@ -41,4 +41,26 @@ describe('FacilityAssignmentDrawerComponent', () => {
     fixture.componentInstance.search.set('projector');
     expect([...fixture.componentInstance.selected()]).toEqual([2]);
   });
+
+  it('provides dynamic assignment labels and clears selection/search state', () => {
+    expect(fixture.componentInstance.submitLabel()).toBe('Add facilities');
+    fixture.componentInstance.toggle(2);
+    expect(fixture.componentInstance.submitLabel()).toBe('Add 1 facility');
+    fixture.componentInstance.search.set('screen');
+    fixture.componentInstance.clearSearch();
+    fixture.componentInstance.clearSelection();
+    expect(fixture.componentInstance.search()).toBe('');
+    expect(fixture.componentInstance.selectedCount()).toBe(0);
+    expect(fixture.componentInstance.submitLabel()).toBe('Add facilities');
+  });
+
+  it('distinguishes preview preparation from the assignment mutation', () => {
+    fixture.componentRef.setInput('assignmentPhase', 'preparing');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Preparing...');
+
+    fixture.componentRef.setInput('assignmentPhase', 'adding');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Adding...');
+  });
 });

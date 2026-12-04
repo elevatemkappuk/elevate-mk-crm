@@ -10,12 +10,16 @@ import { VenueOperationsEditorComponent } from './venue-operations-editor.compon
 
 describe('VenueOperationsEditorComponent', () => {
   let fixture: ComponentFixture<VenueOperationsEditorComponent>;
+  let impactCalls = 0;
+  let assignmentCalls = 0;
   beforeEach(() => {
+    impactCalls = 0;
+    assignmentCalls = 0;
     TestBed.configureTestingModule({
       imports: [VenueOperationsEditorComponent],
       providers: [
         { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => true } },
-        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]) } },
+        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
         { provide: CatalogueService, useValue: { categories: () => of([]), facilities: () => of([]), layouts: () => of([]) } },
         { provide: ProtectedMediaService, useValue: {} },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
@@ -63,5 +67,15 @@ describe('VenueOperationsEditorComponent', () => {
     expect(layoutActions[1].getAttribute('title')).toBe('Remove layout theatre');
     expect(facilityActions[0].classList.contains('icon-button--primary')).toBe(true);
     expect(facilityActions[0].getAttribute('aria-label')).toBe('Edit facility notes for Facility #3');
+  });
+
+  it('dispatches one ordinary assignment after a successful impact preview', () => {
+    fixture.componentInstance.facilitySelectionOpen.set(true);
+    fixture.componentInstance.submitFacilitySelection([2]);
+
+    expect(impactCalls).toBe(1);
+    expect(assignmentCalls).toBe(1);
+    expect(fixture.componentInstance.bulkFacilityPhase()).toBeNull();
+    expect(fixture.componentInstance.facilitySelectionOpen()).toBe(false);
   });
 });
