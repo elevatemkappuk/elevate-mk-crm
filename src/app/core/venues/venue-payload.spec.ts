@@ -27,4 +27,8 @@ describe('venue payload construction', () => {
     const value = buildSpacePayload({ name: 'Room', code: '', floor: '', room_number: '', maximum_capacity: null, description: '', accessibility_information: '', arrival_instructions: '', restricted_arrival_instructions: 'private', internal_notes: 'internal' }, false, false);
     expect(value).toMatchObject({ code: '', description: '', maximum_capacity: null }); expect(value).not.toHaveProperty('restricted_arrival_instructions'); expect(value).not.toHaveProperty('internal_notes');
   });
+  it('preserves supported optional Space creation fields and nullable capacity semantics', () => {
+    const value = buildSpacePayload({ name: 'Meeting room', code: '', floor: 'Ground floor', room_number: '', maximum_capacity: null, description: 'Flexible room', accessibility_information: '', arrival_instructions: '', restricted_arrival_instructions: '', internal_notes: '' }, false, false);
+    expect(value).toMatchObject({ name: 'Meeting room', floor: 'Ground floor', description: 'Flexible room', maximum_capacity: null });
+  });
 });

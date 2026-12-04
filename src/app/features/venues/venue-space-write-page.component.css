@@ -1,1 +1,1 @@
-.editor { display:grid; gap:var(--crm-space-4); max-width:40rem; }.editor label { display:grid; gap:var(--crm-space-2); } textarea { min-height:7rem; resize:vertical; }
+.editor { display:grid; gap:var(--crm-space-4); max-width:40rem; }.editor label { display:grid; gap:var(--crm-space-2); }.crm-optional { color:var(--crm-text-muted); font-size:var(--crm-font-sm); font-weight:var(--crm-weight-regular); }.crm-help { margin:0; color:var(--crm-text-secondary); line-height:var(--crm-leading); } textarea { min-height:7rem; resize:vertical; }
