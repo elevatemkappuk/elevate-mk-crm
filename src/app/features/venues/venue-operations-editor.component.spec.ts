@@ -78,4 +78,26 @@ describe('VenueOperationsEditorComponent', () => {
     expect(fixture.componentInstance.bulkFacilityPhase()).toBeNull();
     expect(fixture.componentInstance.facilitySelectionOpen()).toBe(false);
   });
+
+  it('uses contextual destructive confirmation content for layout removal', () => {
+    fixture.componentInstance.confirmAction.set({ kind: 'layout', id: 4, label: 'Standing reception' });
+
+    expect(fixture.componentInstance.confirmTitle()).toBe('Remove layout?');
+    expect(fixture.componentInstance.confirmActionLabel()).toBe('Remove layout');
+    expect(fixture.componentInstance.confirmVariant()).toBe('destructive');
+    expect(fixture.componentInstance.confirmActionIconPath()).toContain('M4 7h16');
+    expect(fixture.componentInstance.displayConfirmMessage()).toContain('remove “Standing reception” from this venue?');
+    expect(fixture.componentInstance.displayConfirmMessage()).toContain('You can restore this layout later if needed.');
+  });
+
+  it('uses contextual destructive confirmation content for facility removal in a Space', () => {
+    fixture.componentRef.setInput('spaceId', 12);
+    fixture.componentInstance.confirmAction.set({ kind: 'facility', id: 9, label: 'Wi-Fi', active: true });
+
+    expect(fixture.componentInstance.confirmTitle()).toBe('Remove facility?');
+    expect(fixture.componentInstance.confirmActionLabel()).toBe('Remove facility');
+    expect(fixture.componentInstance.confirmVariant()).toBe('destructive');
+    expect(fixture.componentInstance.displayConfirmMessage()).toContain('remove “Wi-Fi” from this space?');
+    expect(fixture.componentInstance.displayConfirmMessage()).toContain('You can restore this facility later if needed.');
+  });
 });
