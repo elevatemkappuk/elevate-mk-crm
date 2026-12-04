@@ -19,10 +19,10 @@ Shared event-location editing, snapshot refresh and recovery workflows remain ou
 ## Detail workspace
 
 Venue detail uses a URL-backed tab workspace at `/venues/:id?tab=...` with Overview,
-Spaces, Facilities, Hire rates, Contacts, Photos and Activity tabs. Protected tabs
+Spaces, Capacity & facilities, Hire rates, Contacts, Photos and Activity tabs. Protected tabs
 are omitted when the operator lacks the corresponding read capability. Space detail
 uses the same pattern at `/venues/:venueId/spaces/:spaceId?tab=...` with Overview,
-Facilities, Hire rates, Photos and Activity; parent Venue location is displayed as
+Capacity & facilities, Hire rates, Photos and Activity; parent Venue location is displayed as
 inherited context and is not editable from the Space workspace.
 
 Overview cards use the current Venue serializer contract, including `directions`

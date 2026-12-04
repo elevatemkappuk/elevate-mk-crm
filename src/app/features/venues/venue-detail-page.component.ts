@@ -23,7 +23,7 @@ export class VenueDetailPageComponent implements OnDestroy {
   readonly venue = signal<Venue | null>(null); readonly spaces = signal<VenueSpace[]>([]); readonly layouts = signal<VenueLayoutCapacity[]>([]); readonly rates = signal<VenueHireRate[]>([]); readonly contacts = signal<VenueContact[]>([]); readonly photos = signal<VenuePhoto[]>([]); readonly photoSources = signal<Record<number, string>>({}); readonly associations = signal<VenueAssociation | null>(null); readonly activity = signal<VenueActivity[]>([]); readonly dependencies = signal<VenueDependencies | null>(null); readonly loading = signal(true); readonly error = signal<string | null>(null); readonly lifecycleDialog = signal(false); readonly lifecycleAction = signal<'archive' | 'restore' | 'deactivate' | 'reactivate'>('deactivate'); readonly lifecycleReason = signal(''); readonly lifecycleBusy = signal(false); readonly editOpen = signal(false); readonly addSpaceOpen = signal(false); private readonly previewControllers = new Map<number, AbortController>(); private previewGeneration = 0;
   readonly activeTab = signal<VenueDetailTab>('overview');
   readonly tabs: Array<{ id: VenueDetailTab; label: string }> = [
-    { id: 'overview', label: 'Overview' }, { id: 'spaces', label: 'Spaces' }, { id: 'facilities', label: 'Facilities' },
+    { id: 'overview', label: 'Overview' }, { id: 'spaces', label: 'Spaces' }, { id: 'facilities', label: 'Capacity & facilities' },
     { id: 'rates', label: 'Hire rates' }, { id: 'contacts', label: 'Contacts' }, { id: 'photos', label: 'Photos' }, { id: 'activity', label: 'Activity' },
   ];
   venueSaved(): void { this.editOpen.set(false); this.load(); }
