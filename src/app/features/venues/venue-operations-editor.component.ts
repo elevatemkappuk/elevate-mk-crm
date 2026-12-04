@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, input, OnDestroy, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -28,7 +28,7 @@ type ConfirmAction =
   templateUrl: './venue-operations-editor.component.html',
   styleUrl: './venue-operations-editor.component.css',
 })
-export class VenueOperationsEditorComponent implements OnDestroy {
+export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly venueId = input.required<number>();
   readonly spaceId = input<number | null>(null);
   readonly venueLifecycleState = input<LifecycleState>('ACTIVE');
@@ -91,7 +91,9 @@ export class VenueOperationsEditorComponent implements OnDestroy {
   private readonly previewControllers = new Map<string, AbortController>();
   private previewGeneration = 0;
 
-  constructor() {
+  constructor() {}
+
+  ngOnInit(): void {
     effect(() => {
       const ready = this.access.status() === 'ready' && this.canOpsRead();
       if (!ready && (this.layouts().length || this.facilities().length || this.definitions().length || this.rates().length || this.contacts().length || this.photos().length || Object.keys(this.photoSources()).length)) this.clearProtectedState();
