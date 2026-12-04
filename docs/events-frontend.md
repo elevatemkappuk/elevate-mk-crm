@@ -125,6 +125,26 @@ Deployment compatibility requires CRM support for these codes before the API
 begins returning them to deployed clients. Existing API responses without the
 codes remain supported, and no API, Community, or Mobile files were modified.
 
+### Venue and Space operational controls
+
+**Implemented / source-inspected; automated specs and browser UAT remain
+unexecuted.** `VenueOperationsEditorComponent` is shared by Venue and Space
+detail workflows. It provides authorized controls for custom layouts and
+positive capacities, facility-definition create/edit/deactivate/reactivate,
+Venue and Space facility assignment and notes, indicative hire rates with
+independent charging basis, amount, currency, unit and conditions, protected
+photograph metadata/cover/lifecycle management, and Venue contacts with role,
+email, telephone, notes and primary designation. Space contacts are not
+exposed because contacts belong to the parent Venue.
+
+The editor uses the existing `VenueService` nested routes for Venue and Space
+operations, `ConfirmationDialogComponent` for destructive state changes,
+`ProtectedMediaService` for photograph previews, and runtime capability and
+lifecycle checks immediately before mutation dispatch. Active definitions are
+the only assignable definitions; inactive records remain visible for authorized
+maintenance. Backend validation remains authoritative for capacity, currency,
+primary-contact conflicts, ownership and lifecycle integrity.
+
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
 
