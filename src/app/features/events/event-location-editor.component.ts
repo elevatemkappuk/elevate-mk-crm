@@ -91,7 +91,7 @@ export class EventLocationEditorComponent {
     if (this.disabled() || this.loading()) return;
     const details = { ...this.details() } as LocationDetails;
     if (!this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) delete details.restricted_arrival_instructions;
-    const submittedDetails = Object.values(details).some(value => value !== '' && value !== null && value !== undefined) ? details : null;
+    const submittedDetails = Object.values(details).some(value => value !== '' && value !== null && value !== undefined) ? details : {};
     this.validationError.set(null);
     const next: EventLocationEditorValue = { location_source: this.source(), venue: this.isOnline() ? null : this.venueId(), venue_space: this.isOnline() ? null : this.spaceId(), location_name: this.locationName().trim(), location_details: submittedDetails, online_platform: this.isOnline() ? this.onlinePlatform().trim() : '', online_join_url: this.isOnline() ? this.onlineJoinUrl().trim() : '', online_access_instructions: this.isOnline() ? this.onlineInstructions().trim() : '' };
     this.valueChange.emit(next);

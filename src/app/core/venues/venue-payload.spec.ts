@@ -1,0 +1,23 @@
+import { buildSpacePayload, buildVenueDuplicatePayload, buildVenuePayload } from './venue-payload';
+
+const venue = (overrides: Partial<Parameters<typeof buildVenuePayload>[0]> = {}) => ({
+  name: 'Hall', address_line_1: '1 Main Street', address_line_2: '', town: 'Milton Keynes', postcode: 'MK1 1AA', country_code: 'GB',
+  latitude: '', longitude: '', official_website: '', directions: '', parking: '', accessibility_information: '', restricted_arrival_instructions: '', internal_notes: '', maximum_capacity: null, ...overrides,
+});
+
+describe('venue payload construction', () => {
+  it('uses empty strings for optional non-nullable Venue text and null for empty numeric fields', () => {
+    expect(buildVenuePayload(venue(), false, false)).toMatchObject({ address_line_2: '', directions: '', official_website: '', latitude: null, longitude: null, maximum_capacity: null });
+  });
+  it('preserves explicit clearing and omits unauthorized protected fields', () => {
+    const value = buildVenuePayload(venue({ directions: '', parking: '', internal_notes: '', restricted_arrival_instructions: '' }), false, false);
+    expect(value.directions).toBe(''); expect(value).not.toHaveProperty('parking'); expect(value).not.toHaveProperty('internal_notes'); expect(value).not.toHaveProperty('restricted_arrival_instructions');
+  });
+  it('limits duplicate detection to its supported fields', () => {
+    expect(buildVenueDuplicatePayload(buildVenuePayload(venue(), true, true), null)).toEqual({ name: 'Hall', address_line_1: '1 Main Street', address_line_2: '', town: 'Milton Keynes', postcode: 'MK1 1AA', exclude_id: null });
+  });
+  it('keeps Space optional text non-null and omits protected values without capability', () => {
+    const value = buildSpacePayload({ name: 'Room', code: '', floor: '', room_number: '', maximum_capacity: null, description: '', accessibility_information: '', arrival_instructions: '', restricted_arrival_instructions: 'private', internal_notes: 'internal' }, false, false);
+    expect(value).toMatchObject({ code: '', description: '', maximum_capacity: null }); expect(value).not.toHaveProperty('restricted_arrival_instructions'); expect(value).not.toHaveProperty('internal_notes');
+  });
+});

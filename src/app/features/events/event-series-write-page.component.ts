@@ -57,7 +57,7 @@ export class EventSeriesWritePageComponent {
     const raw = this.form.getRawValue();
     let details = null;
     try { details = raw.location_details.trim() ? JSON.parse(raw.location_details) : null; } catch { details = null; }
-    return { location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: '', location_details: details, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
+    return { location_source: raw.location_source, venue: raw.venue, venue_space: raw.venue_space, location_name: '', location_details: details ?? {}, online_platform: raw.online_platform, online_join_url: raw.online_join_url, online_access_instructions: raw.online_access_instructions };
   }
   applyLocationEditor(value: EventLocationEditorValue): void { this.form.patchValue({ location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions }); }
   setLocationSource(value: LocationSource | null): void { this.form.controls.location_source.setValue(value); }
