@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -9,15 +9,17 @@ import { EventDirectoryQuery, EventOrdering, EventPageSize, EventRecord, EventSt
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { EventWriteDrawerComponent } from './event-write-drawer.component';
 
 @Component({
   selector: 'app-events-page',
-  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent, EventWriteDrawerComponent],
   templateUrl: './events-page.component.html',
   styleUrl: './events-page.component.css',
 })
 export class EventsPageComponent {
   private readonly service = inject(EventsService);
+  private readonly router = inject(Router);
   readonly access = inject(StaffAccessService);
   private readonly destroyRef = inject(DestroyRef);
   readonly response = signal<PaginatedEvents | null>(null);
@@ -31,6 +33,7 @@ export class EventsPageComponent {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly filtersOpen = signal(false);
+  readonly createOpen = signal(false);
   private requestVersion = 0;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
@@ -79,6 +82,9 @@ export class EventsPageComponent {
   }
 
   hasActiveFilters(): boolean { return this.activeFilterCount() > 0; }
+  openCreate(): void { if (this.canCreate()) this.createOpen.set(true); }
+  closeCreate(): void { this.createOpen.set(false); }
+  created(event: EventRecord): void { this.createOpen.set(false); this.load(); void this.router.navigate(['/events', event.id]); }
 
   statusLabel(status: EventStatus): string {
     return { SCHEDULED: 'Scheduled', POSTPONED: 'Postponed', COMPLETED: 'Completed', CANCELLED: 'Cancelled' }[status];

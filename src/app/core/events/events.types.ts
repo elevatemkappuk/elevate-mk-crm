@@ -74,8 +74,8 @@ export interface EventWriteRequest {
   end_at?: string | null;
   timezone: string;
   location_name?: string;
-  format: 'IN_PERSON' | 'ONLINE';
-  visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
+  format?: 'IN_PERSON' | 'ONLINE';
+  visibility?: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
   venue?: number | null;
   venue_space?: number | null;
   location_source?: LocationSource | null;

@@ -4,7 +4,7 @@
       <h1 class="crm-page-heading__title">Events</h1>
       <p class="crm-page-heading__description">Create, schedule and manage your events.</p>
     </div>
-    @if (canCreate()) { <a class="crm-button crm-button--brand" routerLink="/events/new">Create event</a> }
+    @if (canCreate()) { <button class="crm-button crm-button--brand" type="button" (click)="openCreate()">Create event</button> }
   </header>
 
   <section class="filters crm-filter-panel" aria-label="Event directory filters">
@@ -63,3 +63,4 @@
     <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clear()">Clear filters</button><button class="crm-button crm-button--secondary" type="button" (click)="filtersOpen.set(false)">Done</button></div>
   </app-crm-drawer>
 }
+@if (createOpen()) { <app-event-write-drawer (closed)="closeCreate()" (saved)="created($event)" /> }

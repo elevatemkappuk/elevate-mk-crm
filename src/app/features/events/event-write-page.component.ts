@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, HostListener, inject, OnDestroy, signal } from '@angular/core';
+import { Component, DestroyRef, effect, HostListener, inject, input, OnDestroy, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -19,6 +19,7 @@ import { EventLocationEditorComponent, EventLocationEditorValue } from './event-
 
 @Component({
   selector: 'app-event-write-page',
+  standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent, EventLocationEditorComponent],
   templateUrl: './event-write-page.component.html',
   styleUrl: './event-write-page.component.css',
@@ -30,6 +31,9 @@ export class EventWritePageComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   readonly access = inject(StaffAccessService);
+  readonly drawer = input(false);
+  readonly cancelled = output<void>();
+  readonly saved = output<EventRecord>();
   private readonly destroyRef = inject(DestroyRef);
   readonly eventId = Number(this.route.snapshot.paramMap.get('id')) || null;
   readonly event = signal<EventRecord | null>(null);
@@ -147,7 +151,7 @@ export class EventWritePageComponent implements OnDestroy {
   protectUnload(event: BeforeUnloadEvent): void { if (this.hasUnsavedChanges() && !this.saving()) { event.preventDefault(); event.returnValue = ''; } }
 
   hasUnsavedChanges(): boolean { return this.form.dirty || this.createCoverFile() !== null; }
-  cancel(): void { this.requestNavigation('events'); }
+  cancel(): void { if (this.drawer()) { this.cancelled.emit(); return; } this.requestNavigation('events'); }
   requestMediaNavigation(): void { if (this.eventId && this.canReadMedia()) this.requestNavigation('media'); }
   continueEditing(): void { this.discardOpen.set(false); this.pendingNavigation.set(null); }
   confirmDiscard(): void {
@@ -225,16 +229,16 @@ export class EventWritePageComponent implements OnDestroy {
             file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: `${event.name} cover`,
             caption: '', alt_text: '', access_mode: 'STAFF_ONLY',
           }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => { this.saving.set(false); this.clearPendingCover(); this.toast.success('Event created', 'The event details and cover image are saved.'); void this.router.navigate(['/events', event.id]); },
+            next: () => { this.saving.set(false); this.clearPendingCover(); this.toast.success('Event created', 'The event details and cover image are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id]); },
             error: () => {
               this.saving.set(false);
               this.coverError.set('Event details were saved, but the cover image was not uploaded. You can add it from the Media workspace.');
               this.toast.warning('Event saved', 'The event was created, but its cover image was not uploaded. You can add it from the Media workspace.');
-              void this.router.navigate(['/events', event.id], { queryParams: { tab: 'media' } });
+              if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id], { queryParams: { tab: 'media' } });
             },
           });
         } else {
-          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); void this.router.navigate(['/events', event.id]);
+          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id]);
         }
       },
       error: () => { this.saving.set(false); this.error.set('The event could not be saved. Check the details and your permissions.'); },
@@ -274,6 +278,9 @@ export class EventWritePageComponent implements OnDestroy {
   }
 
   private toRequest(raw: ReturnType<typeof this.form.getRawValue>): EventWriteRequest {
+    if (this.drawer() && !this.eventId) {
+      return { name: raw.name.trim(), start_at: raw.start_at, timezone: raw.timezone.trim() };
+    }
     const request: EventWriteRequest = {
       name: raw.name.trim(),
       short_description: raw.short_description.trim(),

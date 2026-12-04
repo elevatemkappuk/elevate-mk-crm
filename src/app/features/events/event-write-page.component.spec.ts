@@ -210,4 +210,17 @@ describe('EventWritePageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Save event details here. Publication status and scheduling remain available');
     expect(fixture.nativeElement.textContent).not.toContain('Update the event draft before publication.');
   });
+
+  it('creates a drawer draft with only the backend minimum fields and hides optional creation controls', () => {
+    routeId = null;
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.componentRef.setInput('drawer', true);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.form.controls.name.setValue('New community event');
+    page.form.controls.start_at.setValue('2030-01-15T10:00');
+    page.submit();
+    expect(service.create).toHaveBeenCalledWith({ name: 'New community event', start_at: '2030-01-15T10:00', timezone: 'Europe/London' });
+    expect(page.drawer()).toBe(true);
+  });
 });
