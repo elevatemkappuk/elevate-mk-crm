@@ -63,7 +63,7 @@ export class EventWritePageComponent implements OnDestroy {
     end_at: [''],
     timezone: ['Europe/London', Validators.required],
     location_name: [''],
-    location_source: [null as LocationSource | null],
+    location_source: ['REUSABLE_VENUE' as LocationSource | null],
     location_details: [''],
     venue_space: [null as number | null],
     format: ['IN_PERSON' as 'IN_PERSON' | 'ONLINE', Validators.required],

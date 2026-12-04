@@ -3,5 +3,4 @@
   <datalist [id]="id() + '-options'">
     @for (country of countries; track country.code) { <option [value]="country.name">{{ country.code }}</option> }
   </datalist>
-  <small class="crm-help" [id]="id() + '-help'">Search by country name or ISO code. The ISO code is submitted.</small>
 }

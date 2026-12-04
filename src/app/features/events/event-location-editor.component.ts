@@ -22,7 +22,7 @@ export interface EventLocationEditorValue {
 
 export interface EventLocationOption { id: number; name: string; town?: string; address_line_1?: string; postcode?: string; country_code?: string; lifecycle_state?: string; }
 
-const emptyValue = (): EventLocationEditorValue => ({ format: 'IN_PERSON', location_source: 'ONE_OFF_STRUCTURED', venue: null, venue_space: null, location_name: '', location_details: null, online_platform: '', online_join_url: '', online_access_instructions: '' });
+const emptyValue = (): EventLocationEditorValue => ({ format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: null, venue_space: null, location_name: '', location_details: null, online_platform: '', online_join_url: '', online_access_instructions: '' });
 
 @Component({
   selector: 'app-event-location-editor',
@@ -67,7 +67,8 @@ export class EventLocationEditorComponent {
       const value = this.value();
       this.format.set(value.format || (value.location_source === 'ONLINE' ? 'ONLINE' : 'IN_PERSON'));
       this.source.set(value.location_source ?? null);
-      this.locationType.set(value.location_source === 'REUSABLE_VENUE' || (value.location_source === null && value.venue !== null) ? 'VENUE' : 'ONE_OFF');
+      const hasPersistedLocation = Boolean(value.location_source || value.venue || value.venue_space || value.location_name.trim() || Object.keys(value.location_details || {}).length);
+      this.locationType.set(value.location_source === 'REUSABLE_VENUE' || (value.location_source === null && (value.venue !== null || !hasPersistedLocation)) ? 'VENUE' : 'ONE_OFF');
       this.venueId.set(value.venue ?? null);
       this.spaceId.set(value.venue_space ?? null);
       this.locationName.set(value.location_name || '');

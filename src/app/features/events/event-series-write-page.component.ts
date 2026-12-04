@@ -44,7 +44,7 @@ export class EventSeriesWritePageComponent {
     generation_until: [''],
     rolling_horizon_days: [180, [Validators.required, Validators.min(1), Validators.max(1095)]],
     format: ['IN_PERSON' as 'IN_PERSON' | 'ONLINE', Validators.required],
-    location_source: [null as LocationSource | null],
+    location_source: ['REUSABLE_VENUE' as LocationSource | null],
     venue: [null as number | null],
     venue_space: [null as number | null],
     location_details: [''],
