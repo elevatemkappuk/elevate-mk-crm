@@ -47,6 +47,7 @@ export class VenueOperationsEditorComponent implements OnDestroy {
   readonly rates = signal<Rate[]>([]);
   readonly contacts = signal<VenueContact[]>([]);
   readonly photos = signal<VenuePhoto[]>([]);
+  readonly showRemovedPhotos = signal(false);
   readonly message = signal<string | null>(null);
   readonly busy = signal(false);
   readonly photoBusy = signal(false);
@@ -116,12 +117,12 @@ export class VenueOperationsEditorComponent implements OnDestroy {
       this.load(this.service.facilities(id), values => this.facilities.set(values), 'Facilities could not be loaded.');
       this.load(this.service.rates(id), values => this.rates.set(values), 'Hire rates could not be loaded.');
       if (this.access.hasCapability('EVENTS_VENUE_CONTACT_READ')) this.load(this.service.contacts(id), values => this.contacts.set(values), 'Venue contacts could not be loaded.');
-      this.load(this.service.photos(id), values => { this.photos.set(values); this.loadPhotoPreviews(values); }, 'Photographs could not be loaded.');
+      this.load(this.service.photos(id, this.showRemovedPhotos() ? 'all' : 'active'), values => { this.photos.set(values); this.loadPhotoPreviews(values); }, 'Photographs could not be loaded.');
     } else {
       this.load(this.service.spaceLayouts(id, space), values => this.layouts.set(values), 'Space layouts could not be loaded.');
       this.load(this.service.spaceFacilities(id, space), values => this.facilities.set(values), 'Space facilities could not be loaded.');
       this.load(this.service.spaceRates(id, space), values => this.rates.set(values), 'Space hire rates could not be loaded.');
-      this.load(this.service.spacePhotos(id, space), values => { this.photos.set(values); this.loadPhotoPreviews(values); }, 'Space photographs could not be loaded.');
+      this.load(this.service.spacePhotos(id, space, this.showRemovedPhotos() ? 'all' : 'active'), values => { this.photos.set(values); this.loadPhotoPreviews(values); }, 'Space photographs could not be loaded.');
     }
   }
 
@@ -130,6 +131,7 @@ export class VenueOperationsEditorComponent implements OnDestroy {
   definitionLabel(id: number): string { return this.definitions().find(item => item.id === id)?.name || `Facility #${id}`; }
   galleryPhotos(): VenuePhoto[] { return this.photos().filter(photo => !photo.is_cover && photo.is_active); }
   galleryIndex(photo: VenuePhoto): number { return this.galleryPhotos().findIndex(item => item.id === photo.id); }
+  toggleRemovedPhotos(): void { if (!this.canOpsRead()) return; this.showRemovedPhotos.update(value => !value); this.refresh(); }
 
   saveLayout(): void {
     if (!this.canOpsManage()) return;
@@ -156,7 +158,8 @@ export class VenueOperationsEditorComponent implements OnDestroy {
   saveContact(): void { if (!this.contactName().trim() || !this.canContactManage()) { this.message.set('Enter a contact name and confirm contact-management access.'); return; } const value = { name: this.contactName().trim(), role: this.contactRole().trim(), email: this.contactEmail().trim(), phone: this.contactPhone().trim(), notes: this.contactNotes().trim(), is_primary: this.contactPrimary(), is_active: this.contactActive() }; const id = this.editingContactId(); const request = id === null ? this.service.createContact(this.venueId(), value) : this.service.updateContact(this.venueId(), id, value); this.mutate(request, id === null ? 'Contact added' : 'Contact updated', () => this.startContact(), false); }
   requestContactState(contact: VenueContact): void { if (this.canContactManage()) this.confirmAction.set({ kind: 'contact', id: contact.id, label: contact.name, active: contact.is_active }); }
 
-  upload(event: Event): void { if (!this.canOpsManage()) return; const file = (event.target as HTMLInputElement).files?.[0]; if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) { this.message.set('Choose a JPEG, PNG or WebP image within the configured size limit.'); return; } this.photoBusy.set(true); const request = this.spaceId() === null ? this.service.uploadPhoto(this.venueId(), { file }) : this.service.uploadSpacePhoto(this.venueId(), this.spaceId()!, { file }); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.photoBusy.set(false); this.toast.success('Photograph uploaded'); this.refresh(); }, error: () => { this.photoBusy.set(false); this.message.set('The photograph could not be uploaded.'); this.toast.error('Photograph upload failed'); } }); }
+  upload(event: Event, isCover = false): void { if (!this.canOpsManage() || this.photoBusy()) return; const input = event.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) { this.message.set('Choose a JPEG, PNG or WebP image within the configured size limit.'); return; } this.photoBusy.set(true); const value = { file, is_cover: isCover }; const request = this.spaceId() === null ? this.service.uploadPhoto(this.venueId(), value) : this.service.uploadSpacePhoto(this.venueId(), this.spaceId()!, value); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.photoBusy.set(false); this.toast.success(isCover ? 'Cover photograph uploaded' : 'Photograph uploaded'); this.refresh(); }, error: () => { this.photoBusy.set(false); this.message.set('The photograph could not be uploaded.'); this.toast.error('Photograph upload failed'); } }); }
+  replacePhoto(event: Event, photo: VenuePhoto): void { if (!this.canOpsManage() || this.photoBusy()) return; const input = event.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) { this.message.set('Choose a JPEG, PNG or WebP image within the configured size limit.'); return; } this.photoBusy.set(true); const value = { file, is_cover: photo.is_cover, is_active: true }; const request = this.spaceId() === null ? this.service.replacePhoto(this.venueId(), photo.id, value) : this.service.replaceSpacePhoto(this.venueId(), this.spaceId()!, photo.id, value); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.photoBusy.set(false); this.toast.success(photo.is_cover ? 'Cover photograph replaced' : 'Photograph replaced'); this.refresh(); }, error: () => { this.photoBusy.set(false); this.message.set('The photograph replacement could not be completed.'); this.toast.error('Photograph replacement failed'); } }); }
   startPhoto(photo: VenuePhoto): void { this.editingPhotoId.set(photo.id); this.photoTitle.set(photo.title || ''); this.photoCaption.set(photo.caption || ''); this.photoAltText.set(photo.alt_text || ''); }
   savePhoto(): void { const id = this.editingPhotoId(); if (id === null || !this.canOpsManage()) return; const value = { title: this.photoTitle().trim(), caption: this.photoCaption().trim(), alt_text: this.photoAltText().trim() }; const request = this.spaceId() === null ? this.service.updatePhoto(this.venueId(), id, value) : this.service.updateSpacePhoto(this.venueId(), this.spaceId()!, id, value); this.mutate(request, 'Photograph metadata updated', () => this.editingPhotoId.set(null)); }
   setCover(photo: VenuePhoto): void { this.updatePhotoState(photo, { is_cover: !photo.is_cover }, 'Cover photograph updated'); }
@@ -171,7 +174,7 @@ export class VenueOperationsEditorComponent implements OnDestroy {
   cancelConfirm(): void { if (!this.confirmBusy()) this.confirmAction.set(null); }
 
   photoKey(photo: VenuePhoto): string { return `${this.spaceId() ?? 'venue'}:${photo.id}`; }
-  securePreview(photo: VenuePhoto): string { return this.photoSources()[this.photoKey(photo)] || ''; }
+  securePreview(photo: VenuePhoto): string { return photo.is_active ? this.photoSources()[this.photoKey(photo)] || '' : 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22100%22%3E%3Crect width=%22160%22 height=%22100%22 fill=%22%23f1f3f5%22/%3E%3Ctext x=%2280%22 y=%2255%22 text-anchor=%22middle%22 fill=%22%236b7280%22%3ERemoved%3C/text%3E%3C/svg%3E'; }
   retryPhoto(photo: VenuePhoto): void { this.loadPhotoPreviews([photo]); }
   loadPhotoPreviews(photos: VenuePhoto[]): void { const generation = ++this.previewGeneration; photos.filter(photo => photo.is_active).forEach(photo => { const key = this.photoKey(photo); if (this.photoSources()[key]) return; this.previewControllers.get(key)?.abort(); const controller = new AbortController(); this.previewControllers.set(key, controller); const accessUrl = this.spaceId() === null ? this.service.photoAccessUrl(this.venueId(), photo.id) : this.service.spacePhotoAccessUrl(this.venueId(), this.spaceId()!, photo.id); const previewUrl = this.spaceId() === null ? this.service.photoPreviewUrl(this.venueId(), photo.id) : this.service.spacePhotoPreviewUrl(this.venueId(), this.spaceId()!, photo.id); this.media.load$(accessUrl, previewUrl, controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: bytes => { if (generation !== this.previewGeneration || !this.canOpsRead()) return; const url = URL.createObjectURL(new Blob([bytes], { type: photo.mime_type || 'image/jpeg' })); this.photoSources.update(values => ({ ...values, [key]: url })); }, error: () => { if (generation === this.previewGeneration && !controller.signal.aborted) this.message.set('One or more photograph previews could not be loaded.'); } }); }); }
   private clearPhotoSources(): void { this.previewGeneration++; this.previewControllers.forEach(controller => controller.abort()); this.previewControllers.clear(); Object.values(this.photoSources()).forEach(url => URL.revokeObjectURL(url)); this.photoSources.set({}); }

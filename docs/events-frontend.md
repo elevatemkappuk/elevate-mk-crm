@@ -145,6 +145,16 @@ the only assignable definitions; inactive records remain visible for authorized
 maintenance. Backend validation remains authoritative for capacity, currency,
 primary-contact conflicts, ownership and lifecycle integrity.
 
+Photograph controls use the API's multipart upload and partial-update contracts
+for separate cover/gallery upload, replacement, caption/alternative-text
+editing, cover removal, soft removal and atomic gallery reorder. Active
+photographs remain the default; `Show removed photographs` requests
+`status=all`, labels inactive rows, excludes them from previews and ordering,
+and permits authorized reactivation. Replacement files are supplied when the
+stored object was cleaned up. The API's `status=active|inactive|all` filter is
+owner-scoped and preserves safe metadata projection; binary access remains
+active-photo and read-capability protected.
+
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
 
