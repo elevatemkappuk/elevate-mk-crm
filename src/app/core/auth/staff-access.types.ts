@@ -26,7 +26,9 @@ export type StaffCapabilityCode =
   | 'EVENTS_CANCEL'
   | 'EVENTS_ARCHIVE'
   | 'EVENTS_RESTORE'
-  | 'EVENTS_DELETE';
+  | 'EVENTS_DELETE'
+  | 'EVENTS_FACILITY_CATALOGUE_MANAGE'
+  | 'EVENTS_LAYOUT_CATALOGUE_MANAGE';
 
 export interface StaffAccessProjection {
   readonly capability_codes: readonly StaffCapabilityCode[];

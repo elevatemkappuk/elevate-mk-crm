@@ -1,8 +1,8 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Working-tree UI integration and polish updated; automated frontend
-tests remain deferred for final hardening.** This document records source and
-build evidence for the current uncommitted Events workspace; no commit or
+Status: **Source-inspected UI integration; automated frontend tests remain
+deferred for final hardening.** This document records source and build evidence
+for the current committed Events workspace; no commit or
 deployment is implied.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
@@ -124,6 +124,11 @@ Django/API authorization remains authoritative.
 Deployment compatibility requires CRM support for these codes before the API
 begins returning them to deployed clients. Existing API responses without the
 codes remain supported, and no API, Community, or Mobile files were modified.
+
+The CRM compatibility release must precede API registration and disclosure of
+the two approved catalogue-management codes. Missing codes confer no access;
+unknown, duplicate, malformed or extra response data remains rejected. This
+compatibility change enables no catalogue UI, route or API request.
 
 ### Venue and Space operational controls
 
