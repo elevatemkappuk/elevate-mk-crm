@@ -9,7 +9,7 @@
 
   <section class="filters crm-filter-panel" aria-label="Event directory filters">
     <label class="crm-label search-field">Search <input class="crm-control" type="search" [value]="query().q" (input)="update({ q: $any($event.target).value })" placeholder="Event name or description" /></label>
-    <label class="crm-label primary-filter">Lifecycle <select class="crm-control" [value]="query().status" (change)="update({ status: $any($event.target).value })"><option value="">All lifecycles</option><option value="SCHEDULED">Scheduled</option><option value="POSTPONED">Postponed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></label>
+    <label class="crm-label primary-filter">Status <select class="crm-control" [value]="query().status" (change)="update({ status: $any($event.target).value })"><option value="">All statuses</option><option value="SCHEDULED">Scheduled</option><option value="POSTPONED">Postponed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></label>
     <label class="crm-label primary-filter">Publication <select class="crm-control" [value]="query().publication_status" (change)="update({ publication_status: $any($event.target).value })"><option value="">All states</option><option value="UNPUBLISHED">Unpublished</option><option value="SCHEDULED">Scheduled</option><option value="PUBLISHED">Published</option></select></label>
     <label class="crm-label primary-filter">Order by <select class="crm-control" [value]="query().ordering" (change)="update({ ordering: $any($event.target).value })">@for (option of orderingOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
     <label class="crm-label primary-filter">Page size <select class="crm-control" [value]="query().page_size" (change)="update({ page_size: parsePageSize($any($event.target).value) })">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label>
@@ -30,8 +30,8 @@
       <div class="results-meta" aria-live="polite"><span>{{ response()?.count ?? 0 }} events</span><span>Page {{ query().page }} of {{ totalPages() }}</span></div>
       <div class="crm-table-wrap">
         <table class="crm-table" aria-label="Events">
-          <caption class="visually-hidden">Events and their current lifecycle and publication state</caption>
-          <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Lifecycle</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+          <caption class="visually-hidden">Events and their current status and publication state</caption>
+          <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Status</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
             @for (event of events(); track event.id) {
               <tr class="event-row">

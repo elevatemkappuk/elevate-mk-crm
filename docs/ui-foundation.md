@@ -233,3 +233,15 @@ action. Form bodies use `crm-field`, `crm-label`, `crm-control`, `crm-help`, sha
 messages and token-based spacing. Keep drawer forms single-column unless the established
 reference pattern or content complexity requires a responsive grid; feature-specific cards and
 button styling should not be introduced for drawer-only presentation.
+
+## Directory presentation
+
+CRM directories use the Events directory as the reference pattern: a shared
+page heading, responsive filter panel, optional advanced-filter drawer, record
+count and page indicator, `crm-table-wrap`/`crm-table`, status badges and a
+single chevron navigation affordance. User-facing record state is labelled
+“Status”; backend lifecycle field names and filter parameters remain unchanged.
+Operational status and publication status remain separate concepts for Events
+and Event Series. Directory filters must use existing backend contracts and
+only load operational selectors, such as facility definitions, when the
+operator has the corresponding read capability.
