@@ -10,5 +10,6 @@
 .online-fields { display: grid; gap: var(--crm-space-4); margin: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
 .online-fields legend { padding: 0 var(--crm-space-2); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
 .crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
+.form-card > .crm-actions--end { grid-column: 1 / -1; justify-content: flex-end; padding-top: var(--crm-space-4); padding-bottom: var(--crm-space-2); border-top: 1px solid var(--crm-border); }
 .crm-error { margin: 0; }
 @media (max-width: 680px) { .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } .crm-actions .crm-button { flex: 1 1 100%; } }
