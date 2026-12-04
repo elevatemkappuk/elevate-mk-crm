@@ -24,4 +24,4 @@
     </form>
   }
 </section>
-<app-venue-write-drawer *ngIf="addVenueOpen()" (closed)="addVenueOpen.set(false)" (saved)="venueCreated($event)" />
+<app-venue-write-drawer *ngIf="addVenueOpen()" [creationMode]="true" (closed)="addVenueOpen.set(false)" (saved)="venueCreated($event)" />

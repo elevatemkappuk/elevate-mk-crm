@@ -34,4 +34,4 @@
   <app-confirmation-dialog [open]="discardOpen()" preset="unsaved-changes" title="Discard unsaved changes?" message="You have unsaved changes. If you leave now, your changes will be lost." (discardRequested)="confirmDiscard()" (continueEditing)="continueEditing()" />
   @if (previewCover(); as cover) { <app-media-preview-dialog [media]="cover" [url]="coverPreviewUrl(cover)" [documentLoader]="null" (closed)="closeCoverPreview()" /> }
 </section>
-<app-venue-write-drawer *ngIf="addVenueOpen()" (closed)="addVenueOpen.set(false)" (saved)="venueCreated($event)" />
+<app-venue-write-drawer *ngIf="addVenueOpen()" [creationMode]="true" (closed)="addVenueOpen.set(false)" (saved)="venueCreated($event)" />
