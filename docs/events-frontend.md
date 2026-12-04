@@ -102,8 +102,34 @@ checks on every request.
 The API source now includes the Events capability codes in
 `CRM_EFFECTIVE_ACCESS_DISCLOSURE_ALLOWLIST`, matching the CRM capability
 types. The API `0013_events_capabilities` migration seeds the event
-capabilities and role defaults; runtime projection authorization coverage
-remains outstanding.
+capabilities and role defaults, while `0014_events_venue_location_capabilities`
+adds the Stage 1B venue/location capability definitions; runtime projection
+authorization coverage remains an API responsibility.
+
+### Stage 1B capability compatibility
+
+**Implemented / source-inspected; automated tests and runtime API compatibility
+remain unverified.** The CRM now recognizes the nine additive API capability
+codes introduced by API commit `21775c2`:
+
+- venue operations read/manage;
+- venue contact read/manage;
+- restricted location read/manage;
+- location snapshot refresh;
+- venue archive/restore.
+
+The existing strict projection validation remains fail-closed: unknown,
+duplicate, malformed, or extra capability response data is still rejected.
+Missing new capabilities do not imply access, and no frontend default grants
+any capability. Existing Events navigation and action guards remain unchanged;
+Stage 1B does not add Venue screens or operational workflows. Django/API
+authorization remains authoritative.
+
+Deployment compatibility requires CRM support for these codes before the API
+begins returning them to deployed clients. Existing API responses without the
+codes remain supported. Migration `staff_access.0014_events_venue_location_capabilities`
+has not been applied as part of this CRM-only change, and no API, Community, or
+Mobile files were modified.
 
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
