@@ -17,6 +17,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { RouterLink } from '@angular/router';
 import { FacilityAssignmentDrawerComponent } from './facility-assignment-drawer.component';
 import { LayoutAssignmentDrawerComponent } from './layout-assignment-drawer.component';
+import { HireRate, HireRateDraft, HireRateWriteDrawerComponent } from './hire-rate-write-drawer.component';
 
 type Layout = VenueLayoutCapacity | VenueSpaceLayoutCapacity;
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
@@ -33,7 +34,7 @@ type ConfirmAction =
 
 @Component({
   selector: 'app-venue-operations-editor',
-  imports: [CommonModule, FormsModule, RouterLink, ConfirmationDialogComponent, CrmDrawerComponent, StatusBadgeComponent, FacilityAssignmentDrawerComponent, LayoutAssignmentDrawerComponent],
+  imports: [CommonModule, FormsModule, RouterLink, ConfirmationDialogComponent, CrmDrawerComponent, StatusBadgeComponent, FacilityAssignmentDrawerComponent, LayoutAssignmentDrawerComponent, HireRateWriteDrawerComponent],
   templateUrl: './venue-operations-editor.component.html',
   styleUrl: './venue-operations-editor.component.css',
 })
@@ -93,6 +94,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly chargingBasis = signal('FIXED');
   readonly rateConditions = signal('');
   readonly editingRateId = signal<number | null>(null);
+  readonly rateDrawerOpen = signal(false);
   readonly contactName = signal('');
   readonly contactRole = signal('');
   readonly contactEmail = signal('');
@@ -292,8 +294,28 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   closeCatalogue(): void { this.catalogueDrawerOpen.set(false); this.startDefinition(); }
   saveDefinition(): void { const name = this.definitionName().trim(); if (!name || !this.canOpsManage()) { this.message.set('Enter a facility definition name.'); return; } const id = this.editingDefinitionId(); const slug = id === null ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : this.definitionSlug().trim(); const value = { name, slug, category: this.definitionCategory().trim(), description: this.definitionDescription().trim() }; const request = id === null ? this.service.createFacilityDefinition({ ...value, is_active: true }) : this.service.updateFacilityDefinition(id, value); this.mutate(request, id === null ? 'Facility definition created' : 'Facility definition updated', () => this.startDefinition()); }
 
-  startRate(rate?: Rate): void { this.editingRateId.set(rate?.id ?? null); this.rateName.set(rate?.name || ''); this.rateAmount.set(rate?.amount === null || rate?.amount === undefined ? null : String(rate.amount)); this.rateCurrency.set(rate?.currency_code || 'GBP'); this.rateUnit.set(rate?.unit || 'SESSION'); this.chargingBasis.set(rate?.charging_basis || 'FIXED'); this.rateConditions.set(rate?.conditions || ''); }
-  saveRate(): void { if (!this.canOpsManage()) return; const basis = this.chargingBasis(); if (!this.rateName().trim() || (basis !== 'FREE' && basis !== 'QUOTE_REQUIRED' && !this.rateAmount())) { this.message.set('Enter a name and a valid amount for this pricing type.'); return; } const value = { name: this.rateName().trim(), amount: basis === 'FREE' || basis === 'QUOTE_REQUIRED' ? null : this.rateAmount(), currency_code: this.rateCurrency().trim().toUpperCase(), unit: this.rateUnit().trim(), charging_basis: basis, conditions: this.rateConditions().trim(), is_active: true }; const id = this.editingRateId(); const request = this.spaceId() === null ? id === null ? this.service.createRate(this.venueId(), value) : this.service.updateRate(this.venueId(), id, value) : id === null ? this.service.createSpaceRate(this.venueId(), this.spaceId()!, value) : this.service.updateSpaceRate(this.venueId(), this.spaceId()!, id, value); this.mutate(request, id === null ? 'Hire rate added' : 'Hire rate updated', () => this.startRate()); }
+  openRate(rate?: Rate): void { this.editingRateId.set(rate?.id ?? null); this.rateDrawerOpen.set(true); }
+  closeRate(): void { this.rateDrawerOpen.set(false); this.editingRateId.set(null); }
+  saveRateDraft(value: HireRateDraft): void {
+    if (!this.canOpsManage()) return;
+    const id = this.editingRateId();
+    const payload = { ...value, amount: value.charging_basis === 'FREE' ? '0' : value.charging_basis === 'QUOTE_REQUIRED' ? null : value.amount, is_active: true };
+    const request = this.spaceId() === null
+      ? id === null ? this.service.createRate(this.venueId(), payload) : this.service.updateRate(this.venueId(), id, payload)
+      : id === null ? this.service.createSpaceRate(this.venueId(), this.spaceId()!, payload) : this.service.updateSpaceRate(this.venueId(), this.spaceId()!, id, payload);
+    this.mutate(request, id === null ? 'Hire rate added' : 'Hire rate updated', () => this.closeRate());
+  }
+
+  pricingTypeLabel(value: string): string { return ({ FIXED: 'Fixed price', STARTING_FROM: 'Starting from', FREE: 'Free', QUOTE_REQUIRED: 'Price on request' } as Record<string, string>)[value] || 'Price on request'; }
+  chargingBasisLabel(value: string): string { return ({ HOURLY: 'Per hour', DAILY: 'Per day', SESSION: 'Per session', EVENT: 'Per event', OTHER: 'Other' } as Record<string, string>)[value] || 'Other'; }
+  formatRatePrice(rate: Rate): string {
+    if (rate.charging_basis === 'FREE') return 'Free';
+    if (rate.charging_basis === 'QUOTE_REQUIRED' || rate.amount === null || rate.amount === undefined) return 'On request';
+    const amount = Number(rate.amount);
+    if (!Number.isFinite(amount)) return `${rate.currency_code} ${rate.amount}`;
+    try { return `${rate.charging_basis === 'STARTING_FROM' ? 'From ' : ''}${new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.currency_code }).format(amount)}`; }
+    catch { return `${rate.charging_basis === 'STARTING_FROM' ? 'From ' : ''}${rate.currency_code} ${rate.amount}`; }
+  }
 
   startContact(contact?: VenueContact): void { this.editingContactId.set(contact?.id ?? null); this.contactName.set(contact?.name || ''); this.contactRole.set(contact?.role || ''); this.contactEmail.set(contact?.email || ''); this.contactPhone.set(contact?.phone || ''); this.contactNotes.set(contact?.notes || ''); this.contactPrimary.set(contact?.is_primary ?? false); this.contactActive.set(contact?.is_active ?? true); }
   saveContact(): void { if (!this.contactName().trim() || !this.canContactManage()) { this.message.set('Enter a contact name and confirm contact-management access.'); return; } const value = { name: this.contactName().trim(), role: this.contactRole().trim(), email: this.contactEmail().trim(), phone: this.contactPhone().trim(), notes: this.contactNotes().trim(), is_primary: this.contactPrimary(), is_active: this.contactActive() }; const id = this.editingContactId(); const request = id === null ? this.service.createContact(this.venueId(), value) : this.service.updateContact(this.venueId(), id, value); this.mutate(request, id === null ? 'Contact added' : 'Contact updated', () => this.startContact(), false); }
@@ -309,14 +331,15 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   reorder(photo: VenuePhoto, direction: -1 | 1): void { if (this.reorderBusy() || !this.canOpsManage() || !photo.is_active || photo.is_cover) return; const photos = this.galleryPhotos(); const current = photos.findIndex(item => item.id === photo.id); const target = current + direction; if (current < 0 || target < 0 || target >= photos.length) return; [photos[current], photos[target]] = [photos[target], photos[current]]; this.reorderBusy.set(true); const request = this.spaceId() === null ? this.service.reorderPhotos(this.venueId(), photos.map(item => item.id)) : this.service.reorderSpacePhotos(this.venueId(), this.spaceId()!, photos.map(item => item.id)); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.photos.set(value); this.reorderBusy.set(false); this.toast.success('Gallery order updated'); }, error: () => { this.reorderBusy.set(false); this.message.set('The gallery order could not be saved.'); this.toast.error('Gallery order failed'); } }); }
 
   requestAction(action: ConfirmAction): void { if (this.canOpsManage()) this.confirmAction.set(action); }
-  confirmTitle(): string { const action = this.confirmAction(); return action?.kind === 'layout' ? 'Remove layout?' : action?.kind === 'facility' && action.active ? 'Remove facility?' : 'Confirm operational change'; }
-  confirmActionLabel(): string { const action = this.confirmAction(); return action?.kind === 'layout' ? 'Remove layout' : action?.kind === 'facility' && action.active ? 'Remove facility' : 'Confirm'; }
-  confirmVariant(): 'primary' | 'destructive' { const action = this.confirmAction(); return action?.kind === 'layout' || (action?.kind === 'facility' && action.active) ? 'destructive' : 'primary'; }
-  confirmActionIconPath(): string | null { const action = this.confirmAction(); return action?.kind === 'layout' || (action?.kind === 'facility' && action.active) ? 'M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3' : null; }
+  confirmTitle(): string { const action = this.confirmAction(); return action?.kind === 'layout' ? 'Remove layout?' : action?.kind === 'facility' && action.active ? 'Remove facility?' : action?.kind === 'rate' && action.active ? 'Remove hire rate?' : 'Confirm operational change'; }
+  confirmActionLabel(): string { const action = this.confirmAction(); return action?.kind === 'layout' ? 'Remove layout' : action?.kind === 'facility' && action.active ? 'Remove facility' : action?.kind === 'rate' && action.active ? 'Remove rate' : 'Confirm'; }
+  confirmVariant(): 'primary' | 'destructive' { const action = this.confirmAction(); return action?.kind === 'layout' || (action?.kind === 'facility' && action.active) || (action?.kind === 'rate' && action.active) ? 'destructive' : 'primary'; }
+  confirmActionIconPath(): string | null { const action = this.confirmAction(); return action?.kind === 'layout' || (action?.kind === 'facility' && action.active) || (action?.kind === 'rate' && action.active) ? 'M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3' : null; }
   displayConfirmMessage(): string {
     const action = this.confirmAction();
     if (action?.kind === 'layout') return `Are you sure you want to remove \u201c${action.label}\u201d from this ${this.isSpace() ? 'space' : 'venue'}?\nYou can restore this layout later if needed.`;
     if (action?.kind === 'facility' && action.active) return `Are you sure you want to remove \u201c${action.label}\u201d from this ${this.isSpace() ? 'space' : 'venue'}?\nYou can restore this facility later if needed.`;
+    if (action?.kind === 'rate' && action.active) return `Are you sure you want to remove \u201c${action.label}\u201d from this ${this.isSpace() ? 'space' : 'venue'}?\nYou can restore this hire rate later if needed.`;
     return this.confirmMessage();
   }
   confirmMessage(): string { const action = this.confirmAction(); if (!action) return 'Confirm this operation?'; if (action.kind === 'layout-reactivate') return `This will restore “${action.label}” and revalidate its capacity against the current Venue or Space limits.`; if (action.kind === 'layout' || action.kind === 'facility' || action.kind === 'photo') return `This will remove “${action.label}” from the active operational data.`; return `This will ${'active' in action && action.active ? 'deactivate' : 'reactivate'} “${action.label}”.`; }

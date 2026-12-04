@@ -1,6 +1,7 @@
 .facility-workspace, .operations-section { display: grid; gap: var(--crm-space-4); }
 .crm-section-card { display: grid; gap: var(--crm-space-4); padding: var(--crm-space-5); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
 .section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-4); }
+.section-header .crm-button { flex: 0 0 auto; white-space: nowrap; }
 .section-header h3 { margin: 0; color: var(--crm-text-strong); }
 .section-header p { margin: var(--crm-space-1) 0 0; }
 .section-actions, .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--crm-space-2); }
@@ -8,9 +9,11 @@
 .compact-row { display: grid; gap: var(--crm-space-3); align-items: center; padding: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
 .compact-table--layouts .compact-row { grid-template-columns: minmax(10rem, 1.35fr) minmax(8rem, .85fr) minmax(8rem, .75fr) 12rem; }
 .compact-table--facilities .compact-row { grid-template-columns: minmax(10rem, 1.1fr) minmax(10rem, 1fr) minmax(8rem, .75fr) 12rem; }
+.compact-table--rates .compact-row { grid-template-columns: minmax(10rem, 1.35fr) minmax(8rem, .8fr) minmax(9rem, .9fr) minmax(7rem, .7fr) 9rem; }
 .compact-cell { min-width: 0; overflow-wrap: anywhere; }
 .compact-cell--label, .compact-cell--notes { text-align: left; }
 .compact-cell--capacity, .compact-cell--status { display: flex; justify-content: center; text-align: center; }
+.compact-cell--price { text-align: left; white-space: nowrap; }
 .compact-cell--actions { display: flex; min-width: 0; justify-content: flex-end; align-items: center; }
 .compact-row:first-child { border-top: 0; }
 .compact-row--heading { color: var(--crm-text-secondary); background: var(--crm-surface-subtle); font-size: .875rem; font-weight: 600; }
@@ -45,4 +48,5 @@
 
 @media (max-width: 56rem) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .crm-field--wide { grid-column: span 2; } }
 @media (max-width: 48rem) { .section-header { flex-direction: column; } .section-actions { justify-content: flex-start; } .compact-row, .compact-table--layouts .compact-row, .compact-table--facilities .compact-row { grid-template-columns: minmax(0, 1fr) minmax(7rem, auto); } .compact-row--heading { display: none; } .compact-cell--capacity, .compact-cell--status { justify-content: flex-start; text-align: left; } .compact-cell--actions { grid-column: 1 / -1; justify-content: flex-start; } }
+@media (max-width: 48rem) { .compact-table--rates .compact-row { grid-template-columns: minmax(0, 1fr) minmax(7rem, auto); } .compact-table--rates .compact-cell--price, .compact-table--rates .compact-cell--notes, .compact-table--rates .compact-cell--status { justify-content: flex-start; text-align: left; } }
 @media (max-width: 36rem) { .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } .row, .catalogue-row { align-items: flex-start; flex-direction: column; } .row-actions { width: 100%; justify-content: flex-start; } }
