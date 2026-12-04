@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../http/api-config';
-import { FacilityDefinition, PaginatedVenues, Venue, VenueActivity, VenueAssociation, VenueContact, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpace, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity, VenueDirectoryQuery, VenueDuplicateCandidate } from './venue.types';
+import { FacilityDefinition, PaginatedVenues, Venue, VenueActivity, VenueAssociation, VenueContact, VenueDependencies, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpace, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity, VenueDirectoryQuery, VenueDuplicateCandidate } from './venue.types';
 
 @Injectable({ providedIn: 'root' })
 export class VenueService {
@@ -63,4 +63,7 @@ export class VenueService {
   spacePhotoAccessUrl(id: number, spaceId: number, photoId: number): string { return `${this.base}/${id}/spaces/${spaceId}/photos/${photoId}/access/`; }
   activity(id: number): Observable<VenueActivity[]> { return this.http.get<VenueActivity[]>(`${this.base}/${id}/activity/`); }
   associations(id: number): Observable<VenueAssociation> { return this.http.get<VenueAssociation>(`${this.base}/${id}/associations/`); }
+  dependencies(id: number): Observable<VenueDependencies> { return this.http.get<VenueDependencies>(`${this.base}/${id}/dependencies/`); }
+  spaceActivity(id: number, spaceId: number): Observable<VenueActivity[]> { return this.http.get<VenueActivity[]>(`${this.base}/${id}/spaces/${spaceId}/activity/`); }
+  spaceDependencies(id: number, spaceId: number): Observable<VenueDependencies> { return this.http.get<VenueDependencies>(`${this.base}/${id}/spaces/${spaceId}/dependencies/`); }
 }

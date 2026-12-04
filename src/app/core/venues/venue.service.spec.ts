@@ -28,6 +28,22 @@ describe('VenueService', () => {
     const request = http.expectOne('/api/v1/venues/7/contacts/3/');
     expect(request.request.method).toBe('PATCH'); expect(request.request.body.is_primary).toBe(true); request.flush({});
   });
+  it('requests lifecycle dependencies for venues and spaces', () => {
+    service.dependencies(7).subscribe();
+    const venue = http.expectOne('/api/v1/venues/7/dependencies/');
+    expect(venue.request.method).toBe('GET'); venue.flush({ upcoming_event_ids: [], upcoming_event_count: 0, active_series_ids: [], active_series_count: 0, scheduled_publication_event_count: 0 });
+    service.spaceDependencies(7, 4).subscribe();
+    const space = http.expectOne('/api/v1/venues/7/spaces/4/dependencies/');
+    expect(space.request.method).toBe('GET'); space.flush({ upcoming_event_ids: [], upcoming_event_count: 0, active_series_ids: [], active_series_count: 0, scheduled_publication_event_count: 0 });
+  });
+  it('sends explicit lifecycle reasons for venue and space transitions', () => {
+    service.lifecycle(7, 'archive', 'Venue no longer available').subscribe();
+    const venue = http.expectOne('/api/v1/venues/7/lifecycle/');
+    expect(venue.request.body).toEqual({ action: 'archive', reason: 'Venue no longer available', confirm: true }); venue.flush({});
+    service.spaceLifecycle(7, 4, 'restore', 'Reviewed for reactivation').subscribe();
+    const space = http.expectOne('/api/v1/venues/7/spaces/4/lifecycle/');
+    expect(space.request.body).toEqual({ action: 'restore', reason: 'Reviewed for reactivation', confirm: true }); space.flush({});
+  });
   it('uses multipart patch routes for Venue and Space photograph replacement/reactivation', () => {
     const file = new File(['image'], 'replacement.png', { type: 'image/png' });
     service.replacePhoto(7, 3, { file, is_cover: true, is_active: true }).subscribe();
