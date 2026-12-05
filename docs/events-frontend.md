@@ -49,6 +49,9 @@ limitation rather than introducing an unsafe local editor.
 The detail workflow currently provides:
 
 - a structured Overview, Media, Publication and Activity history workspace;
+- compact, snapshot-backed Location summaries on Event and Event Series
+  Overview pages, with hierarchy-aware Venue/Space navigation, postal address
+  lines and an independently available Google Maps action;
 - a compact permission-aware Actions menu and yellow Edit event action;
 - separate loading, empty, permission-denied and retry states for protected
   media and audit activity requests;
@@ -217,6 +220,17 @@ remain enforced immediately before every write.
 
 The current worktree includes the Events list, write, detail, and Event Series
 screens. Final automated frontend tests and browser UAT remain deferred.
+
+### Event and Event Series Overview presentation
+
+The detail Overview workspaces use responsive two-column layouts with dedicated
+Date and time, Location, Description, Cover image and Classification sections.
+Location values are read from the server-managed snapshot for historical
+display; persisted Venue and Space identifiers remain the only basis for
+navigation. The API-owned navigation and freshness endpoints are read
+independently, so a metadata failure does not hide the primary Overview.
+Freshness warnings do not refresh or mutate snapshots. Protected cover previews
+continue to use the existing media access flow and capability checks.
 
 ## Security behavior
 

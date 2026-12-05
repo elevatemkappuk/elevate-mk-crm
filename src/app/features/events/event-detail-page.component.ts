@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { EventActivity, EventMedia, EventRecord, EventStatus, LocationFreshness, PublicationSchedule } from '../../core/events/events.types';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
 import { AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -23,6 +23,7 @@ import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
+import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
 type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
@@ -59,6 +60,8 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
+  readonly locationNavigationUrl = signal<string | null>(null);
+  readonly locationFreshness = signal<LocationFreshness | null>(null);
   readonly saving = signal(false);
   readonly mediaSaving = signal(false);
   readonly mediaError = signal<string | null>(null);
@@ -148,9 +151,16 @@ export class EventDetailPageComponent implements OnDestroy {
     this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
       error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
+  }
+
+  private loadLocationMeta(requestVersion: number): void {
+    this.locationNavigationUrl.set(null);
+    this.locationFreshness.set(null);
+    this.service.locationNavigation(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
+    this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
   }
 
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
@@ -164,6 +174,15 @@ export class EventDetailPageComponent implements OnDestroy {
     if (item.external_provider === 'VIMEO') return `https://player.vimeo.com/video/${encodeURIComponent(item.external_video_id)}`;
     return null;
   }
+  eventDuration(start: string, end: string | null): string { return eventDuration(start, end); }
+  locationLabel(item: EventRecord): string { return overviewLocationLabel(item); }
+  locationName(item: EventRecord): string { return overviewLocationName(item); }
+  locationAddressLines(item: EventRecord): string[] { return overviewAddressLines(item); }
+  venueName(item: EventRecord): string { return overviewVenueName(item); }
+  spaceName(item: EventRecord): string { return overviewSpaceName(item); }
+  locationAddress(item: EventRecord): string { return overviewAddress(item); }
+  arrivalInstructions(item: EventRecord): string { return overviewArrivalInstructions(item); }
+  venueId(item: EventRecord): number | null { return overviewVenueId(item); }
   pdfPreviewLoader(item: EventMedia): DocumentPreviewLoader | null {
     if (!this.isPdfUpload(item)) return null;
     const existing = this.pdfLoaders.get(item.id);

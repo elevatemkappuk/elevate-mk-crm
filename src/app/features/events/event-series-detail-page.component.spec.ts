@@ -21,6 +21,8 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     updateSeriesMedia: ReturnType<typeof vi.fn<EventsService['updateSeriesMedia']>>;
     seriesMediaPreviewData: ReturnType<typeof vi.fn<EventsService['seriesMediaPreviewData']>>;
     removeSeriesMedia: ReturnType<typeof vi.fn<EventsService['removeSeriesMedia']>>;
+    locationNavigation: ReturnType<typeof vi.fn<EventsService['locationNavigation']>>;
+    locationFreshness: ReturnType<typeof vi.fn<EventsService['locationFreshness']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let routeTab: string | null;
@@ -49,6 +51,8 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), ...request, display_order: request.display_order ?? 0 })),
       seriesMediaPreviewData: vi.fn<EventsService['seriesMediaPreviewData']>(() => of(new ArrayBuffer(4))),
       removeSeriesMedia: vi.fn<EventsService['removeSeriesMedia']>(() => of(undefined)),
+      locationNavigation: vi.fn<EventsService['locationNavigation']>(() => of({ available: false, url: null, source: 'none' })),
+      locationFreshness: vi.fn<EventsService['locationFreshness']>(() => of({ record_id: 9, eligible: false, changed: false, general_changed: false, restricted_changed: null })),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
