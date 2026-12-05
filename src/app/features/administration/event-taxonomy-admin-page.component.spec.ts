@@ -54,7 +54,7 @@ describe('EventTaxonomyAdminPageComponent', () => {
     expect(host.textContent).not.toContain('Event classification types');
     expect(host.textContent).not.toContain('Slug preview');
     expect(host.querySelector('caption')?.classList.contains('visually-hidden')).toBe(true);
-    expect(host.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--primary')).toBe(true);
+    expect(host.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--brand')).toBe(true);
     expect((host.querySelector('input[type="search"]') as HTMLInputElement).placeholder).toBe('Search categories...');
     expect(host.querySelectorAll('thead th').length).toBe(5);
     expect(host.querySelectorAll('col.equal-column').length).toBe(4);

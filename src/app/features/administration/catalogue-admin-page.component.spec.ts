@@ -33,7 +33,7 @@ describe('CatalogueAdminPageComponent', () => {
   it('allows an individually granted facility catalogue capability without a CRM role check', () => {
     expect(fixture.componentInstance.canManageCurrent()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Facilities');
-    expect(fixture.nativeElement.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--primary')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--brand')).toBe(true);
   });
 
   it('does not require Venue operations read for catalogue management', () => {
