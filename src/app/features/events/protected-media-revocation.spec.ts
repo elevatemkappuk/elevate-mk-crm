@@ -38,6 +38,15 @@ function createMediaServiceHarness() {
   return {
     retrievalSignal: () => retrievalSignal,
     service: {
+      get: () => of({ id: 5 } as never),
+      list: () => of([]),
+      listSeries: () => of({ count: 0, next: null, previous: null, results: [] }),
+      recurrencePreview: () => of([]),
+      listMedia: () => of([]),
+      listSchedules: () => of([]),
+      listSeriesMedia: () => of([]),
+      locationNavigation: () => of({ available: false, url: null, source: 'none' }),
+      locationFreshness: () => of({} as never),
       mediaPreviewData: (_id: number, _mediaId: number, signal: AbortSignal) => retrieval(signal),
       seriesMediaPreviewData: (_id: number, _mediaId: number, signal: AbortSignal) => retrieval(signal),
         listCategories: () => of([]),

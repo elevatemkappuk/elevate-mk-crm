@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { ProtectedMediaService } from '../media/protected-media.service';
-import { EventActivity, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+import { EventActivity, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventPageSize, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -63,7 +63,7 @@ export class EventsService {
   }
   updateSeriesMedia(id: number, mediaId: number, values: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.seriesUrl}/${id}/media/${mediaId}/`, values); }
   removeSeriesMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.seriesUrl}/${id}/media/${mediaId}/`); }
-  listSeries(filters?: { categories?: number[]; tags?: number[] }): Observable<EventSeries[] | PaginatedEventSeries> {
+  listSeries(filters?: { categories?: number[]; tags?: number[]; page?: number; page_size?: EventPageSize }): Observable<EventSeries[] | PaginatedEventSeries> {
     const params = this.queryParams(filters as unknown as Record<string, unknown> | undefined);
     return this.http.get<EventSeries[] | PaginatedEventSeries>(`${this.seriesUrl}/`, { params });
   }

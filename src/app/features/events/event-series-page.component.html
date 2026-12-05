@@ -10,9 +10,6 @@
   </header>
 
   <section class="filters crm-filter-panel" aria-label="Event Series directory filters">
-    <label class="crm-label search-field"><span>Search</span><input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Search event series..." /></label>
-    <label class="crm-label"><span>Status</span><select class="crm-control" [value]="status()" (change)="status.set($any($event.target).value)"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
-    <label class="crm-label"><span>Order by</span><select class="crm-control" [value]="ordering()" (change)="ordering.set($any($event.target).value)"><option value="start_at">First occurrence</option><option value="-start_at">Latest first</option><option value="name">Name A-Z</option><option value="-name">Name Z-A</option></select></label>
     <button class="crm-button crm-button--secondary filters-button" type="button" aria-haspopup="dialog" [attr.aria-expanded]="filtersOpen()" (click)="openFilters()">Filters ({{ activeFilterCount() }})</button>
     @if (hasActiveFilters()) { <button class="crm-button crm-button--quiet" type="button" (click)="clearFilters()">Clear filters</button> }
   </section>
@@ -47,6 +44,15 @@
           </tbody>
         </table>
       </div>
+      @if (response(); as pageData) {
+        @if (pageData.next || pageData.previous || pageData.count > pageSize()) {
+          <nav class="directory-pagination" aria-label="Event Series pages">
+            <span class="directory-pagination__summary">Page {{ page() }} of {{ totalPages() }} · {{ pageData.count }} total</span>
+            <label class="crm-label directory-pagination__size"><span>Page size</span><select class="crm-control" [value]="pageSize()" (change)="updatePageSize($any($event.target).value)">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label>
+            <div class="directory-pagination__actions"><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasPreviousPage()" (click)="goToPage(page() - 1)">Previous</button><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasNextPage()" (click)="goToPage(page() + 1)">Next</button></div>
+          </nav>
+        }
+      }
   }
 </section>
 @if (filtersOpen()) {

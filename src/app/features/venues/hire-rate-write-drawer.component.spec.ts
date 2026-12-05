@@ -23,6 +23,10 @@ describe('HireRateWriteDrawerComponent', () => {
     fixture.componentInstance.submitted.subscribe(value => submitted.push(value));
     fixture.componentInstance.rateDraft = { ...fixture.componentInstance.rateDraft, name: 'Day hire', amount: '250.00', charging_basis: 'FREE' };
     const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    const name = form.querySelector('[name="name"]') as HTMLInputElement;
+    name.value = 'Day hire'; name.dispatchEvent(new Event('input', { bubbles: true }));
+    const amount = form.querySelector('[name="amount"]') as HTMLInputElement;
+    amount.value = '250.00'; amount.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.componentInstance.submit(form);
     expect((submitted[0] as { amount: string | null }).amount).toBe('0');
 

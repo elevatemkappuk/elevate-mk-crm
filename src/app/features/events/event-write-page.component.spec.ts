@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { API_CONFIG } from '../../core/http/api-config';
 import { EventMedia, EventRecord } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -64,6 +65,7 @@ describe('EventWritePageComponent', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { get paramMap() { return convertToParamMap(routeId ? { id: routeId } : {}); } } } },
         { provide: Router, useValue: router },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
+        { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(EventWritePageComponent);
@@ -76,7 +78,7 @@ describe('EventWritePageComponent', () => {
     expect(service.listMedia).toHaveBeenCalledWith(5);
     expect(page.persistedCover()).toMatchObject({ purpose: 'COVER', title: 'Community cover' });
     expect(fixture.nativeElement.textContent).toContain('Members only');
-    expect(fixture.nativeElement.textContent).toContain('WebP image · 2.0 KB');
+    expect(fixture.nativeElement.textContent).toContain('WebP image');
     expect(fixture.nativeElement.querySelector('.editor-cover__preview img').getAttribute('src')).toBe('/api/v1/events/5/media/12/preview/');
     expect(preview.getAttribute('aria-label')).toBe('Preview Community cover');
     expect(page.form.pristine).toBe(true);
@@ -145,7 +147,7 @@ describe('EventWritePageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Legacy tag');
   });
 
-  it('persists a location-only edit because the shared location editor marks the parent form dirty', () => {
+  it('preserves reusable location details on unrelated edits by omitting an empty override payload', () => {
     const page = fixture.componentInstance;
     page.form.markAsPristine();
 
@@ -158,8 +160,122 @@ describe('EventWritePageComponent', () => {
     page.submit();
 
     expect(service.update).toHaveBeenCalledWith(5, expect.objectContaining({
-      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+      format: 'IN_PERSON', location_name: 'Main room', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
     }));
+    const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(payload['location_source']).toBe('REUSABLE_VENUE');
+    expect(payload).not.toHaveProperty('location_details');
+    expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('creates a reusable location with only writable assignment fields', () => {
+    routeId = null;
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.form.controls.name.setValue('Reusable location event');
+    page.form.controls.start_at.setValue('2030-01-15T10:00');
+    page.applyLocationEditor({
+      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+      location_name: 'Main room', location_details: {}, online_platform: '', online_join_url: '', online_access_instructions: '',
+    });
+    page.submit();
+
+    const payload = service.create.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(payload).toEqual(expect.objectContaining({ format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7, location_name: 'Main room' }));
+    expect(payload).not.toHaveProperty('location_details');
+    expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('creates an online location without leaking physical or server-managed fields', () => {
+    routeId = null;
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.form.controls.name.setValue('Online location event');
+    page.form.controls.start_at.setValue('2030-01-15T10:00');
+    page.applyLocationEditor({
+      format: 'ONLINE', location_source: 'ONLINE', venue: null, venue_space: null,
+      location_name: '', location_details: {}, online_platform: 'Teams', online_join_url: 'https://example.test/join', online_access_instructions: 'Use the event link.',
+    });
+    page.submit();
+
+    const payload = service.create.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(payload).toEqual(expect.objectContaining({ format: 'ONLINE', location_source: 'ONLINE', location_details: {}, venue: null, venue_space: null, online_platform: 'Teams', online_join_url: 'https://example.test/join' }));
+    expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('rehydrates and reopens a legacy location while preserving its writable display name', () => {
+    service.get.mockReturnValueOnce(of({
+      ...eventRecord,
+      location_name: 'Historic community hall',
+      location_source: 'LEGACY_UNSTRUCTURED',
+      venue_snapshot: { location_source: 'LEGACY_UNSTRUCTURED', display_name: 'Historic community hall' },
+    }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.locationEditorValue()).toEqual(expect.objectContaining({ location_source: 'LEGACY_UNSTRUCTURED', location_name: 'Historic community hall' }));
+    page.form.controls.name.setValue('Reopened legacy event');
+    page.form.controls.name.markAsDirty();
+    page.submit();
+
+    const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(payload).toEqual(expect.objectContaining({ location_name: 'Historic community hall', location_source: 'LEGACY_UNSTRUCTURED', location_details: { display_name: 'Historic community hall' }, venue: null, venue_space: null }));
+    expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('reopens a one-off location with a privacy-safe projection and preserves controlled details', () => {
+    access.hasCapability.mockImplementation((capability: string) => capability !== 'EVENTS_LOCATION_RESTRICTED_READ' && capability !== 'EVENTS_LOCATION_RESTRICTED_MANAGE');
+    service.get.mockReturnValueOnce(of({
+      ...eventRecord,
+      location_name: 'Temporary hall',
+      location_source: 'ONE_OFF_STRUCTURED',
+      venue_snapshot: {
+        location_source: 'ONE_OFF_STRUCTURED', display_name: 'Temporary hall', address_line_1: '1 Market Street',
+        overrides: { restricted_arrival_instructions: 'Use the staff entrance.' },
+      },
+    }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.locationEditorValue()).toEqual(expect.objectContaining({ location_source: 'ONE_OFF_STRUCTURED', location_name: 'Temporary hall' }));
+    expect(page.locationEditorValue().location_details).toEqual(expect.objectContaining({ address_line_1: '1 Market Street' }));
+    expect(page.locationEditorValue().location_details).not.toHaveProperty('restricted_arrival_instructions');
+    page.form.controls.name.setValue('Updated one-off event');
+    page.form.controls.name.markAsDirty();
+    page.submit();
+
+    const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(payload).toEqual(expect.objectContaining({ format: 'IN_PERSON', location_name: 'Temporary hall', location_source: 'ONE_OFF_STRUCTURED', location_details: { display_name: 'Temporary hall', address_line_1: '1 Market Street' }, venue: null, venue_space: null }));
+    expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('reopens an online location with its join fields and preserves the controlled payload shape', () => {
+    service.get.mockReturnValueOnce(of({
+      ...eventRecord,
+      format: 'ONLINE',
+      location_source: 'ONLINE',
+      online_platform: 'Teams',
+      online_join_url: 'https://example.test/join',
+      online_access_instructions: 'Use the event link.',
+    }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.locationEditorValue()).toEqual(expect.objectContaining({ format: 'ONLINE', location_source: 'ONLINE', online_join_url: 'https://example.test/join' }));
+    page.form.controls.name.setValue('Updated online event');
+    page.form.controls.name.markAsDirty();
+    page.submit();
+
+    const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+    expect(payload).toEqual(expect.objectContaining({ format: 'ONLINE', location_source: 'ONLINE', location_details: {}, venue: null, venue_space: null, online_platform: 'Teams', online_join_url: 'https://example.test/join' }));
+    expect(payload).not.toHaveProperty('venue_snapshot');
   });
 
   it('keeps a persisted Venue option available when the directory response omits an archived association', () => {

@@ -188,7 +188,7 @@ describe('Person profile workspace', () => {
     expect(service.updatePerson).toHaveBeenCalledTimes(2);
     expect(service.updatePerson.mock.calls[1][1]).toMatchObject({ allow_duplicate_mobile: true, mobile: '07911000000' });
     expect(writer().submitting()).toBe(true);
-    expect((host.querySelector('app-person-form button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((host.querySelector('app-crm-drawer button[type="submit"][form="person-editor-drawer"]') as HTMLButtonElement).disabled).toBe(true);
     writer().openIdentityOverrideConfirmation();
     expect(service.updatePerson).toHaveBeenCalledTimes(2);
     update.next({ ...overview.person, mobile: '07911000000' }); update.complete(); await settle();

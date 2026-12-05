@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthenticatedUser } from '../../core/auth/auth.types';
 import { API_CONFIG } from '../../core/http/api-config';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { StaffCrmShellPageComponent } from './staff-crm-shell-page.component';
 
 @Component({
@@ -69,6 +70,7 @@ describe('StaffCrmShellPageComponent', () => {
           { path: 'login', component: DummyRouteComponent },
         ]),
         { provide: AuthService, useClass: MockAuthService },
+        { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: vi.fn(() => false) } },
         { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
       ],
     }).compileComponents();
@@ -92,7 +94,6 @@ describe('StaffCrmShellPageComponent', () => {
   }
 
   it('shows the administration navigation entry for CRM admins', () => {
-    expandModule('Marketing');
     expandModule('Administration');
     const host = fixture.nativeElement as HTMLElement;
     const links = Array.from(host.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(
@@ -101,9 +102,10 @@ describe('StaffCrmShellPageComponent', () => {
 
     expect(links).toContain('Dashboard');
     expect(links).toContain('People');
-    expect(links).toContain('Audience Preview');
     expect(links).toContain('Administration overview');
     expect(links).toContain('Historical Imports');
+    expandModule('Marketing');
+    expect(Array.from(host.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(link => link.textContent?.trim())).toContain('Audience Preview');
     expect(fixture.nativeElement.textContent).toContain('Ada Admin');
     expect(fixture.nativeElement.textContent).toContain('admin@example.com');
   });
@@ -119,9 +121,10 @@ describe('StaffCrmShellPageComponent', () => {
 
     expect(links).toContain('Dashboard');
     expect(links).toContain('People');
-    expect(links).toContain('Audience Preview');
     expect(links).not.toContain('Administration overview');
     expect(links).not.toContain('Historical Imports');
+    expandModule('Marketing');
+    expect(Array.from(host.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(link => link.textContent?.trim())).toContain('Audience Preview');
   });
 
   it('shows moderation only to managers and admins', () => {

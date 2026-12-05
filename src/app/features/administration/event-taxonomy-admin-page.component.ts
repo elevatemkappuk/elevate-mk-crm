@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, Observable } from 'rxjs';
@@ -58,6 +58,7 @@ export class EventTaxonomyAdminPageComponent {
   readonly activityLoading = signal(false);
   readonly activityError = signal<string | null>(null);
   private requestVersion = 0;
+  private accessRecoveryPending = false;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ') || this.canManage();
   readonly canManage = () => this.kind() === 'categories'
@@ -68,10 +69,14 @@ export class EventTaxonomyAdminPageComponent {
     effect(() => {
       const ready = this.access.status() === 'ready';
       if (!ready || !this.canAccess()) {
+        this.accessRecoveryPending = true;
         this.requestVersion += 1;
         this.loading.set(false); this.busy.set(false); this.drawerOpen.set(false); this.confirm.set(null); this.activityOpen.set(false);
         this.categories.set([]); this.tags.set([]); this.impactById.set({});
         this.error.set(ready ? 'You do not have permission to manage this Event classification.' : null);
+      } else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => this.load());
       }
     });
     this.load();
@@ -120,7 +125,7 @@ export class EventTaxonomyAdminPageComponent {
         this.loadImpacts(values as TaxonomyItem[]);
       },
       error: error => {
-        if (version !== this.requestVersion) return;
+        if (version !== this.requestVersion || !this.canAccess()) return;
         this.loading.set(false);
         this.error.set(error?.status === 403 ? 'You do not have access to Event classification.' : 'Event classification could not be loaded.');
       },
@@ -158,10 +163,11 @@ export class EventTaxonomyAdminPageComponent {
     const id = this.editingId();
     if (id !== null) { this.prepareUpdate(id, name, slug); return; }
     this.busy.set(true);
+    const version = this.requestVersion;
     const request = this.kind() === 'categories' ? this.service.createCategory({ name, slug, description: this.description().trim() }) : this.service.createTag({ name, slug, description: this.description().trim() });
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => {
-        if (!this.canManage()) { this.busy.set(false); this.drawerOpen.set(false); return; }
+        if (version !== this.requestVersion || !this.canManage()) { this.busy.set(false); this.drawerOpen.set(false); return; }
         this.busy.set(false);
         this.drawerOpen.set(false);
         this.submitted.set(false);
@@ -169,7 +175,7 @@ export class EventTaxonomyAdminPageComponent {
         if (this.kind() === 'categories') this.categories.update(values => [...values, value as EventCategory].sort((a, b) => a.name.localeCompare(b.name)));
         else this.tags.update(values => [...values, value as EventTag].sort((a, b) => a.name.localeCompare(b.name)));
       },
-      error: error => { this.busy.set(false); this.formError.set(this.validationMessage(error)); },
+      error: error => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.formError.set(this.validationMessage(error)); },
     });
   }
 
@@ -183,7 +189,7 @@ export class EventTaxonomyAdminPageComponent {
     this.activityOpen.set(true); this.activityTarget.set(item.name); this.activity.set([]); this.activityError.set(null); this.activityLoading.set(true);
     const request = this.kind() === 'categories' ? this.service.categoryActivity(item.id) : this.service.tagActivity(item.id);
     const version = this.requestVersion;
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => { if (version !== this.requestVersion || !this.canManage()) return; this.activity.set(rows); this.activityLoading.set(false); }, error: () => { if (version !== this.requestVersion) return; this.activityError.set('Activity could not be loaded.'); this.activityLoading.set(false); } });
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => { if (version !== this.requestVersion || !this.canManage()) return; this.activity.set(rows); this.activityLoading.set(false); }, error: () => { if (version !== this.requestVersion || !this.canManage()) return; this.activityError.set('Activity could not be loaded.'); this.activityLoading.set(false); } });
   }
 
   impactSummary(): string {
@@ -201,7 +207,8 @@ export class EventTaxonomyAdminPageComponent {
     const request = state.action === 'deactivate' || state.action === 'reactivate'
       ? (this.kind() === 'categories' ? this.service.categoryLifecycle(state.item.id, state.action, meta) : this.service.tagLifecycle(state.item.id, state.action, meta))
       : this.updateRequest(state.item.id, meta);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (!this.canManage()) { this.busy.set(false); this.confirm.set(null); this.drawerOpen.set(false); return; } this.busy.set(false); this.confirm.set(null); this.drawerOpen.set(false); this.replaceItem(value as TaxonomyItem); this.toast.success(state.action === 'update' ? `${this.singularLabel()} updated` : `${this.singularLabel()} ${state.action === 'deactivate' ? 'deactivated' : 'reactivated'}`); this.loadImpacts([value as TaxonomyItem]); }, error: error => { this.busy.set(false); this.formError.set(this.validationMessage(error)); } });
+    const version = this.requestVersion;
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (version !== this.requestVersion || !this.canManage()) { this.busy.set(false); this.confirm.set(null); this.drawerOpen.set(false); return; } this.busy.set(false); this.confirm.set(null); this.drawerOpen.set(false); this.replaceItem(value as TaxonomyItem); this.toast.success(state.action === 'update' ? `${this.singularLabel()} updated` : `${this.singularLabel()} ${state.action === 'deactivate' ? 'deactivated' : 'reactivated'}`); this.loadImpacts([value as TaxonomyItem]); }, error: error => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.formError.set(this.validationMessage(error)); } });
   }
 
   singularLabel(): string { return this.singular().replace(/^./, value => value.toUpperCase()); }
@@ -210,15 +217,19 @@ export class EventTaxonomyAdminPageComponent {
 
   private loadImpacts(items: readonly TaxonomyItem[]): void {
     if (!this.canManage() || !items.length) return;
+    const version = this.requestVersion;
     const requests = Object.fromEntries(items.map(item => [item.id, this.kind() === 'categories' ? this.service.categoryImpact(item.id) : this.service.tagImpact(item.id)]));
-    forkJoin(requests).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => this.impactById.update(current => ({ ...current, ...(result as Record<string, EventTaxonomyImpact>) })));
+    forkJoin(requests).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => { if (version === this.requestVersion && this.canManage()) this.impactById.update(current => ({ ...current, ...(result as Record<string, EventTaxonomyImpact>) })); },
+      error: () => undefined,
+    });
   }
 
   private loadImpact(item: TaxonomyItem, done: (impact: EventTaxonomyImpact) => void): void {
     this.busy.set(true);
     const request = this.kind() === 'categories' ? this.service.categoryImpact(item.id) : this.service.tagImpact(item.id);
     const version = this.requestVersion;
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: impact => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.impactById.update(current => ({ ...current, [item.id]: impact })); done(impact); }, error: error => { if (version !== this.requestVersion) return; this.busy.set(false); this.formError.set(this.validationMessage(error)); } });
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: impact => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.impactById.update(current => ({ ...current, [item.id]: impact })); done(impact); }, error: error => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.formError.set(this.validationMessage(error)); } });
   }
 
   private prepareUpdate(id: number, name: string, slug: string): void {
@@ -227,7 +238,7 @@ export class EventTaxonomyAdminPageComponent {
     this.loadImpact(item, impact => {
       const changedName = name !== this.originalName();
       if (changedName && this.associationCount(item) > 0) { this.confirm.set({ item, action: 'update', impact }); this.confirmReason.set(''); return; }
-      this.busy.set(true); this.sendUpdate(id, name, slug, { expected_updated_at: impact.updated_at }).subscribe({ next: value => { this.busy.set(false); this.drawerOpen.set(false); this.replaceItem(value as TaxonomyItem); this.toast.success(`${this.singularLabel()} updated`); }, error: error => { this.busy.set(false); this.formError.set(this.validationMessage(error)); } });
+      this.busy.set(true); const version = this.requestVersion; this.sendUpdate(id, name, slug, { expected_updated_at: impact.updated_at }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.drawerOpen.set(false); this.replaceItem(value as TaxonomyItem); this.toast.success(`${this.singularLabel()} updated`); }, error: error => { if (version !== this.requestVersion || !this.canManage()) return; this.busy.set(false); this.formError.set(this.validationMessage(error)); } });
     });
   }
 

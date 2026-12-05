@@ -10,6 +10,10 @@
 .filters .search-field { flex: 1 1 22rem; }
 .filters-button { white-space: nowrap; }
 .directory-summary { color: var(--crm-text-secondary); }
+.directory-pagination { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--crm-space-3); color: var(--crm-text-secondary); }
+.directory-pagination__size { display: flex; align-items: center; gap: var(--crm-space-2); }
+.directory-pagination__size .crm-control { min-width: 5rem; }
+.directory-pagination__actions { display: flex; gap: var(--crm-space-2); }
 .filter-drawer-form, .classification-filter { display: grid; gap: var(--crm-space-4); }
 .filter-options { display: grid; gap: var(--crm-space-2); max-height: 16rem; overflow: auto; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
 .filter-options label { color: var(--crm-text-secondary); }

@@ -64,7 +64,7 @@ describe('EventsService', () => {
       q: '', status: '', publication_status: '', format: '', visibility: '', category: null,
       categories: [], tags: [], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25,
     }).subscribe();
-    const empty = http.expectOne(`${apiBaseUrl}/events/`);
+    const empty = http.expectOne(request => request.url === `${apiBaseUrl}/events/`);
     expect(empty.request.params.has('categories')).toBe(false);
     expect(empty.request.params.has('tags')).toBe(false);
     empty.flush({ count: 0, next: null, previous: null, results: [] });
@@ -73,7 +73,7 @@ describe('EventsService', () => {
       q: '', status: '', publication_status: '', format: '', visibility: '', category: null,
       categories: [2, 5], tags: [7, 9], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 2, page_size: 25,
     }).subscribe();
-    const selected = http.expectOne(`${apiBaseUrl}/events/`);
+    const selected = http.expectOne(request => request.url === `${apiBaseUrl}/events/`);
     expect(selected.request.params.get('categories')).toBe('2,5');
     expect(selected.request.params.get('tags')).toBe('7,9');
     expect(selected.request.params.get('page')).toBe('2');
@@ -87,7 +87,7 @@ describe('EventsService', () => {
     empty.flush([]);
 
     service.listSeries({ categories: [3, 4], tags: [8] }).subscribe();
-    const selected = http.expectOne(`${apiBaseUrl}/event-series/`);
+    const selected = http.expectOne(request => request.url === `${apiBaseUrl}/event-series/`);
     expect(selected.request.params.get('categories')).toBe('3,4');
     expect(selected.request.params.get('tags')).toBe('8');
     selected.flush([]);

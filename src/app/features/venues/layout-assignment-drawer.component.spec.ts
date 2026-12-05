@@ -17,6 +17,7 @@ describe('LayoutAssignmentDrawerComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(LayoutAssignmentDrawerComponent);
+    fixture.componentRef.setInput('canManage', true);
     fixture.componentRef.setInput('layoutTypes', [{ public_id: 'one', name: 'Theatre', slug: 'theatre', description: 'Rows facing a presentation area.', icon_identifier: 'theatre', is_active: true, display_order: 1, created_at: '', updated_at: '' }]);
     fixture.detectChanges();
     fixture.componentInstance.initialize();
@@ -29,6 +30,7 @@ describe('LayoutAssignmentDrawerComponent', () => {
   });
 
   it('does not infer capacity from the illustration', () => {
+    fixture.componentInstance.select('theatre');
     fixture.componentInstance.capacity.set(120);
     fixture.componentInstance.submit();
     expect(fixture.componentInstance.error()).toBeNull();
@@ -54,7 +56,7 @@ describe('LayoutAssignmentDrawerComponent', () => {
   it('projects assignment actions through the shared drawer footer slot', () => {
     const footer = fixture.nativeElement.querySelector('[drawerFooter]') as HTMLElement;
     expect(footer).not.toBeNull();
-    expect(footer.querySelector('.crm-button--neutral')?.textContent).toContain('Cancel');
+    expect(footer.querySelector('.crm-button--secondary')?.textContent).toContain('Cancel');
     expect(footer.querySelector('.crm-button--primary')?.textContent).toContain('Add layout');
   });
 });

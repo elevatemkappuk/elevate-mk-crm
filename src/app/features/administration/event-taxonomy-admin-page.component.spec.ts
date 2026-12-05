@@ -54,7 +54,7 @@ describe('EventTaxonomyAdminPageComponent', () => {
     expect(host.textContent).not.toContain('Event classification types');
     expect(host.textContent).not.toContain('Slug preview');
     expect(host.querySelector('caption')?.classList.contains('visually-hidden')).toBe(true);
-    expect(host.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--brand')).toBe(true);
+    expect(host.querySelector('.crm-page-heading button.crm-button')?.classList.contains('crm-button--brand')).toBe(true);
     expect((host.querySelector('input[type="search"]') as HTMLInputElement).placeholder).toBe('Search categories...');
     expect(host.querySelectorAll('thead th').length).toBe(5);
     expect(host.querySelectorAll('col.equal-column').length).toBe(4);
@@ -80,8 +80,8 @@ describe('EventTaxonomyAdminPageComponent', () => {
     expect(page.drawerDescription()).toBe('Create a category to classify Events and Event Series.');
     page.openCreate();
     fixture.detectChanges();
-    expect((host.querySelector('input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Networking');
-    expect((host.querySelector('textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the types of events in this category.');
+    expect((host.querySelector('app-crm-drawer input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Networking');
+    expect((host.querySelector('app-crm-drawer textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the types of events in this category.');
 
     page.openEdit(page.items()[0]);
     expect(page.drawerTitle()).toBe('Edit category');
@@ -92,7 +92,7 @@ describe('EventTaxonomyAdminPageComponent', () => {
     fixture.detectChanges();
     expect(page.drawerTitle()).toBe('Add tag');
     expect(page.drawerDescription()).toBe('Create a tag to describe event topics and interests.');
-    expect((host.querySelector('input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Leadership');
-    expect((host.querySelector('textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the topic or interest this tag represents.');
+    expect((host.querySelector('app-crm-drawer input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Leadership');
+    expect((host.querySelector('app-crm-drawer textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the topic or interest this tag represents.');
   });
 });

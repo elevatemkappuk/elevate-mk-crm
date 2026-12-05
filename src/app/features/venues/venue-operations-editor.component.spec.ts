@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { CatalogueService } from '../../core/catalogue/catalogue.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
@@ -19,10 +20,11 @@ describe('VenueOperationsEditorComponent', () => {
       imports: [VenueOperationsEditorComponent],
       providers: [
         { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => true } },
-        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
+        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), photoAccessUrl: () => '/api/v1/venues/7/photos/1/access/', photoPreviewUrl: () => '/api/v1/venues/7/photos/1/preview/', bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
         { provide: CatalogueService, useValue: { categories: () => of([]), facilities: () => of([]), layouts: () => of([]) } },
-        { provide: ProtectedMediaService, useValue: {} },
+        { provide: ProtectedMediaService, useValue: { load$: () => of(new ArrayBuffer(0)) } },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map(), queryParamMap: new Map(), data: {} } } },
       ],
     });
     fixture = TestBed.createComponent(VenueOperationsEditorComponent);

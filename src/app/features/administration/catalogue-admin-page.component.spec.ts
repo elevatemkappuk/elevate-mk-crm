@@ -17,6 +17,7 @@ describe('CatalogueAdminPageComponent', () => {
   } as unknown as CatalogueService;
 
   beforeEach(async () => {
+    capabilities.set(['EVENTS_FACILITY_CATALOGUE_MANAGE']);
     await TestBed.configureTestingModule({
       imports: [CatalogueAdminPageComponent],
       providers: [
@@ -71,8 +72,8 @@ describe('CatalogueAdminPageComponent', () => {
     expect(fixture.componentInstance.drawerTitle()).toBe('Add facility');
     expect(fixture.componentInstance.drawerDescription()).toBe('Create a facility to make it available for Venues and Spaces.');
     expect(host.querySelector('app-crm-drawer')).not.toBeNull();
-    expect((host.querySelector('input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Wi-Fi');
-    expect((host.querySelector('textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe this facility for staff and event planners.');
+    expect((host.querySelector('app-crm-drawer form input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Wi-Fi');
+    expect((host.querySelector('app-crm-drawer form textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe this facility for staff and event planners.');
     expect(host.textContent).toContain('Category (optional)');
   });
 });

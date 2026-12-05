@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventSeries, EventTag } from '../../core/events/events.types';
+import { EventCategory, EventPageSize, EventSeries, EventTag, PaginatedEventSeries } from '../../core/events/events.types';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
@@ -23,13 +23,11 @@ export class EventSeriesPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(StaffAccessService);
   readonly series = signal<EventSeries[]>([]);
+  readonly response = signal<PaginatedEventSeries | null>(null);
   readonly categories = signal<EventCategory[]>([]);
   readonly tags = signal<EventTag[]>([]);
-  readonly query = signal('');
-  readonly status = signal<'all' | 'active' | 'inactive'>('all');
   readonly categoryIds = signal<number[]>([]);
   readonly tagIds = signal<number[]>([]);
-  readonly ordering = signal<'name' | '-name' | 'start_at' | '-start_at'>('start_at');
   readonly filtersOpen = signal(false);
   readonly categorySearch = signal('');
   readonly tagSearch = signal('');
@@ -37,6 +35,12 @@ export class EventSeriesPageComponent {
   readonly pendingTagIds = signal<number[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly page = signal(1);
+  readonly pageSize = signal<EventPageSize>(25);
+  readonly pageSizes: EventPageSize[] = [25, 50, 100];
+  private requestVersion = 0;
+  private catalogueRequestVersion = 0;
+  private accessRecoveryPending = false;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canManage = () => this.access.hasCapability('EVENTS_SERIES_MANAGE');
@@ -44,10 +48,19 @@ export class EventSeriesPageComponent {
   constructor() {
     effect(() => {
       const ready = this.access.status() === 'ready';
-      if (!ready || !this.canRead()) { this.series.set([]); this.categories.set([]); this.tags.set([]); this.loading.set(false); this.error.set(ready ? 'You do not have permission to view Event Series.' : null); }
+      if (!ready || !this.canRead()) {
+        this.accessRecoveryPending = true;
+        this.requestVersion += 1;
+        this.catalogueRequestVersion += 1;
+        this.series.set([]); this.response.set(null); this.categories.set([]); this.tags.set([]);
+        this.filtersOpen.set(false); this.loading.set(false);
+        this.error.set(ready ? 'You do not have permission to view Event Series.' : null);
+      } else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => { this.loadCatalogues(); this.load(); });
+      }
     });
-    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.categories.set(values), error: () => this.categories.set([]) });
-    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.tags.set(values), error: () => this.tags.set([]) });
+    this.loadCatalogues();
     this.load();
   }
 
@@ -57,26 +70,39 @@ export class EventSeriesPageComponent {
       this.error.set('You do not have permission to view Event Series.');
       return;
     }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.error.set(null);
-    this.service.listSeries({ categories: this.categoryIds(), tags: this.tagIds() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => { this.series.set(Array.isArray(result) ? result : result.results); this.loading.set(false); },
-      error: () => { this.error.set('Event Series could not be loaded right now.'); this.loading.set(false); },
+    this.service.listSeries({ categories: this.categoryIds(), tags: this.tagIds(), page: this.page(), page_size: this.pageSize() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return;
+        const response = Array.isArray(result) ? { count: result.length, next: null, previous: null, results: result } : result;
+        this.response.set(response); this.series.set(response.results); this.loading.set(false);
+      },
+      error: () => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set('Event Series could not be loaded right now.'); this.loading.set(false); },
     });
   }
 
-  filteredSeries(): EventSeries[] {
-    const text = this.query().trim().toLocaleLowerCase();
-    const categoryIds = this.categoryIds(); const tagIds = this.tagIds();
-    return this.series().filter(item => (!text || `${item.title} ${item.short_description}`.toLocaleLowerCase().includes(text)) && (this.status() === 'all' || (this.status() === 'active' ? item.is_active : !item.is_active)) && (!categoryIds.length || (item.category !== null && categoryIds.includes(item.category))) && (!tagIds.length || tagIds.some(id => item.tags.includes(id)))).sort((left, right) => this.ordering() === 'name' ? left.title.localeCompare(right.title) : this.ordering() === '-name' ? right.title.localeCompare(left.title) : this.ordering() === '-start_at' ? right.first_start_at.localeCompare(left.first_start_at) : left.first_start_at.localeCompare(right.first_start_at));
+  private loadCatalogues(): void {
+    const version = ++this.catalogueRequestVersion;
+    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: values => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.categories.set(values); },
+      error: () => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.categories.set([]); },
+    });
+    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: values => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.tags.set(values); },
+      error: () => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.tags.set([]); },
+    });
   }
+
+  filteredSeries(): EventSeries[] { return this.series(); }
 
   filteredCategories(): EventCategory[] { const search = this.categorySearch().trim().toLocaleLowerCase(); return this.categories().filter(item => !search || item.name.toLocaleLowerCase().includes(search)); }
   filteredTags(): EventTag[] { const search = this.tagSearch().trim().toLocaleLowerCase(); return this.tags().filter(item => !search || item.name.toLocaleLowerCase().includes(search)); }
-  activeFilterCount(): number { return (this.query().trim() ? 1 : 0) + (this.status() !== 'all' ? 1 : 0) + this.categoryIds().length + this.tagIds().length + (this.ordering() !== 'start_at' ? 1 : 0); }
+  activeFilterCount(): number { return this.categoryIds().length + this.tagIds().length; }
   hasActiveFilters(): boolean { return this.activeFilterCount() > 0; }
   openFilters(): void { this.pendingCategoryIds.set([...this.categoryIds()]); this.pendingTagIds.set([...this.tagIds()]); this.categorySearch.set(''); this.tagSearch.set(''); this.filtersOpen.set(true); }
-  applyFilters(): void { this.categoryIds.set([...this.pendingCategoryIds()]); this.tagIds.set([...this.pendingTagIds()]); this.filtersOpen.set(false); this.load(); }
+  applyFilters(): void { this.categoryIds.set([...this.pendingCategoryIds()]); this.tagIds.set([...this.pendingTagIds()]); this.page.set(1); this.filtersOpen.set(false); this.load(); }
   clearClassificationFilters(): void { this.pendingCategoryIds.set([]); this.pendingTagIds.set([]); }
   togglePendingCategory(id: number): void { this.pendingCategoryIds.update(values => values.includes(id) ? values.filter(value => value !== id) : [...values, id]); }
   togglePendingTag(id: number): void { this.pendingTagIds.update(values => values.includes(id) ? values.filter(value => value !== id) : [...values, id]); }
@@ -84,8 +110,13 @@ export class EventSeriesPageComponent {
   pendingTagSelected(id: number): boolean { return this.pendingTagIds().includes(id); }
 
   categoryName(id: number | null): string { return id === null ? 'Not assigned' : this.categories().find(value => value.id === id)?.name ?? `Category ${id}`; }
-  tagNames(item: EventSeries): string[] { return item.tags.map(id => this.tags().find(value => value.id === id)?.name ?? `Tag ${id}`); }
-  clearFilters(): void { this.query.set(''); this.status.set('all'); this.categoryIds.set([]); this.tagIds.set([]); this.ordering.set('start_at'); this.filtersOpen.set(false); this.load(); }
+  tagNames(item: EventSeries): string[] { return (item.tags ?? []).map(id => this.tags().find(value => value.id === id)?.name ?? `Tag ${id}`); }
+  clearFilters(): void { this.categoryIds.set([]); this.tagIds.set([]); this.page.set(1); this.filtersOpen.set(false); this.load(); }
+  totalPages(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.pageSize())); }
+  hasPreviousPage(): boolean { return !!this.response()?.previous; }
+  hasNextPage(): boolean { return !!this.response()?.next; }
+  goToPage(page: number): void { const target = Math.min(Math.max(1, page), this.totalPages()); if (target === this.page()) return; this.page.set(target); this.load(); }
+  updatePageSize(value: string): void { const size = Number(value) as EventPageSize; if (!this.pageSizes.includes(size)) return; this.pageSize.set(size); this.page.set(1); this.load(); }
 
   recurrenceLabel(series: EventSeries): string {
     try {

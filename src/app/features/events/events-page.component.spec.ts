@@ -3,12 +3,13 @@ import { Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_CONFIG } from '../../core/http/api-config';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsPageComponent } from './events-page.component';
 
 describe('EventsPageComponent', () => {
   let fixture: ComponentFixture<EventsPageComponent>;
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [EventsPageComponent], providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } }, { provide: Router, useValue: { navigate: vi.fn(() => Promise.resolve(true)) } }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [EventsPageComponent], providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } }, { provide: Router, useValue: { navigate: vi.fn(() => Promise.resolve(true)) } }, { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } }] }).compileComponents();
     fixture = TestBed.createComponent(EventsPageComponent);
   });
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());

@@ -80,6 +80,7 @@ export class EventDetailPageComponent implements OnDestroy {
   private activityRequestVersion = 0;
   private activityInFlight = false;
   private activityStale = true;
+  private accessRecoveryPending = false;
   private mediaDownloadVersion = 0;
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
@@ -112,6 +113,7 @@ export class EventDetailPageComponent implements OnDestroy {
     effect(() => {
       const accessReady = this.access.status() === 'ready';
       if (!accessReady || !this.canRead()) {
+        this.accessRecoveryPending = true;
         untracked(() => {
         this.requestVersion += 1;
         this.cancelPdfRequests();
@@ -135,6 +137,9 @@ export class EventDetailPageComponent implements OnDestroy {
         this.loading.set(false);
         this.error.set(accessReady ? 'You do not have permission to view this event.' : null);
         });
+      } else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => this.load());
       }
     });
     this.load();
@@ -152,7 +157,7 @@ export class EventDetailPageComponent implements OnDestroy {
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
-      error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
+      error: (error: HttpErrorResponse) => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
   }
 
@@ -267,7 +272,7 @@ export class EventDetailPageComponent implements OnDestroy {
         finally { this.mediaDownloadingId.set(null); }
       },
       error: () => {
-        if (downloadVersion !== this.mediaDownloadVersion) return;
+        if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
         this.mediaDownloadingId.set(null);
         this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
       },
@@ -279,7 +284,7 @@ export class EventDetailPageComponent implements OnDestroy {
     this.mediaState.set('loading');
     this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: media => { if (version !== this.requestVersion || !this.canRead()) return; this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
-      error: (error: HttpErrorResponse) => { this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
+      error: (error: HttpErrorResponse) => { if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
     });
   }
   loadSchedules(): void {
@@ -287,7 +292,7 @@ export class EventDetailPageComponent implements OnDestroy {
     this.scheduleState.set('loading'); this.scheduleError.set(null);
     this.service.listSchedules(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: schedules => { if (version !== this.requestVersion || !this.canRead()) return; this.schedules.set(schedules); this.scheduleState.set('success'); },
-      error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
+      error: (error: HttpErrorResponse) => { if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
     });
   }
   loadActivity(): void {

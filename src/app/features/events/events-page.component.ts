@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
@@ -38,6 +38,8 @@ export class EventsPageComponent {
   readonly filtersOpen = signal(false);
   readonly createOpen = signal(false);
   private requestVersion = 0;
+  private catalogueRequestVersion = 0;
+  private accessRecoveryPending = false;
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
@@ -46,14 +48,22 @@ export class EventsPageComponent {
     effect(() => {
       const accessReady = this.access.status() === 'ready';
       if (!accessReady || !this.canRead()) {
+        this.accessRecoveryPending = true;
         this.requestVersion += 1;
+        this.catalogueRequestVersion += 1;
         this.response.set(null);
+        this.categories.set([]);
+        this.tags.set([]);
+        this.filtersOpen.set(false);
+        this.createOpen.set(false);
         this.loading.set(false);
         this.error.set(accessReady ? 'You do not have permission to view Events.' : null);
+      } else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => { this.loadCatalogues(); this.load(); });
       }
     });
-    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.categories.set(values), error: () => this.categories.set([]) });
-    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.tags.set(values), error: () => this.tags.set([]) });
+    this.loadCatalogues();
     this.load();
   }
 
@@ -67,8 +77,20 @@ export class EventsPageComponent {
     this.loading.set(true);
     this.error.set(null);
     this.service.list(this.query()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.response.set(Array.isArray(result) ? { count: result.length, next: null, previous: null, results: result } : result); this.loading.set(false); },
-      error: () => { this.error.set('Events could not be loaded right now.'); this.loading.set(false); },
+      next: result => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.response.set(Array.isArray(result) ? { count: result.length, next: null, previous: null, results: result } : result); this.loading.set(false); },
+      error: () => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set('Events could not be loaded right now.'); this.loading.set(false); },
+    });
+  }
+
+  private loadCatalogues(): void {
+    const version = ++this.catalogueRequestVersion;
+    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: values => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.categories.set(values); },
+      error: () => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.categories.set([]); },
+    });
+    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: values => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.tags.set(values); },
+      error: () => { if (version === this.catalogueRequestVersion && this.canRead() && this.access.status() === 'ready') this.tags.set([]); },
     });
   }
 

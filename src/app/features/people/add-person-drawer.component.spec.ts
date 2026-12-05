@@ -115,7 +115,7 @@ describe('Add person drawer and shared creation', () => {
     if (action === 'backdrop') dialog.dispatchEvent(new MouseEvent('click', { clientX: -1 }));
     fixture.detectChanges();
     expect(drawer.discardOpen()).toBe(true);
-    (dialog.querySelector('app-confirmation-dialog .crm-button--secondary') as HTMLElement).click();
+    (dialog.querySelector('app-confirmation-dialog .crm-button--neutral') as HTMLElement).click();
     fixture.detectChanges();
     expect(drawer.discardOpen()).toBe(false);
     expect(drawer.writer()!.personForm()!.form.controls.first_name.value).toBe('Ama');

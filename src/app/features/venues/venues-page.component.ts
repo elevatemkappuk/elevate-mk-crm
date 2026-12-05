@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -35,6 +35,9 @@ export class VenuesPageComponent {
   readonly response = signal<PaginatedVenues | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  private requestVersion = 0;
+  private facilityRequestVersion = 0;
+  private accessRecoveryPending = false;
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canCreate = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   readonly canFacilityFilter = () => this.access.hasCapability('EVENTS_VENUE_OPERATIONS_READ');
@@ -47,10 +50,26 @@ export class VenuesPageComponent {
     effect(() => {
       const ready = this.access.status() === 'ready';
       const allowed = ready && this.canFacilityFilter();
-      if (!allowed) { this.facilities.set([]); this.facilitiesRequested = false; return; }
+      if (!allowed) { this.facilityRequestVersion += 1; this.facilities.set([]); this.facilitiesRequested = false; }
+      if (!ready || !this.canRead()) {
+        this.accessRecoveryPending = true;
+        this.requestVersion += 1;
+        this.response.set(null); this.addOpen.set(false); this.advancedFiltersOpen.set(false); this.loading.set(false);
+        this.error.set(ready ? 'You do not have permission to view venues.' : null);
+        return;
+      }
+      if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => this.load());
+      }
+      if (!allowed) return;
       if (!this.facilitiesRequested) {
         this.facilitiesRequested = true;
-        this.service.facilityDefinitions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.facilities.set(values.filter(item => item.is_active)), error: () => this.facilities.set([]) });
+        const version = ++this.facilityRequestVersion;
+        this.service.facilityDefinitions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: values => { if (version === this.facilityRequestVersion && this.access.status() === 'ready' && this.canFacilityFilter()) this.facilities.set(values.filter(item => item.is_active)); },
+          error: () => { if (version === this.facilityRequestVersion && this.access.status() === 'ready' && this.canFacilityFilter()) this.facilities.set([]); },
+        });
       }
     });
     this.load();
@@ -58,8 +77,12 @@ export class VenuesPageComponent {
 
   load(): void {
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view venues.'); return; }
+    const version = ++this.requestVersion;
     this.loading.set(true); this.error.set(null);
-    this.service.list(this.query()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.response.set(value); this.loading.set(false); }, error: () => { this.error.set('Venues could not be loaded right now.'); this.loading.set(false); } });
+    this.service.list(this.query()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: value => { if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.response.set(value); this.loading.set(false); },
+      error: () => { if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set('Venues could not be loaded right now.'); this.loading.set(false); },
+    });
   }
 
   update(patch: Partial<VenueDirectoryQuery>): void { this.query.update(value => ({ ...value, ...patch, page: 1 })); this.load(); }

@@ -93,6 +93,16 @@ export const catalogueGuard: CanActivateFn = (route) => {
   return (hasRequired || hasAny) ? true : redirectTo('/access-denied');
 };
 
+export const capabilityGuard: CanActivateFn = (route) => {
+  const auth = inject(AuthService);
+  const access = inject(StaffAccessService);
+  const user = auth.currentUser();
+  if (!auth.authInitialized()) return true;
+  if (!user) return redirectTo('/login');
+  const required = (route.data['requiredCapabilities'] as string[] | undefined)?.filter(Boolean) ?? [];
+  return required.length > 0 && required.every(code => access.hasCapability(code)) ? true : redirectTo('/access-denied');
+};
+
 export const privacyAdministrationGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const staffAccess = inject(StaffAccessService);

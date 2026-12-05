@@ -16,7 +16,10 @@ describe('VenueContactWriteDrawerComponent', () => {
     const submitted: unknown[] = [];
     fixture.componentInstance.submitted.subscribe(value => submitted.push(value));
     fixture.componentInstance.draft = { ...fixture.componentInstance.draft, name: 'Sarah Mitchell', email: 'sarah@example.com', phone: '+44 20 1234 5678', notes: 'Events enquiries', is_primary: true };
-    fixture.componentInstance.submit(fixture.nativeElement.querySelector('form') as HTMLFormElement);
+    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    const name = form.querySelector('[name="name"]') as HTMLInputElement;
+    name.value = 'Sarah Mitchell'; name.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.componentInstance.submit(form);
     expect(submitted[0]).toEqual(expect.objectContaining({ name: 'Sarah Mitchell', email: 'sarah@example.com', phone: '+44 20 1234 5678', notes: 'Events enquiries', is_primary: true }));
   });
 

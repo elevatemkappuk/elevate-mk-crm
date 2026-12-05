@@ -1,7 +1,7 @@
 # Events V1 — Staff CRM frontend
 
 Status: **Source-inspected UI integration; automated frontend tests remain
-deferred for final hardening.** This document records source and build evidence
+deferred for final hardening.** This document records source and historical build evidence
 for the current committed Events workspace; no commit or
 deployment is implied.
 The API contract and authorization rules are authoritative in
@@ -48,7 +48,7 @@ limitation rather than introducing an unsafe local editor.
 
 ### Event categories and tags
 
-**Status: Implemented in CRM source; automated and browser validation remain
+**Status: Implemented in CRM source; browser and runtime validation remain
 unverified.** The Create/Edit Event editor loads active categories and tags
 through `EventsService.listCategories()` and `EventsService.listTags()`. A
 single optional category and zero or more tags are represented as numeric
@@ -145,8 +145,8 @@ types. Runtime projection authorization coverage remains an API responsibility.
 
 ### Capability compatibility
 
-**Implemented / source-inspected; automated tests and runtime API compatibility
-remain unverified.** The CRM now recognizes the nine additive API capability
+**Implemented / source-inspected; runtime API compatibility remains
+unverified.** The final supplied CRM suite passed 795/795. The CRM now recognizes the nine additive API capability
 codes introduced by API commit `21775c2`:
 
 - venue operations read/manage;
@@ -165,6 +165,12 @@ Deployment compatibility requires CRM support for these codes before the API
 begins returning them to deployed clients. Existing API responses without the
 codes remain supported, and no API, Community, or Mobile files were modified.
 
+For rolling deployment, deploy the CRM capability-registry/parser compatibility
+before enabling API disclosure of the independent category/tag codes. Keep the
+legacy combined capability accepted until all supported CRM clients have the
+independent-code registry. This is a deployment-order requirement, not a client
+side authorization boundary.
+
 The CRM catalogue workspace consumes the two disclosed capability codes
 independently. Missing codes confer no access; unknown, duplicate, malformed or
 extra response data remains rejected. Catalogue routes are guarded directly by
@@ -178,8 +184,8 @@ route checks its own capability family.
 
 ### Venue configuration catalogues
 
-**Implemented / source-inspected; automated specs and browser UAT remain
-unexecuted.** Administration catalogue routes provide Facilities, Facility
+**Implemented / source-inspected; browser UAT remains unverified.** The final
+supplied CRM suite passed 795/795. Administration catalogue routes provide Facilities, Facility
 categories, Layout types and a combined catalogue activity view. Facilities and
 categories require `EVENTS_FACILITY_CATALOGUE_MANAGE` for management and the
 backend accepts either `EVENTS_VENUE_OPERATIONS_READ` or the facility catalogue
@@ -216,8 +222,8 @@ are ignored by capability checks.
 
 ### Venue and Space operational controls
 
-**Implemented / source-inspected; automated specs and browser UAT remain
-unexecuted.** `VenueOperationsEditorComponent` is shared by Venue and Space
+**Implemented / source-inspected; browser UAT remains unverified.** The final
+supplied CRM suite passed 795/795. `VenueOperationsEditorComponent` is shared by Venue and Space
 detail workflows. It provides authorized controls for custom layouts and
 positive capacities, facility-definition create/edit/deactivate/reactivate,
 Venue and Space facility assignment and notes, indicative hire rates with
@@ -262,7 +268,8 @@ confirmations and clears operational state; venue and space lifecycle guards
 remain enforced immediately before every write.
 
 The current worktree includes the Events list, write, detail, and Event Series
-screens. Final automated frontend tests and browser UAT remain deferred.
+screens. Final supplied frontend validation passed 795/795; browser UAT remains
+deferred.
 
 ### Event and Event Series Overview presentation
 
@@ -326,15 +333,27 @@ operation audit is owned by the API/Admin service layer. Source: Event/Series
 detail components, `events-activity-presentation.ts`, and the API
 [`EVENTS.md`](../../elevate-mk-api/docs/EVENTS.md#media-audit-activity-projection-2026-12-03).
 
-Validation on 2026-12-03: application and spec TypeScript checks passed and the
-Angular production build completed (existing component stylesheet budget
-warnings remain). Frontend automated specs were not executed.
+Historical validation on 2026-12-03: application and spec TypeScript checks
+passed and the Angular production build completed (existing component stylesheet
+budget warnings remained). Frontend automated specs were not executed. This
+evidence predates the current CRM HEAD `fb8a383` and is not current H1-H4 build
+acceptance evidence.
+
+The earlier supplied validation reported TypeScript success but an Angular build
+blocked by `spawn EPERM`; the prior CRM full run covered **98/107 files and
+761/777 tests**. Final supplied validation supersedes that result with
+**795/795 tests**, passing TypeScript, Angular build and diff checks. Existing CSS
+budget warnings remain. Browser/runtime authorization, operational migration and
+deployment verification are not established by these checks.
+
+Earlier section-specific statements that specs were unexecuted or that the
+Angular build was blocked refer to superseded validation snapshots.
 
 ## Scope limits
 
 The current CRM reference does not currently provide a workflow for:
 
-- series editing or excluded-occurrence management; the uncommitted worktree
+- series editing or excluded-occurrence management; the current committed source
   adds series creation, preview, and occurrence-generation pages, but those
   pages remain unverified and unaccepted;
 - full Event Series editing, excluded-occurrence management, or a dedicated
@@ -369,26 +388,29 @@ and resources are not included. The authoritative request semantics and
 backend authorization are documented in the [API Events media ordering
 contract](../../elevate-mk-api/docs/EVENTS.md#media-gallery-ordering).
 
-Component specs cover the ordering cases in source, but automated tests have
-not been executed. Browser UAT, including final interaction and failure-path
+Component specs cover the ordering cases in source, and the final supplied CRM
+suite passed 795/795. Browser UAT, including final interaction and failure-path
 acceptance, is outstanding and remains a blocker to frontend validation.
 
 ## Verification and review evidence
 
 - Source review covered `src/app/core/events/`, `src/app/features/events/`,
   `src/app/app.routes.ts`, the CRM shell, and staff-access projection code.
-- CRM Events implementation baseline is commit `3882104`, including the
-  earlier Events commits `e156bbb` and `b39cb3f`.
-- The current polish-stage `npm run build`, TypeScript validation and
-  `git diff --check` results are recorded in the coordinated handoff; existing
-  CSS budget warnings remain and automated frontend tests are intentionally
-  deferred.
-- Events component specs exist but have not been executed. No browser UAT or
-  independent Frontend/QA/OWASP sign-off is available in the reviewed
-  workspace evidence.
+- Historical CRM Events implementation baseline is commit `3882104`, including
+  the earlier Events commits `e156bbb` and `b39cb3f`.
+- Last committed CRM source reference is commit `fb8a383`; the current working
+  tree contains additional frontend and test-source changes beyond that commit.
+  The historical polish-stage results and earlier partial-run/build-blocker are
+  retained as historical evidence only. Final supplied TypeScript, Angular build
+  and diff checks passed; the CRM suite passed 795/795, with existing CSS budget
+  warnings. Browser/runtime authorization, migration application and deployment
+  remain unverified.
+- The final CRM suite passed 795/795. No browser UAT or independent
+  Frontend/QA/OWASP sign-off is available in the reviewed workspace evidence.
 
-Cross-repository acceptance remains dependent on API authorization, migration
-application, live-server refresh before browser UAT, and final
+Cross-repository H1-H4 acceptance retains the supplied clean API/CRM validation
+result but remains dependent on operational migration verification, live-server
+refresh before browser UAT, runtime authorization, and final
 capability-projection verification. Outstanding product follow-ups include
 full Event Series editing and future-update UI, consumer media delivery, and
 public/Community/Mobile workflows.
@@ -506,7 +528,10 @@ Django check with **0 issues**. Main's focused access-route schema script exited
 `0` with **no warnings or errors**, confirming both routes' session security,
 declared responses and exact projection. The separate repository-wide schema
 command exited `0` with **244 warnings (188 unique) and 189 errors (42 unique)**;
-it is not a clean global validation result. See the
+it is not a clean global validation result. A separate API evidence record
+reports **245 warnings and 185 graceful-fallback errors** for another historical
+run; these counts are not directly comparable and neither is current H1-H4
+schema evidence. See the
 [API evidence record](../../elevate-mk-api/docs/EVENTS.md#protected-staff-media-access-2026-12-02)
 for authoritative backend validation scope and sources.
 
@@ -555,10 +580,22 @@ details and online values.
 
 The CRM event contract represents `ONLINE`, `REUSABLE_VENUE`,
 `ONE_OFF_STRUCTURED`, and `LEGACY_UNSTRUCTURED` sources, optional `venue_space`,
-`ONE_OFF_STRUCTURED`, and `LEGACY_UNSTRUCTURED` sources, optional `venue_space`,
 structured `location_details`, and the server-managed `venue_snapshot`.
 `EventsService` exposes navigation, freshness, controlled preview/apply refresh,
 bulk refresh, future-series updates, and series recovery methods against the
 existing API routes. Clients must not submit `venue_snapshot`; the API captures
 and projects snapshots according to capability and privacy rules. Publication
 and recurrence eligibility remain backend decisions.
+
+For `REUSABLE_VENUE`, the editor submits the selected Venue and optional Space
+as the authoritative assignment. An empty location-details object is omitted
+from the write payload, so unrelated edits do not erase existing server-managed
+snapshot or override data; explicit controlled display/instruction overrides
+remain subject to the API contract and capability rules. Existing restricted
+arrival instructions are preserved by the API when omitted by a caller without
+restricted-location manage capability; an authorized restricted-location manager
+may explicitly replace or clear that field. `ONE_OFF_STRUCTURED`
+locations submit their structured details, while Online locations clear physical
+assignments. This is source-inspected and covered by the final CRM suite, but
+browser/runtime authorization and operational deployment verification remain
+unverified.

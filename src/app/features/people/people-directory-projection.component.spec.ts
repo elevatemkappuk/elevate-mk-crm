@@ -118,20 +118,21 @@ describe('People directory projected columns', () => {
     const host = await render([basePerson]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     (host.querySelector('[data-label="Job title"]') as HTMLElement).click();
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/people', 11]);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/people', 11], { queryParams: undefined });
   });
 
-  it.each(['Enter', ' '])('activates the native name link with %s without adding a row tab stop', async key => {
+  it.each(['Enter', ' '])('activates the clickable row with %s while retaining the native name link', async key => {
     const host = await render([basePerson]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const link = host.querySelector('.row-link') as HTMLAnchorElement;
+    const row = host.querySelector('tbody tr') as HTMLTableRowElement;
     expect(link.tabIndex).toBe(0);
-    expect(host.querySelector('tbody tr')?.hasAttribute('tabindex')).toBe(false);
-    expect(host.querySelector('tbody tr')?.getAttribute('role')).toBeNull();
+    expect(row.getAttribute('tabindex')).toBe('0');
+    expect(row.getAttribute('role')).toBeNull();
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-    link.dispatchEvent(event);
+    row.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/people', 11]);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/people', 11], { queryParams: undefined });
     link.dispatchEvent(new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true }));
     expect(navigate).toHaveBeenCalledTimes(1);
   });

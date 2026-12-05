@@ -38,10 +38,10 @@ export const CRM_NAVIGATION: readonly CrmNavigationModule[] = [
     item('marketing.campaigns', 'Campaigns', '/marketing/campaigns', 'M4 5h16v14H4zM8 9h8M8 13h5'),
   ] },
   { id: 'administration', label: 'Administration', icon: 'm9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', children: [
-    item('administration.overview', 'Administration overview', '/administration', 'm9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', { exact: true, visibleKey: 'administration' }),
+    item('administration.overview', 'Administration overview', '/administration', 'm9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0-8', { exact: true, visibleKey: 'crmAdmin' }),
     item('administration.staff', 'Staff Management', '/staff-management', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0-8M17 11a4 4 0 0 0 4-4 4 4 0 0 0-4-4', { visibleKey: 'staffManagement' }),
     item('administration.moderation', 'Moderation', '/moderation', 'M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Zm0 5v4m0 3h.01', { visibleKey: 'moderation' }),
-    item('administration.imports', 'Historical Imports', '/imports', 'M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7', { visibleKey: 'administration' }),
+    item('administration.imports', 'Historical Imports', '/imports', 'M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7', { visibleKey: 'crmAdmin' }),
   ] },
   { id: 'privacy', label: 'Privacy & governance', icon: 'M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Zm0 5v5m0 3h.01', children: [
     item('privacy.administration', 'Privacy Administration', '/privacy-administration', 'M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Zm0 5v5m0 3h.01', { visibleKey: 'privacy' }),

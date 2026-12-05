@@ -78,11 +78,11 @@ export interface EventWriteRequest {
   timezone: string;
   location_name?: string;
   format?: 'IN_PERSON' | 'ONLINE';
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails | null;
   visibility?: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
   venue?: number | null;
   venue_space?: number | null;
-  location_source?: LocationSource | null;
-  location_details?: LocationDetails;
   category?: number | null;
   tags?: number[];
   online_platform?: string;
@@ -121,7 +121,7 @@ export interface EventSeries {
   updated_at: string;
 }
 
-export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active'>;
+export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active' | 'venue_snapshot' | 'venue_space_name'>;
 
 export interface EventCategory { id: number; name: string; slug: string; description: string; is_active: boolean; }
 export interface EventTag { id: number; name: string; slug: string; description: string; is_active: boolean; }

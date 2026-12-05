@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, HostListener, inject, input, OnDestroy, output, signal } from '@angular/core';
+import { Component, DestroyRef, effect, HostListener, inject, input, OnDestroy, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,6 +16,7 @@ import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventLocationEditorComponent, EventLocationOption, EventLocationEditorValue } from './event-location-editor.component';
+import { locationEditorValueFromRecord, locationWriteFields } from './event-location-contract';
 import { EventClassificationEditorComponent } from './event-classification-editor.component';
 import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
 import { Venue as VenueRecord } from '../../core/venues/venue.types';
@@ -58,6 +59,9 @@ export class EventWritePageComponent implements OnDestroy {
   private readonly originalCategoryId = signal<number | null | undefined>(undefined);
   private readonly originalTagIds = signal<number[] | undefined>(undefined);
   private readonly pendingNavigation = signal<'events' | 'media' | null>(null);
+  private requestVersion = 0;
+  private catalogueRequestVersion = 0;
+  private accessRecoveryPending = false;
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]],
     short_description: ['', Validators.maxLength(500)],
@@ -111,11 +115,25 @@ export class EventWritePageComponent implements OnDestroy {
       const canManageMedia = accessReady && this.access.hasCapability('EVENTS_MEDIA_MANAGE');
       const authenticationLost = status === 'unauthenticated' || status === 'forbidden';
       const mediaReadLost = authenticationLost || (accessReady && !canReadMedia);
+      const writeAccessLost = !accessReady || !canReadMedia || !this.canWrite();
       if (mediaReadLost) {
         if (this.persistedCover() !== null) this.persistedCover.set(null);
         if (this.previewCover() !== null) this.previewCover.set(null);
       }
+      if (writeAccessLost) {
+        this.accessRecoveryPending = true;
+        this.requestVersion += 1;
+        if (this.eventId) {
+          this.event.set(null);
+          this.loading.set(false);
+          this.form.reset({ name: '', short_description: '', description_html: '', start_at: '', end_at: '', timezone: 'Europe/London', location_name: '', location_source: 'REUSABLE_VENUE', location_details: '', venue_space: null, format: 'IN_PERSON', online_platform: '', online_join_url: '', online_access_instructions: '', visibility: 'PUBLIC', venue: null, category: null, tags: [] });
+        }
+      } else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => { this.loadCatalogues(); this.loadExistingEvent(); });
+      }
       if (!accessReady || (accessReady && !this.access.hasCapability('EVENTS_READ'))) {
+        this.catalogueRequestVersion += 1;
         if (this.categories().length) this.categories.set([]);
         if (this.tags().length) this.tags.set([]);
       }
@@ -124,56 +142,63 @@ export class EventWritePageComponent implements OnDestroy {
       if (accessReady && !this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) this.clearRestrictedLocationDetails();
     });
     this.loadCatalogues();
-    if (this.eventId) {
-      this.service.get(this.eventId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: event => {
-          this.event.set(event);
-          this.originalCategoryId.set(event.category ?? null);
-          this.originalTagIds.set([...(event.tags ?? [])]);
-          this.form.patchValue({
+    if (this.eventId) this.loadExistingEvent();
+  }
+
+  private loadExistingEvent(): void {
+    if (!this.eventId || this.access.status() !== 'ready' || !this.canWrite()) return;
+    const requestVersion = ++this.requestVersion;
+    this.service.get(this.eventId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => {
+        if (requestVersion !== this.requestVersion || this.access.status() !== 'ready' || !this.canWrite()) return;
+        this.event.set(event);
+        this.originalCategoryId.set(event.category ?? null);
+        this.originalTagIds.set([...(event.tags ?? [])]);
+        const location = locationEditorValueFromRecord(event, this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ'));
+        this.form.patchValue({
             name: event.name,
             short_description: event.short_description,
             description_html: event.description_html,
             start_at: this.toLocalInput(event.start_at),
             end_at: event.end_at ? this.toLocalInput(event.end_at) : '',
             timezone: event.timezone,
-            location_name: event.location_name || '',
-            location_source: event.location_source ?? null,
-            location_details: event.location_details ? JSON.stringify(event.location_details, null, 2) : '',
-            venue_space: this.locationId(event.venue_space),
-            format: event.format,
-            online_platform: event.online_platform || '',
-            online_join_url: event.online_join_url || '',
-            online_access_instructions: event.online_access_instructions || '',
+          location_name: location.location_name,
+          location_source: location.location_source,
+          location_details: location.location_details ? JSON.stringify(location.location_details, null, 2) : '',
+          venue_space: location.venue_space,
+          format: location.format,
+          online_platform: location.online_platform,
+          online_join_url: location.online_join_url,
+          online_access_instructions: location.online_access_instructions,
+          venue: location.venue,
             visibility: event.visibility,
-            venue: this.persistedVenueId(event),
             category: event.category,
             tags: event.tags ?? [],
-          });
-          this.mergePersistedVenueOption(event);
-          this.loadPersistedClassification(event);
-          this.loadPersistedCover(event.id);
-          this.loading.set(false);
-        },
-        error: () => { this.error.set('The event could not be loaded.'); this.loading.set(false); },
-      });
-    }
+        });
+        this.mergePersistedVenueOption(event);
+        this.loadPersistedClassification(event, requestVersion);
+        this.loadPersistedCover(event.id, requestVersion);
+        this.loading.set(false);
+      },
+      error: () => { if (requestVersion !== this.requestVersion || this.access.status() !== 'ready' || !this.canWrite()) return; this.error.set('The event could not be loaded.'); this.loading.set(false); },
+    });
   }
 
   private loadCatalogues(): void {
-    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (this.access.hasCapability('EVENTS_READ')) this.categories.set(values); } });
-    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (this.access.hasCapability('EVENTS_READ')) this.tags.set(values); } });
-    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (!this.access.hasCapability('EVENTS_READ')) return; this.venues.update(current => {
+    const version = ++this.catalogueRequestVersion;
+    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (version === this.catalogueRequestVersion && this.access.status() === 'ready' && this.access.hasCapability('EVENTS_READ')) this.categories.set(values); } });
+    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (version === this.catalogueRequestVersion && this.access.status() === 'ready' && this.access.hasCapability('EVENTS_READ')) this.tags.set(values); } });
+    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (version !== this.catalogueRequestVersion || this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) return; this.venues.update(current => {
       const returnedIds = new Set(values.map(value => String(value.id)));
       return [...values, ...current.filter(value => !returnedIds.has(String(value.id)))];
     }); } });
   }
 
-  private loadPersistedClassification(event: EventRecord): void {
+  private loadPersistedClassification(event: EventRecord, requestVersion: number): void {
     const category$ = event.category ? this.service.getCategory(event.category).pipe(catchError(() => of(null))) : of(null);
     const tags$ = forkJoin((event.tags ?? []).map(id => this.service.getTag(id).pipe(catchError(() => of(null)))));
     forkJoin({ category: category$, tags: tags$ }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ category, tags }) => {
-      if (!this.access.hasCapability('EVENTS_READ')) return;
+      if (requestVersion !== this.requestVersion || this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) return;
       if (category) this.categories.update(values => [...values.filter(value => value.id !== category.id), category].sort((a, b) => a.name.localeCompare(b.name)));
       const resolvedTags = tags.filter((value): value is EventTag => value !== null);
       if (resolvedTags.length) this.tags.update(values => [...values.filter(value => !resolvedTags.some(tag => tag.id === value.id)), ...resolvedTags].sort((a, b) => a.name.localeCompare(b.name)));
@@ -193,9 +218,9 @@ export class EventWritePageComponent implements OnDestroy {
   }
 
   private mergePersistedVenueOption(event: EventRecord): void {
-    const venueId = this.persistedVenueId(event);
+    const venueId = locationEditorValueFromRecord(event, this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')).venue;
     if (!venueId) return;
-    const snapshot = this.locationSnapshot(event);
+    const snapshot = event.venue_snapshot ?? {};
     const rawSnapshotVenue = snapshot['venue'];
     const snapshotVenue = rawSnapshotVenue && typeof rawSnapshotVenue === 'object' ? rawSnapshotVenue as Record<string, unknown> : {};
     const option: EventLocationOption = {
@@ -208,23 +233,6 @@ export class EventWritePageComponent implements OnDestroy {
       lifecycle_state: typeof snapshotVenue['lifecycle_state'] === 'string' ? snapshotVenue['lifecycle_state'] : undefined,
     };
     this.venues.update(values => values.some(value => String(value.id) === String(venueId)) ? values : [option, ...values]);
-  }
-
-  private persistedVenueId(event: EventRecord): number | null {
-    const directId = this.locationId(event.venue);
-    if (directId) return directId;
-    const snapshotVenue = this.locationSnapshot(event)['venue'];
-    return this.locationId(snapshotVenue && typeof snapshotVenue === 'object' ? (snapshotVenue as Record<string, unknown>)['id'] as number | string | null : snapshotVenue as number | string | null);
-  }
-
-  private locationSnapshot(event: EventRecord): Record<string, unknown> {
-    return event.venue_snapshot && typeof event.venue_snapshot === 'object' ? event.venue_snapshot : {};
-  }
-
-  private locationId(value: number | string | null | undefined): number | null {
-    if (value === null || value === undefined || value === '') return null;
-    const parsed = Number(value);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -322,16 +330,16 @@ export class EventWritePageComponent implements OnDestroy {
     });
   }
 
-  private loadPersistedCover(id: number): void {
+  private loadPersistedCover(id: number, requestVersion = this.requestVersion): void {
     this.coverLoading.set(true); this.coverError.set(null); this.coverLoadFailed.set(false);
     this.service.listMedia(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: media => {
-        if (this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) { this.coverLoading.set(false); return; }
+        if (requestVersion !== this.requestVersion || this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) { this.coverLoading.set(false); return; }
         this.persistedCover.set(media.filter(item => item.is_active && item.purpose === 'COVER').sort((a, b) => a.display_order - b.display_order || a.id - b.id)[0] ?? null);
         this.coverLoading.set(false);
         this.coverLoadFailed.set(false);
       },
-      error: () => { this.coverLoading.set(false); this.coverLoadFailed.set(true); this.coverError.set('The current cover image could not be loaded.'); },
+      error: () => { if (requestVersion !== this.requestVersion || this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) return; this.coverLoading.set(false); this.coverLoadFailed.set(true); this.coverError.set('The current cover image could not be loaded.'); },
     });
   }
 
@@ -358,6 +366,7 @@ export class EventWritePageComponent implements OnDestroy {
     if (this.drawer() && !this.eventId) {
       return { name: raw.name.trim(), start_at: raw.start_at, timezone: raw.timezone.trim() };
     }
+    const location = locationWriteFields(this.locationEditorValue(), this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_MANAGE'));
     const request: EventWriteRequest = {
       name: raw.name.trim(),
       short_description: raw.short_description.trim(),
@@ -365,12 +374,13 @@ export class EventWritePageComponent implements OnDestroy {
       start_at: raw.start_at,
       end_at: raw.end_at || null,
       timezone: raw.timezone.trim(),
-      location_name: raw.location_name.trim(),
-      format: raw.format,
+      location_name: location.location_name,
+      format: location.format,
+      location_source: location.location_source,
+      ...(location.location_details === undefined ? {} : { location_details: location.location_details }),
       visibility: raw.visibility,
-      venue: raw.format === 'IN_PERSON' ? raw.venue : null,
-      venue_space: raw.format === 'IN_PERSON' ? raw.venue_space : null,
-      location_source: raw.format === 'ONLINE' ? 'ONLINE' : (raw.location_source || (raw.venue ? 'REUSABLE_VENUE' : 'LEGACY_UNSTRUCTURED')),
+      venue: location.venue,
+      venue_space: location.venue_space,
     };
     const originalCategoryId = this.originalCategoryId();
     const originalTagIds = this.originalTagIds();
@@ -383,11 +393,10 @@ export class EventWritePageComponent implements OnDestroy {
       // so the edit can still save and removes only the unsupported value.
       request.tags = raw.tags.filter(id => this.tags().some(tag => tag.id === id && tag.is_active));
     }
-    if (raw.location_details.trim()) { try { request.location_details = JSON.parse(raw.location_details) as EventWriteRequest['location_details']; } catch { request.location_details = { display_name: raw.location_details.trim() }; } }
-    if (this.canOnlineAccess() && (raw.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
-      request.online_platform = raw.online_platform.trim();
-      request.online_join_url = raw.online_join_url.trim();
-      request.online_access_instructions = raw.online_access_instructions.trim();
+    if (this.canOnlineAccess() && (location.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
+      request.online_platform = location.online_platform;
+      request.online_join_url = location.online_join_url;
+      request.online_access_instructions = location.online_access_instructions;
     }
     if (this.eventId && !this.canOnlineAccess() && this.event()?.format === 'ONLINE') {
       request.format = 'ONLINE';

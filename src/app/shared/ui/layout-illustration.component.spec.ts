@@ -1,10 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { LayoutIllustrationComponent } from './layout-illustration.component';
 
-@Component({ imports: [LayoutIllustrationComponent], template: '<app-layout-illustration [identifier]="identifier" [compact]="compact" />' })
-class HostComponent { identifier: string | null = 'theatre'; compact = false; }
+@Component({ imports: [LayoutIllustrationComponent], template: '<app-layout-illustration [identifier]="identifier()" [compact]="compact()" />' })
+class HostComponent { identifier = signal<string | null>('theatre'); compact = signal(false); }
 
 describe('LayoutIllustrationComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -15,12 +15,12 @@ describe('LayoutIllustrationComponent', () => {
   });
 
   it('supports a compact fixed-size catalogue thumbnail', () => {
-    fixture.componentInstance.compact = true; fixture.detectChanges();
+    fixture.componentInstance.compact.set(true); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.illustration--compact')).not.toBeNull();
   });
 
   it('renders the neutral fallback for unknown identifiers', () => {
-    fixture.componentInstance.identifier = 'future_identifier'; fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.shape--generic')).not.toBeNull();
+    fixture.componentInstance.identifier.set('future_identifier'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.table')).not.toBeNull();
   });
 });

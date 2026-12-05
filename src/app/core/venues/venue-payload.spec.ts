@@ -7,7 +7,8 @@ const venue = (overrides: Partial<Parameters<typeof buildVenuePayload>[0]> = {})
 
 describe('venue payload construction', () => {
   it('uses empty strings for optional non-nullable Venue text and null for empty numeric fields', () => {
-    expect(buildVenuePayload(venue(), false, false)).toMatchObject({ address_line_2: '', directions: '', official_website: '', latitude: null, longitude: null, maximum_capacity: null });
+    expect(buildVenuePayload(venue(), false, false)).toMatchObject({ address_line_2: '', directions: '', official_website: '', latitude: null, longitude: null });
+    expect(buildVenuePayload(venue(), false, false)).not.toHaveProperty('maximum_capacity');
   });
   it('submits the explicit United Kingdom ISO code used by the creation drawer', () => {
     expect(buildVenuePayload(venue({ country_code: 'gb' }), false, false).country_code).toBe('GB');
