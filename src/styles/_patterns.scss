@@ -21,7 +21,8 @@
 }
 .crm-button--primary { background: var(--crm-action); color: var(--crm-on-action); }
 .crm-button--brand { background: var(--crm-shell-accent); color: var(--crm-text-strong); }
-.crm-button--secondary { border-color: var(--crm-control-border); }
+.crm-button--secondary { background: var(--crm-action); color: var(--crm-on-action); }
+.crm-button--neutral { border-color: var(--crm-control-border); background: var(--crm-surface); color: var(--crm-text-strong); }
 .crm-button--quiet { background: transparent; color: var(--crm-action); }
 .back-link { display: inline-flex; align-items: center; gap: var(--crm-space-2); width: max-content; color: var(--crm-action); }
 .back-link::before { content: '←'; flex: 0 0 auto; font-size: 1.15em; line-height: 1; }
@@ -34,6 +35,21 @@
   background: var(--crm-surface-subtle);
 }
 .crm-button--primary:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-action-hover); }
+.crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-action-hover); }
+.crm-button--neutral:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-surface-subtle); }
+// Legacy neutral placements remain outlined until their templates adopt the explicit variant.
+.crm-actions > .crm-button--secondary,
+.form-actions > .crm-button--secondary,
+.filter-drawer-actions > .crm-button--secondary,
+.detail-actions > .crm-button--secondary {
+  border-color: var(--crm-control-border);
+  background: var(--crm-surface);
+  color: var(--crm-text-strong);
+}
+.crm-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover,
+.form-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover,
+.filter-drawer-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover,
+.detail-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-surface-subtle); }
 .crm-button--brand:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-shell-accent-hover); }
 .crm-button--destructive:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-destructive-hover); }
 .crm-button--destructive-outline:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-error-surface); }
@@ -100,7 +116,7 @@
   cursor: pointer;
 }
 .crm-form-button--primary { color: var(--crm-on-action); background: var(--crm-action); }
-.crm-form-button--secondary { color: var(--crm-text-strong); background: var(--crm-surface-subtle); }
+.crm-form-button--secondary { border: 1px solid var(--crm-control-border); color: var(--crm-text-strong); background: var(--crm-surface); }
 .crm-form-button:not(:disabled):hover { filter: brightness(.97); }
 .crm-form-button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; }
 .crm-form-button:disabled { opacity: .6; cursor: not-allowed; }

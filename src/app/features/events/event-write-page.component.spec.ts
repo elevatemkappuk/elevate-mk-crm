@@ -290,7 +290,7 @@ describe('EventWritePageComponent', () => {
     const actions = fixture.nativeElement.querySelector('.form-actions') as HTMLElement;
     expect(actions).toBeTruthy();
     expect(actions.classList.contains('form-actions')).toBe(true);
-    expect(actions.querySelector('button.crm-button--secondary')?.textContent.trim()).toBe('Cancel');
+    expect(actions.querySelector('button.crm-button--neutral')?.textContent.trim()).toBe('Cancel');
     expect(actions.querySelector('button.crm-button--primary')?.textContent.trim()).toBe('Save changes');
     expect(actions.previousElementSibling?.tagName.toLowerCase()).toBe('aside');
   });

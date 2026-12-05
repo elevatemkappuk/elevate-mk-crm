@@ -15,7 +15,13 @@
 .workspace-tabs button { padding: var(--crm-space-3) 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--crm-text-secondary); font: inherit; font-weight: var(--crm-weight-medium); cursor: pointer; }
 .workspace-tabs button.active { border-bottom-color: var(--crm-shell-accent); color: var(--crm-text-strong); }
 .workspace-tabs button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
-.workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-5); align-items: start; }
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr); gap: var(--crm-space-5); align-items: start; }
+.overview-column { display: grid; align-content: start; gap: var(--crm-space-5); min-width: 0; }
+.overview-column--secondary { min-width: 0; }
+.overview-cover-card { align-content: start; }
+.overview-cover-card .overview-cover { max-height: 20rem; }
+.overview-cover-card .overview-cover img, .overview-cover-card .overview-cover__placeholder { max-height: 20rem; }
+.overview-cover-card__actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-2); }
 .crm-section-card { display: grid; gap: var(--crm-space-4); align-content: start; }
 .overview-basic-card { align-content: start; }
 .overview-cover { width: 100%; overflow: hidden; border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); }

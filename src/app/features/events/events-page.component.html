@@ -62,7 +62,7 @@
       <label class="crm-label">From <input class="crm-control" type="date" [value]="query().from_date" (change)="update({ from_date: $any($event.target).value })" /></label>
       <label class="crm-label">To <input class="crm-control" type="date" [value]="query().to_date" (change)="update({ to_date: $any($event.target).value })" /></label>
     </div>
-    <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clear()">Clear filters</button><button class="crm-button crm-button--secondary" type="button" (click)="filtersOpen.set(false)">Done</button></div>
+    <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clear()">Clear filters</button><button class="crm-button crm-button--neutral" type="button" (click)="filtersOpen.set(false)">Done</button></div>
   </app-crm-drawer>
 }
 @if (createOpen()) { <app-event-write-drawer (closed)="closeCreate()" (saved)="created($event)" /> }

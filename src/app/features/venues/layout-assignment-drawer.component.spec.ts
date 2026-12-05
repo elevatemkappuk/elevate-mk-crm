@@ -54,7 +54,7 @@ describe('LayoutAssignmentDrawerComponent', () => {
   it('projects assignment actions through the shared drawer footer slot', () => {
     const footer = fixture.nativeElement.querySelector('[drawerFooter]') as HTMLElement;
     expect(footer).not.toBeNull();
-    expect(footer.querySelector('.crm-button--secondary')?.textContent).toContain('Cancel');
+    expect(footer.querySelector('.crm-button--neutral')?.textContent).toContain('Cancel');
     expect(footer.querySelector('.crm-button--primary')?.textContent).toContain('Add layout');
   });
 });

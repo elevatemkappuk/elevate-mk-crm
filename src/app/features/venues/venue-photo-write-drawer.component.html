@@ -8,5 +8,5 @@
     }
     @if (error()) { <p class="crm-error" role="alert">{{ error() }}</p> }
   </form>
-  <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="busy()" (click)="closed.emit()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [attr.form]="formId" [disabled]="busy() || !canSubmit()" [attr.aria-busy]="busy()">{{ busy() ? 'Saving...' : mode() === 'edit' ? 'Save changes' : mode() === 'replace' ? 'Replace photograph' : 'Upload photograph' }}</button></footer>
+<footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--neutral" type="button" [disabled]="busy()" (click)="closed.emit()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [attr.form]="formId" [disabled]="busy() || !canSubmit()" [attr.aria-busy]="busy()">{{ busy() ? 'Saving...' : mode() === 'edit' ? 'Save changes' : mode() === 'replace' ? 'Replace photograph' : 'Upload photograph' }}</button></footer>
 </app-crm-drawer>
