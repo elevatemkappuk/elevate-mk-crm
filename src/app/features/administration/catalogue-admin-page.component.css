@@ -22,6 +22,8 @@
 .catalogue-table tbody tr > * { background: var(--crm-surface); }
 .catalogue-table tbody tr:hover > *, .catalogue-table tbody tr:focus-within > * { background: var(--crm-surface-subtle); }
 .catalogue-table th[scope="row"] { min-width: 18rem; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); overflow-wrap: anywhere; }
+.catalogue-table--layouts { table-layout: fixed; }
+.catalogue-table--layouts th[scope="row"] { min-width: 0; }
 .record-name { display: flex; align-items: center; gap: var(--crm-space-3); }
 .record-name > span { display: grid; min-width: 0; gap: var(--crm-space-1); }
 .record-name small { color: var(--crm-text-muted); font-weight: var(--crm-weight-normal); overflow-wrap: anywhere; }

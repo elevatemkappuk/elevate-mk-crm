@@ -5,7 +5,7 @@
       <h1 class="crm-page-heading__title">{{ title() }}</h1>
       <p class="crm-page-heading__description">{{ descriptionText() }}</p>
     </div>
-    @if (canManage()) { <button class="crm-button crm-button--brand" type="button" (click)="openCreate()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Add {{ singular() }}</button> }
+    @if (canManage()) { <button class="crm-button crm-button--primary" type="button" (click)="openCreate()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Add {{ singular() }}</button> }
   </header>
 
   <form class="filters crm-filter-panel" aria-label="Event classification filters" (submit)="$event.preventDefault()">
@@ -18,7 +18,7 @@
   } @else if (loading()) {
     <app-state-message [title]="'Loading ' + title().toLowerCase()" [message]="'Retrieving ' + title().toLowerCase() + '...'" />
   } @else if (!items().length) {
-    <app-state-message [title]="'No ' + pluralLabel() + ' found'" [message]="'No ' + pluralLabel() + ' match the current filters.'"><button class="crm-button crm-button--brand" type="button" (click)="openCreate()">Add {{ singular() }}</button></app-state-message>
+    <app-state-message [title]="'No ' + pluralLabel() + ' found'" [message]="'No ' + pluralLabel() + ' match the current filters.'"><button class="crm-button crm-button--primary" type="button" (click)="openCreate()">Add {{ singular() }}</button></app-state-message>
   } @else {
     <p class="record-count" aria-live="polite">{{ items().length }} {{ pluralLabel() }}</p>
     <div class="crm-table-wrap">

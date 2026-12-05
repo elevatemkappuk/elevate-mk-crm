@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { LayoutIllustrationComponent } from './layout-illustration.component';
 
-@Component({ imports: [LayoutIllustrationComponent], template: '<app-layout-illustration [identifier]="identifier" />' })
-class HostComponent { identifier: string | null = 'theatre'; }
+@Component({ imports: [LayoutIllustrationComponent], template: '<app-layout-illustration [identifier]="identifier" [compact]="compact" />' })
+class HostComponent { identifier: string | null = 'theatre'; compact = false; }
 
 describe('LayoutIllustrationComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -12,6 +12,11 @@ describe('LayoutIllustrationComponent', () => {
 
   it('renders a supported arrangement without external assets', () => {
     expect(fixture.nativeElement.querySelector('.stage')).not.toBeNull();
+  });
+
+  it('supports a compact fixed-size catalogue thumbnail', () => {
+    fixture.componentInstance.compact = true; fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.illustration--compact')).not.toBeNull();
   });
 
   it('renders the neutral fallback for unknown identifiers', () => {

@@ -8,4 +8,5 @@ import { Component, input } from '@angular/core';
 export class LayoutIllustrationComponent {
   readonly identifier = input<string | null | undefined>(null);
   readonly label = input('Seating arrangement');
+  readonly compact = input(false);
 }

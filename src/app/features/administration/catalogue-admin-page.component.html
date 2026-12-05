@@ -6,7 +6,7 @@
       <p class="crm-page-heading__description">{{ descriptionText() }}</p>
     </div>
     @if (kind !== 'activity') {
-      <button class="crm-button crm-button--brand" type="button" (click)="openCreate()">
+      <button class="crm-button crm-button--primary" type="button" (click)="openCreate()">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
         Add {{ kind === 'facilities' ? 'facility' : kind === 'categories' ? 'category' : 'layout type' }}
       </button>
@@ -26,7 +26,7 @@
         <span>Search</span>
         <span class="search-input">
           <svg class="search-input__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
-          <input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Search facilities..." />
+          <input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="kind === 'facilities' ? 'Search facilities...' : kind === 'categories' ? 'Search facility categories...' : 'Search layout types...'" />
           @if (query()) { <button class="icon-button icon-button--neutral search-input__clear" type="button" aria-label="Clear search" title="Clear search" (click)="clearSearch()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button> }
         </span>
       </label>
@@ -46,15 +46,14 @@
   } @else {
     <p class="record-count" aria-live="polite">{{ recordCountLabel() }}</p>
     <div class="crm-table-wrap">
-      <table class="crm-table catalogue-table" [attr.aria-label]="title()">
+        <table class="crm-table catalogue-table" [class.catalogue-table--layouts]="kind === 'layouts'" [attr.aria-label]="title()">
         <caption class="visually-hidden">{{ title() }} and their current status</caption>
-        <thead><tr><th scope="col">Name</th>@if (kind === 'facilities') { <th scope="col">Category</th> }@if (kind === 'layouts') { <th scope="col">Arrangement</th> }<th scope="col" class="status-column">Status</th><th scope="col" class="actions-column"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">{{ kind === 'layouts' ? 'Layout type' : 'Name' }}</th>@if (kind === 'facilities') { <th scope="col">Category</th> }<th scope="col" class="status-column">Status</th><th scope="col" class="actions-column">Actions</th></tr></thead>
         <tbody>
           @for (item of items(); track idOf(item)) {
             <tr [class.is-dragging]="draggedId() === idOf(item)" (dragover)="$event.preventDefault()" (drop)="reorder($event, item)">
-              <th scope="row"><div class="record-name">@if (kind === 'layouts') { <app-layout-illustration [identifier]="layoutIcon(item)" [label]="item.name + ' seating arrangement'" /> }<span><strong>{{ item.name }}</strong>@if (item.description) { <small>{{ item.description }}</small> }</span></div></th>
+              <th scope="row"><div class="record-name">@if (kind === 'layouts') { <app-layout-illustration [compact]="true" [identifier]="layoutIcon(item)" [label]="item.name + ' seating arrangement'" /> }<span><strong>{{ item.name }}</strong>@if (item.description) { <small>{{ item.description }}</small> }</span></div></th>
               @if (kind === 'facilities') { <td>{{ displayCategory(item) }}</td> }
-              @if (kind === 'layouts') { <td>{{ layoutIcon(item) || 'Generic' }}</td> }
               <td class="status-column"><app-status-badge [label]="item.is_active ? 'Active' : 'Inactive'" [tone]="statusTone(item.is_active)" /></td>
               <td class="actions-column"><div class="row-actions">
                 <button class="icon-button icon-button--primary" type="button" (click)="openEdit(item)" [disabled]="busy()" [attr.aria-label]="'Edit ' + item.name" [attr.title]="'Edit ' + item.name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2" /></svg></button>
