@@ -7,7 +7,6 @@
     </div>
     @if (kind !== 'activity') {
       <button class="crm-button crm-button--brand" type="button" (click)="openCreate()">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
         Add {{ kind === 'facilities' ? 'facility' : kind === 'categories' ? 'category' : 'layout type' }}
       </button>
     }
