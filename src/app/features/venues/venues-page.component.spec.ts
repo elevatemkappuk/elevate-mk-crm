@@ -8,6 +8,7 @@ describe('VenuesPageComponent', () => {
   let fixture: ComponentFixture<VenuesPageComponent>;
   beforeEach(async () => { await TestBed.configureTestingModule({ imports: [VenuesPageComponent], providers: [provideRouter([]), provideHttpClient(), { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } }] }).compileComponents(); fixture = TestBed.createComponent(VenuesPageComponent); });
   it('renders the venue directory heading', () => { expect(fixture.nativeElement.textContent).toContain('Venues'); });
+  it('uses the shared full-width workspace layout', () => { expect(fixture.nativeElement.querySelector('.crm-page')?.classList.contains('crm-page--workspace')).toBe(true); });
   it('uses user-facing Status labels and correct singular/plural counts', () => {
     const page = fixture.componentInstance;
     expect(page.statusLabel('ACTIVE')).toBe('Active');

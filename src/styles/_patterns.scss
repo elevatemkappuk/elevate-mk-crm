@@ -261,6 +261,8 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 
 // Heading remains native markup; the page chooses its heading level and actions.
 .crm-page { width: 100%; max-width: var(--crm-width-page); margin-inline: auto; }
+.crm-page.crm-page--workspace { max-width: none; margin-inline: 0; }
+.crm-workspace { width: 100%; max-width: none; margin-inline: 0; box-sizing: border-box; }
 .crm-page-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--crm-space-4); }
 .crm-page-heading__copy { min-width: 0; }
 .crm-page-heading__title { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-title); font-weight: var(--crm-weight-bold); line-height: var(--crm-leading-heading); overflow-wrap: anywhere; }

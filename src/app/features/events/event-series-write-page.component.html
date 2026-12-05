@@ -1,4 +1,4 @@
-<section class="crm-page page">
+<section class="crm-page crm-page--workspace page">
   <header class="crm-page-heading"><div class="crm-page-heading__copy"><a class="crm-button crm-button--quiet back-link" routerLink="/event-series"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>Back to series</span></a><p class="eyebrow">Events</p><h1 class="crm-page-heading__title">Create Event Series</h1><p class="crm-page-heading__description">Define the recurring schedule, then preview it before generating events.</p></div></header>
   @if (!canManage()) { <app-state-message tone="error" title="Read-only access" message="Your current Events permissions do not allow series management." /> }
   @else {

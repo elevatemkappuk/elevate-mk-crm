@@ -1,4 +1,4 @@
-<section class="crm-page page">
+<section class="crm-page crm-page--workspace page">
   @if (loading()) { <app-state-message title="Loading event" message="Retrieving event details..." /> }
   @else if (error() && !event()) { <app-state-message tone="error" title="Event unavailable" [message]="error() || ''"><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button><a class="crm-button crm-button--quiet back-link" routerLink="/events"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>Back to events</span></a></app-state-message> }
   @else if (event(); as item) {

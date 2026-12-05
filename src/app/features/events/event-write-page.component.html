@@ -1,4 +1,4 @@
-<section class="crm-page page event-write-page" [class.event-write-page--drawer]="drawer()">
+<section class="crm-page crm-page--workspace page event-write-page" [class.event-write-page--drawer]="drawer()">
   @if (!drawer()) {
     <header class="crm-page-heading"><div class="crm-page-heading__copy"><a class="crm-button crm-button--quiet back-link" routerLink="/events"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>Back to events</span></a><h1 class="crm-page-heading__title">{{ eventId ? 'Edit event' : 'Create event' }}</h1><p class="crm-page-heading__description">{{ eventId ? 'Update the event details and settings.' : 'Save a draft event for review and publication.' }}</p></div></header>
   }

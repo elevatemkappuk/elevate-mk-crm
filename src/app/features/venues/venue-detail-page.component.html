@@ -1,4 +1,4 @@
-<section class="crm-page page">
+<section class="crm-page crm-page--workspace page">
   @if (loading()) { <app-state-message title="Loading venue" message="Retrieving the venue workspace." />
   } @else if (error()) { <app-state-message title="Unable to load venue" [message]="error()!" />
   } @else if (venue(); as v) {

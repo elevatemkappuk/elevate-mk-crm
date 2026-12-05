@@ -12,6 +12,9 @@ describe('EventsPageComponent', () => {
     fixture = TestBed.createComponent(EventsPageComponent);
   });
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
+  it('uses the shared full-width workspace layout', () => {
+    expect(fixture.nativeElement.querySelector('.crm-page')?.classList.contains('crm-page--workspace')).toBe(true);
+  });
   it('counts secondary filters without changing ordering or page-size semantics', () => {
     const page = fixture.componentInstance;
     page.query.set({ ...page.query(), format: 'ONLINE', visibility: 'PUBLIC', from_date: '2026-12-01', to_date: '', category: null, series: null });
