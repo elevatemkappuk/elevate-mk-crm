@@ -59,6 +59,40 @@ describe('EventsService', () => {
     expect(lifecycle.request.body.action).toBe('deactivate');
   });
 
+  it('omits empty classification selections and serializes selected IDs as comma-separated values', () => {
+    service.list({
+      q: '', status: '', publication_status: '', format: '', visibility: '', category: null,
+      categories: [], tags: [], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25,
+    }).subscribe();
+    const empty = http.expectOne(`${apiBaseUrl}/events/`);
+    expect(empty.request.params.has('categories')).toBe(false);
+    expect(empty.request.params.has('tags')).toBe(false);
+    empty.flush({ count: 0, next: null, previous: null, results: [] });
+
+    service.list({
+      q: '', status: '', publication_status: '', format: '', visibility: '', category: null,
+      categories: [2, 5], tags: [7, 9], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 2, page_size: 25,
+    }).subscribe();
+    const selected = http.expectOne(`${apiBaseUrl}/events/`);
+    expect(selected.request.params.get('categories')).toBe('2,5');
+    expect(selected.request.params.get('tags')).toBe('7,9');
+    expect(selected.request.params.get('page')).toBe('2');
+    selected.flush({ count: 0, next: null, previous: null, results: [] });
+  });
+
+  it('uses the same omission and serialization rules for Event Series classifications', () => {
+    service.listSeries({ categories: [], tags: [] }).subscribe();
+    const empty = http.expectOne(`${apiBaseUrl}/event-series/`);
+    expect(empty.request.params.keys()).toEqual([]);
+    empty.flush([]);
+
+    service.listSeries({ categories: [3, 4], tags: [8] }).subscribe();
+    const selected = http.expectOne(`${apiBaseUrl}/event-series/`);
+    expect(selected.request.params.get('categories')).toBe('3,4');
+    expect(selected.request.params.get('tags')).toBe('8');
+    selected.flush([]);
+  });
+
   it('authorizes event PDF retrieval through HttpClient before fetching the exact local stream', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array([37, 80, 68, 70])));
     vi.stubGlobal('fetch', fetch);

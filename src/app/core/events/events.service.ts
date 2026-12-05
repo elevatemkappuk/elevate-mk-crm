@@ -18,11 +18,7 @@ export class EventsService {
   list(query: EventDirectoryQuery): Observable<PaginatedEvents>;
   list(query?: EventDirectoryQuery): Observable<PaginatedEvents | EventRecord[]> {
     if (!query) return this.http.get<EventRecord[]>(`${this.baseUrl}/`);
-    let params = new HttpParams().set('page', String(query.page)).set('page_size', String(query.page_size)).set('ordering', query.ordering);
-    for (const [key, value] of Object.entries(query)) {
-      if (['page', 'page_size', 'ordering'].includes(key) || value === '' || value === null) continue;
-      params = params.set(key, String(value));
-    }
+    const params = this.queryParams(query as unknown as Record<string, unknown>);
     return this.http.get<PaginatedEvents>(`${this.baseUrl}/`, { params });
   }
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
@@ -68,9 +64,7 @@ export class EventsService {
   updateSeriesMedia(id: number, mediaId: number, values: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.seriesUrl}/${id}/media/${mediaId}/`, values); }
   removeSeriesMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.seriesUrl}/${id}/media/${mediaId}/`); }
   listSeries(filters?: { categories?: number[]; tags?: number[] }): Observable<EventSeries[] | PaginatedEventSeries> {
-    let params = new HttpParams();
-    if (filters?.categories?.length) params = params.set('categories', filters.categories.join(','));
-    if (filters?.tags?.length) params = params.set('tags', filters.tags.join(','));
+    const params = this.queryParams(filters as unknown as Record<string, unknown> | undefined);
     return this.http.get<EventSeries[] | PaginatedEventSeries>(`${this.seriesUrl}/`, { params });
   }
   createSeries(request: EventSeriesWriteRequest): Observable<EventSeries> { return this.http.post<EventSeries>(`${this.seriesUrl}/`, request); }
@@ -82,6 +76,21 @@ export class EventsService {
   }
   listCategories(includeInactive = false): Observable<EventCategory[]> { return this.http.get<EventCategory[]>(`${this.apiConfig.apiBaseUrl}/event-categories/`, { params: includeInactive ? { is_active: 'all' } : {} }); }
   listTags(includeInactive = false): Observable<EventTag[]> { return this.http.get<EventTag[]>(`${this.apiConfig.apiBaseUrl}/event-tags/`, { params: includeInactive ? { is_active: 'all' } : {} }); }
+
+  private queryParams(values?: Record<string, unknown>): HttpParams {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(values ?? {})) {
+      if (value === undefined || value === null || value === '') continue;
+      if (Array.isArray(value)) {
+        if (value.length === 0) continue;
+        params = params.set(key, value.join(','));
+        continue;
+      }
+      params = params.set(key, String(value));
+    }
+    return params;
+  }
+
   createCategory(request: EventCategoryCreateRequest): Observable<EventCategory> { return this.http.post<EventCategory>(`${this.apiConfig.apiBaseUrl}/event-categories/`, request); }
   createTag(request: EventTagCreateRequest): Observable<EventTag> { return this.http.post<EventTag>(`${this.apiConfig.apiBaseUrl}/event-tags/`, request); }
   getCategory(id: number): Observable<EventCategory> { return this.http.get<EventCategory>(`${this.apiConfig.apiBaseUrl}/event-categories/${id}/`); }

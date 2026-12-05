@@ -60,7 +60,7 @@ export class EventSeriesPageComponent {
   filteredSeries(): EventSeries[] {
     const text = this.query().trim().toLocaleLowerCase();
     const categoryIds = this.categoryIds(); const tagIds = this.tagIds();
-    return this.series().filter(item => (!text || `${item.title} ${item.short_description}`.toLocaleLowerCase().includes(text)) && (this.status() === 'all' || (this.status() === 'active' ? item.is_active : !item.is_active)) && (!categoryIds.length || (item.category !== null && categoryIds.includes(item.category))) && (!tagIds.length || tagIds.every(id => item.tags.includes(id)))).sort((left, right) => this.ordering() === 'name' ? left.title.localeCompare(right.title) : this.ordering() === '-name' ? right.title.localeCompare(left.title) : this.ordering() === '-start_at' ? right.first_start_at.localeCompare(left.first_start_at) : left.first_start_at.localeCompare(right.first_start_at));
+    return this.series().filter(item => (!text || `${item.title} ${item.short_description}`.toLocaleLowerCase().includes(text)) && (this.status() === 'all' || (this.status() === 'active' ? item.is_active : !item.is_active)) && (!categoryIds.length || (item.category !== null && categoryIds.includes(item.category))) && (!tagIds.length || tagIds.some(id => item.tags.includes(id)))).sort((left, right) => this.ordering() === 'name' ? left.title.localeCompare(right.title) : this.ordering() === '-name' ? right.title.localeCompare(left.title) : this.ordering() === '-start_at' ? right.first_start_at.localeCompare(left.first_start_at) : left.first_start_at.localeCompare(right.first_start_at));
   }
 
   categoryName(id: number | null): string { return id === null ? 'Not assigned' : this.categories().find(value => value.id === id)?.name ?? `Category ${id}`; }
