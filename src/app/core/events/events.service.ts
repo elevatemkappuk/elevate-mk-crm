@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { ProtectedMediaService } from '../media/protected-media.service';
-import { EventActivity, EventCategory, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+import { EventActivity, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -67,7 +67,12 @@ export class EventsService {
   }
   updateSeriesMedia(id: number, mediaId: number, values: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.seriesUrl}/${id}/media/${mediaId}/`, values); }
   removeSeriesMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.seriesUrl}/${id}/media/${mediaId}/`); }
-  listSeries(): Observable<EventSeries[]> { return this.http.get<EventSeries[]>(`${this.seriesUrl}/`); }
+  listSeries(filters?: { categories?: number[]; tags?: number[] }): Observable<EventSeries[] | PaginatedEventSeries> {
+    let params = new HttpParams();
+    if (filters?.categories?.length) params = params.set('categories', filters.categories.join(','));
+    if (filters?.tags?.length) params = params.set('tags', filters.tags.join(','));
+    return this.http.get<EventSeries[] | PaginatedEventSeries>(`${this.seriesUrl}/`, { params });
+  }
   createSeries(request: EventSeriesWriteRequest): Observable<EventSeries> { return this.http.post<EventSeries>(`${this.seriesUrl}/`, request); }
   recurrencePreview(seriesId: number): Observable<RecurrenceOccurrence[]> { return this.http.get<RecurrenceOccurrence[]>(`${this.seriesUrl}/${seriesId}/recurrence-preview/`); }
   generateOccurrences(seriesId: number, limit = 100): Observable<EventRecord[]> { return this.http.post<EventRecord[]>(`${this.seriesUrl}/${seriesId}/generate/`, { limit }); }
@@ -75,8 +80,20 @@ export class EventsService {
   applyFutureSeriesUpdate(id: number, fromOccurrenceKey: string, changes: Record<string, unknown>, includeCustomized = false): Observable<{ updated_count: number; updated_event_ids: number[] }> {
     return this.http.post<{ updated_count: number; updated_event_ids: number[] }>(`${this.seriesUrl}/${id}/future-update/`, { from_occurrence_key: fromOccurrenceKey, changes, include_customized: includeCustomized });
   }
-  listCategories(): Observable<EventCategory[]> { return this.http.get<EventCategory[]>(`${this.apiConfig.apiBaseUrl}/event-categories/`); }
-  listTags(): Observable<EventTag[]> { return this.http.get<EventTag[]>(`${this.apiConfig.apiBaseUrl}/event-tags/`); }
+  listCategories(includeInactive = false): Observable<EventCategory[]> { return this.http.get<EventCategory[]>(`${this.apiConfig.apiBaseUrl}/event-categories/`, { params: includeInactive ? { is_active: 'all' } : {} }); }
+  listTags(includeInactive = false): Observable<EventTag[]> { return this.http.get<EventTag[]>(`${this.apiConfig.apiBaseUrl}/event-tags/`, { params: includeInactive ? { is_active: 'all' } : {} }); }
+  createCategory(request: EventCategoryCreateRequest): Observable<EventCategory> { return this.http.post<EventCategory>(`${this.apiConfig.apiBaseUrl}/event-categories/`, request); }
+  createTag(request: EventTagCreateRequest): Observable<EventTag> { return this.http.post<EventTag>(`${this.apiConfig.apiBaseUrl}/event-tags/`, request); }
+  getCategory(id: number): Observable<EventCategory> { return this.http.get<EventCategory>(`${this.apiConfig.apiBaseUrl}/event-categories/${id}/`); }
+  getTag(id: number): Observable<EventTag> { return this.http.get<EventTag>(`${this.apiConfig.apiBaseUrl}/event-tags/${id}/`); }
+  updateCategory(id: number, request: EventCategoryUpdateRequest, meta: EventTaxonomyMutationMeta = {}): Observable<EventCategory> { return this.http.patch<EventCategory>(`${this.apiConfig.apiBaseUrl}/event-categories/${id}/`, { ...request, ...meta }); }
+  updateTag(id: number, request: EventTagUpdateRequest, meta: EventTaxonomyMutationMeta = {}): Observable<EventTag> { return this.http.patch<EventTag>(`${this.apiConfig.apiBaseUrl}/event-tags/${id}/`, { ...request, ...meta }); }
+  categoryLifecycle(id: number, action: 'deactivate' | 'reactivate', meta: EventTaxonomyMutationMeta): Observable<EventCategory> { return this.http.post<EventCategory>(`${this.apiConfig.apiBaseUrl}/event-categories/${id}/lifecycle/`, { action, ...meta }); }
+  tagLifecycle(id: number, action: 'deactivate' | 'reactivate', meta: EventTaxonomyMutationMeta): Observable<EventTag> { return this.http.post<EventTag>(`${this.apiConfig.apiBaseUrl}/event-tags/${id}/lifecycle/`, { action, ...meta }); }
+  categoryImpact(id: number): Observable<EventTaxonomyImpact> { return this.http.get<EventTaxonomyImpact>(`${this.apiConfig.apiBaseUrl}/event-categories/${id}/impact/`); }
+  tagImpact(id: number): Observable<EventTaxonomyImpact> { return this.http.get<EventTaxonomyImpact>(`${this.apiConfig.apiBaseUrl}/event-tags/${id}/impact/`); }
+  categoryActivity(id: number): Observable<EventTaxonomyActivity[]> { return this.http.get<EventTaxonomyActivity[]>(`${this.apiConfig.apiBaseUrl}/event-categories/${id}/activity/`); }
+  tagActivity(id: number): Observable<EventTaxonomyActivity[]> { return this.http.get<EventTaxonomyActivity[]>(`${this.apiConfig.apiBaseUrl}/event-tags/${id}/activity/`); }
   listVenues(): Observable<Venue[]> { return this.http.get<Venue[]>(`${this.apiConfig.apiBaseUrl}/venues/`); }
   locationNavigation(id: number, series = false): Observable<{ available: boolean; url: string | null; source: string }> { return this.http.get<{ available: boolean; url: string | null; source: string }>(`${series ? this.seriesUrl : this.baseUrl}/${id}/location/navigation/`); }
   locationFreshness(id: number, series = false): Observable<LocationFreshness> { return this.http.get<LocationFreshness>(`${series ? this.seriesUrl : this.baseUrl}/${id}/location/freshness/`); }

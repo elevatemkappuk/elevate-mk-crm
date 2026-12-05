@@ -33,6 +33,32 @@ describe('EventsService', () => {
     expect(receivedId).toBe(2);
   });
 
+  it('uses the verified taxonomy collection routes for active lookup and creation', () => {
+    service.listCategories().subscribe();
+    const categories = http.expectOne(`${apiBaseUrl}/event-categories/`);
+    expect(categories.request.method).toBe('GET');
+    categories.flush([]);
+
+    service.createTag({ name: 'Community', slug: 'community' }).subscribe();
+    const tags = http.expectOne(`${apiBaseUrl}/event-tags/`);
+    expect(tags.request.method).toBe('POST');
+    expect(tags.request.body).toEqual({ name: 'Community', slug: 'community' });
+    tags.flush({ id: 4, name: 'Community', slug: 'community', is_active: true });
+  });
+
+  it('uses separate detail, impact, lifecycle and activity routes for tags', () => {
+    service.getTag(4).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/event-tags/4/`).request.method).toBe('GET');
+    service.tagImpact(4).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/event-tags/4/impact/`).request.method).toBe('GET');
+    service.tagActivity(4).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/event-tags/4/activity/`).request.method).toBe('GET');
+    service.tagLifecycle(4, 'deactivate', { reason: 'Retired', confirm: true, expected_updated_at: '2030-01-01T00:00:00Z', impact_token: 'token' }).subscribe();
+    const lifecycle = http.expectOne(`${apiBaseUrl}/event-tags/4/lifecycle/`);
+    expect(lifecycle.request.method).toBe('POST');
+    expect(lifecycle.request.body.action).toBe('deactivate');
+  });
+
   it('authorizes event PDF retrieval through HttpClient before fetching the exact local stream', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array([37, 80, 68, 70])));
     vi.stubGlobal('fetch', fetch);

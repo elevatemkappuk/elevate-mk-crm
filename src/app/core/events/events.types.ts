@@ -14,6 +14,8 @@ export interface EventDirectoryQuery {
   format: EventRecord['format'] | '';
   visibility: EventRecord['visibility'] | '';
   category: number | null;
+  categories?: number[];
+  tags?: number[];
   series: number | null;
   from_date: string;
   to_date: string;
@@ -23,6 +25,7 @@ export interface EventDirectoryQuery {
 }
 
 export interface PaginatedEvents { count: number; next: string | null; previous: string | null; results: EventRecord[]; }
+export interface PaginatedEventSeries { count: number; next: string | null; previous: string | null; results: EventSeries[]; }
 
 export interface EventRecord {
   id: number;
@@ -121,7 +124,14 @@ export interface EventSeries {
 export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active'>;
 
 export interface EventCategory { id: number; name: string; slug: string; description: string; is_active: boolean; }
-export interface EventTag { id: number; name: string; slug: string; is_active: boolean; }
+export interface EventTag { id: number; name: string; slug: string; description: string; is_active: boolean; }
+export interface EventCategoryCreateRequest { name: string; slug: string; description: string; }
+export interface EventTagCreateRequest { name: string; slug: string; description?: string; }
+export interface EventCategoryUpdateRequest { name?: string; slug?: string; description?: string; }
+export interface EventTagUpdateRequest { name?: string; slug?: string; description?: string; }
+export interface EventTaxonomyMutationMeta { reason?: string; confirm?: boolean; expected_updated_at?: string | null; impact_token?: string; }
+export interface EventTaxonomyImpact { taxonomy_type: 'EventCategory' | 'EventTag'; id: number; updated_at: string; impact: { event_count: number; active_event_count: number; series_count: number; active_series_count: number; impact_token: string; [key: string]: unknown }; }
+export interface EventTaxonomyActivity { id: number; action: string; occurred_at: string; actor_id: number | null; provenance_source: string | null; changes: Record<string, { changed?: boolean }>; metadata: Record<string, unknown>; }
 export interface Venue { id: number; name: string; address_line_1: string; address_line_2: string; town: string; postcode: string; country_code: string; directions: string; accessibility_information: string; is_active: boolean; }
 
 export interface RecurrenceOccurrence {

@@ -35,6 +35,8 @@ describe('EventWritePageComponent', () => {
     create: ReturnType<typeof vi.fn>;
     listCategories: ReturnType<typeof vi.fn>;
     listTags: ReturnType<typeof vi.fn>;
+    getCategory: ReturnType<typeof vi.fn>;
+    getTag: ReturnType<typeof vi.fn>;
     listVenues: ReturnType<typeof vi.fn>;
     mediaPreviewUrl: ReturnType<typeof vi.fn>;
   };
@@ -49,6 +51,7 @@ describe('EventWritePageComponent', () => {
       addMedia: vi.fn((_id: number, _request: unknown) => of(coverMedia(13))),
       update: vi.fn(() => of(eventRecord)), create: vi.fn(() => of(eventRecord)),
       listCategories: vi.fn(() => of([])), listTags: vi.fn(() => of([])), listVenues: vi.fn(() => of([])),
+      getCategory: vi.fn(() => of(null)), getTag: vi.fn(() => of(null)),
       mediaPreviewUrl: vi.fn((id: number, mediaId: number) => `/api/v1/events/${id}/media/${mediaId}/preview/`),
     };
     router = { navigate: vi.fn(() => Promise.resolve(true)), navigateByUrl: vi.fn(() => Promise.resolve(true)) };
@@ -121,6 +124,25 @@ describe('EventWritePageComponent', () => {
     expect(service.update).toHaveBeenCalledTimes(1);
     expect(service.addMedia).not.toHaveBeenCalled();
     expect(page.persistedCover()?.id).toBe(12);
+  });
+
+  it('preserves historical inactive classifications by omitting unchanged assignments from edits', () => {
+    const inactiveEvent = { ...eventRecord, category: 17, tags: [23] };
+    service.get.mockReturnValueOnce(of(inactiveEvent));
+    service.getCategory.mockReturnValueOnce(of({ id: 17, name: 'Legacy category', slug: 'legacy-category', description: '', is_active: false }));
+    service.getTag.mockReturnValueOnce(of({ id: 23, name: 'Legacy tag', slug: 'legacy-tag', is_active: false }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+
+    const page = fixture.componentInstance;
+    page.form.controls.name.setValue('Updated meeting');
+    page.form.controls.name.markAsDirty();
+    page.submit();
+
+    expect(service.update).toHaveBeenCalledWith(5, expect.not.objectContaining({ category: expect.anything(), tags: expect.anything() }));
+    expect(fixture.nativeElement.textContent).toContain('Legacy category');
+    expect(fixture.nativeElement.textContent).toContain('Legacy tag');
   });
 
   it('persists a location-only edit because the shared location editor marks the parent form dirty', () => {

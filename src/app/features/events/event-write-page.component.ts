@@ -3,7 +3,7 @@ import { Component, DestroyRef, effect, HostListener, inject, input, OnDestroy, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { of } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -16,13 +16,14 @@ import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventLocationEditorComponent, EventLocationOption, EventLocationEditorValue } from './event-location-editor.component';
+import { EventClassificationEditorComponent } from './event-classification-editor.component';
 import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
 import { Venue as VenueRecord } from '../../core/venues/venue.types';
 
 @Component({
   selector: 'app-event-write-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent, EventLocationEditorComponent, VenueWriteDrawerComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, ConfirmationDialogComponent, CrmSectionCardComponent, MediaFilePickerComponent, MediaPreviewDialogComponent, StatusBadgeComponent, EventLocationEditorComponent, EventClassificationEditorComponent, VenueWriteDrawerComponent],
   templateUrl: './event-write-page.component.html',
   styleUrl: './event-write-page.component.css',
 })
@@ -54,6 +55,8 @@ export class EventWritePageComponent implements OnDestroy {
   readonly coverLoadFailed = signal(false);
   readonly previewCover = signal<EventMedia | null>(null);
   readonly discardOpen = signal(false);
+  private readonly originalCategoryId = signal<number | null | undefined>(undefined);
+  private readonly originalTagIds = signal<number[] | undefined>(undefined);
   private readonly pendingNavigation = signal<'events' | 'media' | null>(null);
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]],
@@ -79,6 +82,8 @@ export class EventWritePageComponent implements OnDestroy {
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
   readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT');
   readonly canOnlineAccess = () => this.access.hasCapability('EVENTS_ONLINE_ACCESS_READ');
+  readonly canManageCategory = () => this.access.hasCapability('EVENTS_CATEGORY_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
+  readonly canManageTag = () => this.access.hasCapability('EVENTS_TAG_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   readonly canWrite = () => this.eventId ? this.canEdit() : this.canCreate();
   locationEditorValue(): EventLocationEditorValue {
@@ -110,6 +115,10 @@ export class EventWritePageComponent implements OnDestroy {
         if (this.persistedCover() !== null) this.persistedCover.set(null);
         if (this.previewCover() !== null) this.previewCover.set(null);
       }
+      if (!accessReady || (accessReady && !this.access.hasCapability('EVENTS_READ'))) {
+        if (this.categories().length) this.categories.set([]);
+        if (this.tags().length) this.tags.set([]);
+      }
       if (authenticationLost || (accessReady && !canManageMedia)) this.clearPendingCover();
       if (accessReady && !this.canOnlineAccess()) { this.form.controls.online_platform.setValue(''); this.form.controls.online_join_url.setValue(''); this.form.controls.online_access_instructions.setValue(''); }
       if (accessReady && !this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) this.clearRestrictedLocationDetails();
@@ -119,6 +128,8 @@ export class EventWritePageComponent implements OnDestroy {
       this.service.get(this.eventId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: event => {
           this.event.set(event);
+          this.originalCategoryId.set(event.category ?? null);
+          this.originalTagIds.set([...(event.tags ?? [])]);
           this.form.patchValue({
             name: event.name,
             short_description: event.short_description,
@@ -140,6 +151,7 @@ export class EventWritePageComponent implements OnDestroy {
             tags: event.tags ?? [],
           });
           this.mergePersistedVenueOption(event);
+          this.loadPersistedClassification(event);
           this.loadPersistedCover(event.id);
           this.loading.set(false);
         },
@@ -149,12 +161,35 @@ export class EventWritePageComponent implements OnDestroy {
   }
 
   private loadCatalogues(): void {
-    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.categories.set(values) });
-    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.tags.set(values) });
-    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.venues.update(current => {
+    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (this.access.hasCapability('EVENTS_READ')) this.categories.set(values); } });
+    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (this.access.hasCapability('EVENTS_READ')) this.tags.set(values); } });
+    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => { if (!this.access.hasCapability('EVENTS_READ')) return; this.venues.update(current => {
       const returnedIds = new Set(values.map(value => String(value.id)));
       return [...values, ...current.filter(value => !returnedIds.has(String(value.id)))];
-    }) });
+    }); } });
+  }
+
+  private loadPersistedClassification(event: EventRecord): void {
+    const category$ = event.category ? this.service.getCategory(event.category).pipe(catchError(() => of(null))) : of(null);
+    const tags$ = forkJoin((event.tags ?? []).map(id => this.service.getTag(id).pipe(catchError(() => of(null)))));
+    forkJoin({ category: category$, tags: tags$ }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ category, tags }) => {
+      if (!this.access.hasCapability('EVENTS_READ')) return;
+      if (category) this.categories.update(values => [...values.filter(value => value.id !== category.id), category].sort((a, b) => a.name.localeCompare(b.name)));
+      const resolvedTags = tags.filter((value): value is EventTag => value !== null);
+      if (resolvedTags.length) this.tags.update(values => [...values.filter(value => !resolvedTags.some(tag => tag.id === value.id)), ...resolvedTags].sort((a, b) => a.name.localeCompare(b.name)));
+    });
+  }
+
+  categoryCreated(category: EventCategory): void {
+    this.categories.update(values => [...values.filter(value => value.id !== category.id), category].sort((a, b) => a.name.localeCompare(b.name)));
+    this.form.controls.category.setValue(category.id);
+    this.form.markAsDirty();
+  }
+
+  tagCreated(tag: EventTag): void {
+    this.tags.update(values => [...values.filter(value => value.id !== tag.id), tag].sort((a, b) => a.name.localeCompare(b.name)));
+    this.form.controls.tags.setValue([...this.form.controls.tags.value, tag.id]);
+    this.form.markAsDirty();
   }
 
   private mergePersistedVenueOption(event: EventRecord): void {
@@ -243,9 +278,6 @@ export class EventWritePageComponent implements OnDestroy {
   coverFileSize(item: EventMedia): string { return this.formatFileSize(item.file_size); }
   retryCoverLoad(): void { const id = this.event()?.id; if (id) this.loadPersistedCover(id); }
   ngOnDestroy(): void { this.releaseCoverPreview(); }
-  toggleTag(tagId: number): void { const selected = this.form.controls.tags.value; this.form.controls.tags.setValue(selected.includes(tagId) ? selected.filter(id => id !== tagId) : [...selected, tagId]); this.form.markAsDirty(); }
-  tagSelected(tagId: number): boolean { return this.form.controls.tags.value.includes(tagId); }
-
   submit(): void {
     if (!this.canWrite() || this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
@@ -339,9 +371,18 @@ export class EventWritePageComponent implements OnDestroy {
       venue: raw.format === 'IN_PERSON' ? raw.venue : null,
       venue_space: raw.format === 'IN_PERSON' ? raw.venue_space : null,
       location_source: raw.format === 'ONLINE' ? 'ONLINE' : (raw.location_source || (raw.venue ? 'REUSABLE_VENUE' : 'LEGACY_UNSTRUCTURED')),
-      category: raw.category,
-      tags: raw.tags,
     };
+    const originalCategoryId = this.originalCategoryId();
+    const originalTagIds = this.originalTagIds();
+    if (!this.eventId || originalCategoryId === undefined || raw.category !== originalCategoryId) {
+      request.category = raw.category;
+    }
+    if (!this.eventId || !originalTagIds || !this.sameIds(raw.tags, originalTagIds)) {
+      // The API accepts only active assignments. If a historical inactive tag
+      // is retained while another tag is changed, omit that stale assignment
+      // so the edit can still save and removes only the unsupported value.
+      request.tags = raw.tags.filter(id => this.tags().some(tag => tag.id === id && tag.is_active));
+    }
     if (raw.location_details.trim()) { try { request.location_details = JSON.parse(raw.location_details) as EventWriteRequest['location_details']; } catch { request.location_details = { display_name: raw.location_details.trim() }; } }
     if (this.canOnlineAccess() && (raw.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
       request.online_platform = raw.online_platform.trim();
@@ -352,6 +393,10 @@ export class EventWritePageComponent implements OnDestroy {
       request.format = 'ONLINE';
     }
     return request;
+  }
+
+  private sameIds(left: readonly number[], right: readonly number[]): boolean {
+    return left.length === right.length && left.every(id => right.includes(id));
   }
 
   private toLocalInput(value: string): string {

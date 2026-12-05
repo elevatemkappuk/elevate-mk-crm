@@ -1,0 +1,30 @@
+<section class="crm-page page administration-page">
+  <header class="crm-page-heading">
+    <div class="crm-page-heading__copy">
+      <p class="eyebrow">Administration</p>
+      <h1 class="crm-page-heading__title">Controlled reference data</h1>
+      <p class="crm-page-heading__description">Manage the shared values used by CRM workflows. Each area remains protected by its backend capability.</p>
+    </div>
+  </header>
+
+  <div class="administration-grid">
+    @if (canManageCategories() || canManageTags()) {
+      <article class="admin-card">
+        <div><p class="eyebrow">Events</p><h2>Event classification</h2><p>Maintain active categories and tags used by Events and Event Series.</p></div>
+        <div class="crm-actions">
+          @if (canManageCategories()) { <a class="crm-button crm-button--primary" routerLink="/administration/event-categories">Event categories</a> }
+          @if (canManageTags()) { <a class="crm-button crm-button--secondary" routerLink="/administration/event-tags">Event tags</a> }
+        </div>
+      </article>
+    }
+    @if (canManageFacilities() || canManageLayouts()) {
+      <article class="admin-card">
+        <div><p class="eyebrow">Venue configuration</p><h2>Venue catalogue</h2><p>Manage reusable facilities, facility categories and layout types.</p></div>
+        <div class="crm-actions"><a class="crm-button crm-button--primary" routerLink="/administration/catalogue/facilities">Open catalogue</a>@if (canManageLayouts()) { <a class="crm-button crm-button--secondary" routerLink="/administration/catalogue/layout-types">Layout types</a> }</div>
+      </article>
+    }
+    @if (!canManageCategories() && !canManageTags() && !canManageFacilities() && !canManageLayouts()) {
+      <div class="empty-card"><h2>No reference-data permissions</h2><p>Your current staff access does not include an Administration reference-data capability.</p></div>
+    }
+  </div>
+</section>

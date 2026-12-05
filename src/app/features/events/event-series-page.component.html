@@ -11,28 +11,42 @@
     </div>
   </header>
 
+  <section class="filters crm-filter-panel" aria-label="Event Series directory filters">
+    <label class="crm-label"><span>Search</span><input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Series title or description" /></label>
+    <label class="crm-label"><span>Status</span><select class="crm-control" [value]="status()" (change)="status.set($any($event.target).value)"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+    <label class="crm-label"><span>Order by</span><select class="crm-control" [value]="ordering()" (change)="ordering.set($any($event.target).value)"><option value="start_at">First occurrence</option><option value="-start_at">Latest first</option><option value="name">Name A-Z</option><option value="-name">Name Z-A</option></select></label>
+    @if (query() || status() !== 'all' || categoryIds().length || tagIds().length || ordering() !== 'start_at') { <button class="crm-button crm-button--quiet" type="button" (click)="clearFilters()">Clear filters</button> }
+  </section>
+  <section class="classification-filter-grid" aria-label="Event Series classification filters">
+    <fieldset><legend class="crm-label">Categories</legend>@if (categories().length) { @for (category of categories(); track category.id) { <label><input type="checkbox" [checked]="categorySelected(category.id)" (change)="toggleCategory(category.id)" /> {{ category.name }}</label> } } @else { <span class="crm-help">No active categories.</span> }</fieldset>
+    <fieldset><legend class="crm-label">Tags</legend>@if (tags().length) { @for (tag of tags(); track tag.id) { <label><input type="checkbox" [checked]="tagSelected(tag.id)" (change)="toggleTag(tag.id)" /> {{ tag.name }}</label> } } @else { <span class="crm-help">No active tags.</span> }</fieldset>
+  </section>
+
   @if (loading()) {
     <app-state-message title="Loading Event Series" message="Retrieving recurring schedules..." />
   } @else if (error()) {
     <app-state-message tone="error" title="Event Series unavailable" [message]="error() || ''">
       @if (canRead()) { <button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button> }
     </app-state-message>
-  } @else if (!series().length) {
-    <app-state-message title="No Event Series yet" message="Create a series to preview and generate recurring event occurrences." />
+  } @else if (!filteredSeries().length) {
+    <app-state-message [title]="series().length ? 'No Event Series match' : 'No Event Series yet'" [message]="series().length ? 'No series match the current filters.' : 'Create a series to preview and generate recurring event occurrences.'" />
   } @else {
-    <div class="directory-summary" aria-live="polite">{{ series().length }} series</div>
+    <div class="directory-summary" aria-live="polite">{{ filteredSeries().length }} of {{ series().length }} series</div>
     <app-crm-section-card title="Recurring schedules">
       <div class="crm-table-wrap">
         <table class="crm-table" aria-label="Event Series">
           <caption class="visually-hidden">Recurring event schedules</caption>
-          <thead><tr><th scope="col">Series</th><th scope="col">First occurrence</th><th scope="col">Recurrence</th><th scope="col">Generation</th></tr></thead>
+          <thead><tr><th scope="col">Series</th><th scope="col">Category</th><th scope="col">Tags</th><th scope="col">First occurrence</th><th scope="col">Recurrence</th><th scope="col">Generation</th><th scope="col">Status</th></tr></thead>
           <tbody>
-            @for (item of series(); track item.id) {
+            @for (item of filteredSeries(); track item.id) {
               <tr>
                 <th scope="row"><a class="crm-focusable" [routerLink]="['/event-series', item.id]">{{ item.title }}</a></th>
+                <td>{{ categoryName(item.category) }}</td>
+                <td><span class="tag-list">{{ tagNames(item).join(', ') || 'None' }}</span></td>
                 <td>{{ item.first_start_at | date:'medium' }}</td>
                 <td>{{ recurrenceLabel(item) }}</td>
                 <td>{{ item.generation_mode === 'FINITE' ? (item.generation_until | date:'mediumDate') : 'Rolling horizon' }}</td>
+                <td>{{ item.is_active ? 'Active' : 'Inactive' }}</td>
               </tr>
             }
           </tbody>

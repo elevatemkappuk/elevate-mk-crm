@@ -1,0 +1,50 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { EventsService } from '../../core/events/events.service';
+import { EventCategory } from '../../core/events/events.types';
+import { ToastService } from '../../shared/ui/toast.service';
+import { EventTaxonomyAdminPageComponent } from './event-taxonomy-admin-page.component';
+
+describe('EventTaxonomyAdminPageComponent', () => {
+  let fixture: ComponentFixture<EventTaxonomyAdminPageComponent>;
+  let service: Record<string, ReturnType<typeof vi.fn>>;
+
+  beforeEach(async () => {
+    const category: EventCategory = { id: 1, name: 'Community', slug: 'community', description: '', is_active: true };
+    service = {
+      listCategories: vi.fn(() => of([category])), listTags: vi.fn(() => of([])),
+      categoryImpact: vi.fn(() => of({ taxonomy_type: 'EventCategory', id: 1, updated_at: '2030-01-01T00:00:00Z', impact: { event_count: 0, active_event_count: 0, series_count: 0, active_series_count: 0, impact_token: 'token' } })),
+      tagImpact: vi.fn(() => of({ taxonomy_type: 'EventTag', id: 1, updated_at: '2030-01-01T00:00:00Z', impact: { event_count: 0, active_event_count: 0, series_count: 0, active_series_count: 0, impact_token: 'token' } })),
+      createCategory: vi.fn(() => of({ id: 2, name: 'Learning', slug: 'learning', description: '', is_active: true })),
+      createTag: vi.fn(() => of({ id: 2, name: 'Learning', slug: 'learning', is_active: true })),
+      updateCategory: vi.fn(() => of(category)), updateTag: vi.fn(() => of({ id: 1, name: 'Community', slug: 'community', is_active: true })),
+      categoryLifecycle: vi.fn(() => of({ ...category, is_active: false })), tagLifecycle: vi.fn(),
+      categoryActivity: vi.fn(() => of([])), tagActivity: vi.fn(() => of([])),
+    };
+    await TestBed.configureTestingModule({
+      imports: [EventTaxonomyAdminPageComponent],
+      providers: [provideRouter([]), { provide: EventsService, useValue: service }, { provide: ActivatedRoute, useValue: { snapshot: { data: { taxonomyKind: 'categories' } } } }, { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } }, { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(EventTaxonomyAdminPageComponent);
+    fixture.detectChanges();
+  });
+
+  it('creates and presents an active category with association-aware lookup', () => {
+    const page = fixture.componentInstance;
+    page.openCreate(); page.name.set('Learning'); page.create();
+    expect(service['createCategory']).toHaveBeenCalledWith({ name: 'Learning', slug: 'learning', description: '' });
+    expect(page.items().map(item => item.name)).toContain('Learning');
+    expect(service['categoryImpact']).toHaveBeenCalled();
+  });
+
+  it('keeps category lifecycle actions behind impact confirmation metadata', () => {
+    const page = fixture.componentInstance;
+    page.requestLifecycle(page.items()[0]);
+    expect(page.confirm()?.action).toBe('deactivate');
+    page.confirmReason.set('No longer used'); page.confirmMutation();
+    expect(service['categoryLifecycle']).toHaveBeenCalledWith(1, 'deactivate', expect.objectContaining({ reason: 'No longer used', impact_token: 'token' }));
+  });
+});

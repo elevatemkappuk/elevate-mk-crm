@@ -46,6 +46,43 @@ Event and provides a retry path through Media. No rich-text editor dependency
 is installed, so the existing sanitized HTML contract remains a documented
 limitation rather than introducing an unsafe local editor.
 
+### Event categories and tags
+
+**Status: Implemented in CRM source; automated and browser validation remain
+unverified.** The Create/Edit Event editor loads active categories and tags
+through `EventsService.listCategories()` and `EventsService.listTags()`. A
+single optional category and zero or more tags are represented as numeric
+taxonomy IDs in the form and are submitted with the Event create/update
+payload. Existing Event values are restored into the form when editing; the
+API remains authoritative for active-row validation, capability enforcement,
+and persistence.
+
+Administration exposes separate category and tag directories at
+`/administration/event-categories` and `/administration/event-tags`. Each route
+is independently visible for `EVENTS_CATEGORY_MANAGE` or
+`EVENTS_TAG_MANAGE`, respectively, while the legacy combined
+`EVENTS_TAXONOMY_MANAGE` capability remains accepted for deployed-client
+compatibility. The directories provide source-backed search, active/inactive
+status and alphabetical ordering, association counts from the API impact
+projection, create/edit drawers, lifecycle confirmation, and activity drawers.
+Management pages request the authorized active and inactive collection view so
+inactive rows remain discoverable for reactivation.
+
+The Event and Event Series editors reuse the shared classification control,
+including independent capability-gated quick creation and display of existing
+inactive assignments. Historical inactive assignments are omitted from an
+unrelated Event edit payload; changed assignments are constrained to active
+values by the API contract. Event and Event Series directory classification
+filters use server-side category/tag groups (OR within a group, AND between
+groups) with the existing pagination and authorization behavior.
+
+Event Series creation submits the selected category and tag IDs with the
+series payload. The API stores those classifications on the Series and
+propagates them to generated occurrences according to the Series service
+rules. The current CRM provides Series list/create/detail, recurrence preview
+and occurrence-generation workflows; a dedicated future-series-update UI is
+not provided, although the API supports the future-update contract.
+
 The detail workflow currently provides:
 
 - a structured Overview, Media, Publication and Activity history workspace;
@@ -132,6 +169,12 @@ The CRM catalogue workspace consumes the two disclosed capability codes
 independently. Missing codes confer no access; unknown, duplicate, malformed or
 extra response data remains rejected. Catalogue routes are guarded directly by
 the relevant capability and do not require a CRM Administrator role.
+
+Event taxonomy compatibility is now aligned: the CRM strict capability registry
+types and accepts independent `EVENTS_CATEGORY_MANAGE` and
+`EVENTS_TAG_MANAGE` grants, while retaining `EVENTS_TAXONOMY_MANAGE` for older
+projections. Missing capabilities never imply access, and each Administration
+route checks its own capability family.
 
 ### Venue configuration catalogues
 
@@ -299,9 +342,6 @@ The current CRM reference does not currently provide a workflow for:
   creation, detail, recurrence preview and bounded occurrence generation;
 - consumer media delivery; protected staff preview uses the API access contract
   described below and does not create a public/consumer delivery workflow;
-- consuming the new catalogue records from Venue/Space assignment drawers; that
-  integration remains a separate future workflow. Existing operational assignment
-  controls remain documented in `venues-frontend.md` and are not changed here;
 - online-access administration beyond the capability-aware event form;
 - consumer/public event views, Community/Mobile integration, registration,
   ticketing, attendance, or payments.
@@ -347,11 +387,11 @@ acceptance, is outstanding and remains a blocker to frontend validation.
   independent Frontend/QA/OWASP sign-off is available in the reviewed
   workspace evidence.
 
-Cross-repository acceptance remains dependent on API authorization and series
-online-field coverage, live-server refresh before browser UAT, and final
+Cross-repository acceptance remains dependent on API authorization, migration
+application, live-server refresh before browser UAT, and final
 capability-projection verification. Outstanding product follow-ups include
-taxonomy/venue administration, consumer media delivery, and public/Community/
-Mobile workflows.
+full Event Series editing and future-update UI, consumer media delivery, and
+public/Community/Mobile workflows.
 
 ## PDF preview runtime investigation (2026-12-02)
 

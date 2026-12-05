@@ -57,6 +57,8 @@
     <div class="filter-drawer-form">
       <label class="crm-label">Format <select class="crm-control" [value]="query().format" (change)="update({ format: $any($event.target).value })"><option value="">All formats</option><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option></select></label>
       <label class="crm-label">Visibility <select class="crm-control" [value]="query().visibility" (change)="update({ visibility: $any($event.target).value })"><option value="">All visibility</option><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></label>
+      <label class="crm-label">Categories <select class="crm-control" multiple size="5" (change)="update({ categories: parseIds($event) })">@for (category of categories(); track category.id) { <option [value]="category.id" [selected]="query().categories?.includes(category.id)">{{ category.name }}</option> }</select></label>
+      <label class="crm-label">Tags <select class="crm-control" multiple size="5" (change)="update({ tags: parseIds($event) })">@for (tag of tags(); track tag.id) { <option [value]="tag.id" [selected]="query().tags?.includes(tag.id)">{{ tag.name }}</option> }</select></label>
       <label class="crm-label">From <input class="crm-control" type="date" [value]="query().from_date" (change)="update({ from_date: $any($event.target).value })" /></label>
       <label class="crm-label">To <input class="crm-control" type="date" [value]="query().to_date" (change)="update({ to_date: $any($event.target).value })" /></label>
     </div>

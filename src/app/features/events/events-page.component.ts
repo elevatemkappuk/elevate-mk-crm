@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventDirectoryQuery, EventOrdering, EventPageSize, EventRecord, EventStatus, PaginatedEvents } from '../../core/events/events.types';
+import { EventCategory, EventDirectoryQuery, EventOrdering, EventPageSize, EventRecord, EventStatus, EventTag, PaginatedEvents } from '../../core/events/events.types';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
@@ -23,7 +23,9 @@ export class EventsPageComponent {
   readonly access = inject(StaffAccessService);
   private readonly destroyRef = inject(DestroyRef);
   readonly response = signal<PaginatedEvents | null>(null);
-  readonly query = signal<EventDirectoryQuery>({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25 });
+  readonly categories = signal<EventCategory[]>([]);
+  readonly tags = signal<EventTag[]>([]);
+  readonly query = signal<EventDirectoryQuery>({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, categories: [], tags: [], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25 });
   readonly pageSizes: EventPageSize[] = [25, 50, 100];
   readonly orderingOptions: Array<{ label: string; value: EventOrdering }> = [
     { label: 'Upcoming first', value: 'start_at' }, { label: 'Latest first', value: '-start_at' },
@@ -49,6 +51,8 @@ export class EventsPageComponent {
         this.error.set(accessReady ? 'You do not have permission to view Events.' : null);
       }
     });
+    this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.categories.set(values), error: () => this.categories.set([]) });
+    this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.tags.set(values), error: () => this.tags.set([]) });
     this.load();
   }
 
@@ -70,15 +74,17 @@ export class EventsPageComponent {
   events(): EventRecord[] { return this.response()?.results ?? []; }
   totalPages(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.query().page_size)); }
   update(patch: Partial<EventDirectoryQuery>): void { this.query.update(current => ({ ...current, ...patch, page: 1 })); this.load(); }
-  clear(): void { this.query.set({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25 }); this.filtersOpen.set(false); this.load(); }
+  clear(): void { this.query.set({ q: '', status: '', publication_status: '', format: '', visibility: '', category: null, categories: [], tags: [], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25 }); this.filtersOpen.set(false); this.load(); }
   goToPage(page: number): void { if (page < 1 || page > this.totalPages()) return; this.query.update(current => ({ ...current, page })); this.load(); }
   parsePageSize(value: string): EventPageSize { const size = Number(value); return ([25, 50, 100] as number[]).includes(size) ? size as EventPageSize : 25; }
+  parseCategoryId(value: string): number | null { const id = Number(value); return Number.isInteger(id) && id > 0 ? id : null; }
+  parseIds(event: Event): number[] { return Array.from((event.target as HTMLSelectElement).selectedOptions).map(option => Number(option.value)).filter(id => Number.isInteger(id) && id > 0); }
   hasPrevious(): boolean { return !!this.response()?.previous; }
   hasNext(): boolean { return !!this.response()?.next; }
   trackEvent(_: number, event: EventRecord): number { return event.id; }
   activeFilterCount(): number {
     const current = this.query();
-    return [current.q, current.status, current.publication_status, current.format, current.visibility, current.from_date, current.to_date, current.category, current.series].filter(value => value !== '' && value !== null).length;
+    return [current.q, current.status, current.publication_status, current.format, current.visibility, current.from_date, current.to_date, current.category, current.series].filter(value => value !== '' && value !== null).length + (current.categories?.length ?? 0) + (current.tags?.length ?? 0);
   }
 
   hasActiveFilters(): boolean { return this.activeFilterCount() > 0; }

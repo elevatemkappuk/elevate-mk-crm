@@ -147,6 +147,16 @@ describe('StaffAccessService', () => {
     expect(service.hasCapability('EVENTS_VENUE_MANAGE')).toBe(false);
   });
 
+  it('accepts independent Event category and tag capabilities without inferring the other', () => {
+    service.refresh(staffUser).subscribe();
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);
+    request.flush({ capability_codes: ['EVENTS_CATEGORY_MANAGE'], policy_version: 10 });
+
+    expect(service.hasCapability('EVENTS_CATEGORY_MANAGE')).toBe(true);
+    expect(service.hasCapability('EVENTS_TAG_MANAGE')).toBe(false);
+    expect(service.hasCapability('EVENTS_TAXONOMY_MANAGE')).toBe(false);
+  });
+
   it('does not infer either catalogue capability when the API omits it', () => {
     service.refresh(staffUser).subscribe();
     const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);

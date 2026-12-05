@@ -6,9 +6,14 @@
 .back-link svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .crm-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); }
 .directory-summary { color: var(--crm-text-secondary); }
+.classification-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); }
+.classification-filter-grid fieldset { display: flex; flex-wrap: wrap; gap: var(--crm-space-3); margin: 0; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
+.classification-filter-grid legend { float: left; width: 100%; margin-bottom: var(--crm-space-2); }
+.classification-filter-grid label { color: var(--crm-text-secondary); }
+.tag-list { color: var(--crm-text-secondary); }
 .crm-table th, .crm-table td { vertical-align: middle; }
 .crm-table tbody tr, .crm-table tbody tr:hover, .crm-table tbody tr:focus-within, .crm-table tbody tr > * { background: var(--crm-surface); }
 .crm-table th[scope="row"] { min-width: 16rem; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); overflow-wrap: anywhere; }
 .crm-table th[scope="row"] a { color: var(--crm-action); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-@media (max-width: 680px) { .crm-actions { width: 100%; } .crm-actions .crm-button { flex: 1 1 100%; } .crm-table { min-width: 48rem; } }
+@media (max-width: 680px) { .crm-actions { width: 100%; } .crm-actions .crm-button { flex: 1 1 100%; } .classification-filter-grid { grid-template-columns: 1fr; } .crm-table { min-width: 64rem; } }

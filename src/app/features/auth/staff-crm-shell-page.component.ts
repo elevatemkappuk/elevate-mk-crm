@@ -119,6 +119,10 @@ export class StaffCrmShellPageComponent {
     if (this.staffAccess.hasCapability('EVENTS_LAYOUT_CATALOGUE_MANAGE')) {
       items.push({ label: 'Layout types', path: '/administration/catalogue/layout-types', group: 'Management', icon: 'M4 5h16v14H4zM8 9h8M8 13h5' });
     }
+    const canManageCategories = this.staffAccess.hasCapability('EVENTS_CATEGORY_MANAGE') || this.staffAccess.hasCapability('EVENTS_TAXONOMY_MANAGE');
+    const canManageTags = this.staffAccess.hasCapability('EVENTS_TAG_MANAGE') || this.staffAccess.hasCapability('EVENTS_TAXONOMY_MANAGE');
+    if (canManageCategories) items.push({ label: 'Event categories', path: '/administration/event-categories', group: 'Management', icon: 'M4 5h16v14H4zM8 9h8M8 13h5' });
+    if (canManageTags) items.push({ label: 'Event tags', path: '/administration/event-tags', group: 'Management', icon: 'M4 5h16v14H4zM8 9h8M8 13h5' });
     if (this.auth.hasPrivacyAdministration()) {
       items.push({ label: 'Privacy administration', path: '/privacy-administration', group: 'Management', icon: 'M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Zm0 5v5m0 3h.01' });
     }
