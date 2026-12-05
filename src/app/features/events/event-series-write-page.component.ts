@@ -14,6 +14,7 @@ import { EventLocationEditorComponent, EventLocationOption, EventLocationEditorV
 import { EventClassificationEditorComponent } from './event-classification-editor.component';
 import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
 import { Venue as VenueRecord } from '../../core/venues/venue.types';
+import { formatSeriesDateTime, formatSeriesDuration, formatSeriesRecurrence, SeriesDateTimeDisplay } from './event-series-formatting';
 
 @Component({
   selector: 'app-event-series-write-page',
@@ -66,8 +67,11 @@ export class EventSeriesWritePageComponent {
   readonly canManageTag = () => this.access.hasCapability('EVENTS_TAG_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   frequencyUnit(): string { return this.form.controls.frequency.value === 'MONTHLY' ? 'month' : this.form.controls.frequency.value === 'ANNUALLY' ? 'year' : 'week'; }
-  firstOccurrenceSummary(): string { const value = this.form.controls.first_start_at.value; if (!value) return 'Not set'; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
-  generationSummary(): string { return this.form.controls.generation_mode.value === 'FINITE' ? (this.form.controls.generation_until.value ? `Until ${this.form.controls.generation_until.value}` : 'Choose an end date') : `${this.form.controls.rolling_horizon_days.value || 0} days ahead`; }
+  firstOccurrenceDisplay(): SeriesDateTimeDisplay | null { return formatSeriesDateTime(this.form.controls.first_start_at.value, this.form.controls.timezone.value); }
+  generationUntilDisplay(): SeriesDateTimeDisplay | null { return formatSeriesDateTime(this.form.controls.generation_until.value, this.form.controls.timezone.value); }
+  recurrenceSummary(): string { return formatSeriesRecurrence(this.form.controls.interval.value, this.form.controls.frequency.value); }
+  durationSummary(): string { return formatSeriesDuration(this.form.controls.default_duration_minutes.value); }
+  generationSummary(): string { return this.form.controls.generation_mode.value === 'FINITE' ? (this.generationUntilDisplay() ? 'Finite schedule' : 'Choose an end date') : `${this.form.controls.rolling_horizon_days.value || 0} days ahead`; }
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
     let details = null;
