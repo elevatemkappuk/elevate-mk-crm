@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { EventsService } from '../../core/events/events.service';
@@ -38,6 +38,12 @@ export class EventClassificationEditorComponent {
   readonly creationError = signal<string | null>(null);
   readonly creationBusy = signal(false);
   readonly submitted = signal(false);
+  readonly tagSearch = signal('');
+  readonly filteredTags = computed(() => {
+    const query = this.tagSearch().trim().toLocaleLowerCase();
+    return this.tags().filter(tag => this.tagSelected(tag.id) || !query || tag.name.toLocaleLowerCase().includes(query));
+  });
+  readonly selectedTagNames = computed(() => this.tags().filter(tag => this.tagSelected(tag.id)));
 
   selectCategory(value: string): void {
     if (this.disabled()) return;
@@ -48,6 +54,11 @@ export class EventClassificationEditorComponent {
     if (this.disabled()) return;
     const selected = this.selectedTagIds();
     this.tagsChange.emit(selected.includes(tagId) ? selected.filter(id => id !== tagId) : [...selected, tagId]);
+  }
+
+  removeTag(tagId: number): void {
+    if (this.disabled()) return;
+    this.tagsChange.emit(this.selectedTagIds().filter(id => id !== tagId));
   }
 
   tagSelected(tagId: number): boolean { return this.selectedTagIds().includes(tagId); }

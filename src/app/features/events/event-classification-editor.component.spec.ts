@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory } from '../../core/events/events.types';
+import { EventCategory, EventTag } from '../../core/events/events.types';
 import { EventClassificationEditorComponent } from './event-classification-editor.component';
 
 describe('EventClassificationEditorComponent', () => {
@@ -56,5 +56,22 @@ describe('EventClassificationEditorComponent', () => {
 
     fixture.componentInstance.submitCreation();
     expect(service.createTag).toHaveBeenCalledWith({ name: 'Leadership', slug: 'leadership', description: 'Leadership and development topics' });
+  });
+
+  it('filters the tag catalogue and emits removal of selected tag chips', () => {
+    const tags: EventTag[] = [
+      { id: 1, name: 'Leadership', slug: 'leadership', description: '', is_active: true },
+      { id: 2, name: 'Networking', slug: 'networking', description: '', is_active: true },
+    ];
+    fixture.componentRef.setInput('tags', tags);
+    fixture.componentRef.setInput('selectedTagIds', [1]);
+    fixture.detectChanges();
+    fixture.componentInstance.tagSearch.set('network');
+    expect(fixture.componentInstance.filteredTags().map(tag => tag.id)).toEqual([1, 2]);
+
+    const changes: number[][] = [];
+    fixture.componentInstance.tagsChange.subscribe(value => changes.push([...value]));
+    fixture.componentInstance.removeTag(1);
+    expect(changes).toEqual([[]]);
   });
 });

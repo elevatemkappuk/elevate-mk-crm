@@ -17,18 +17,15 @@
 
   <fieldset class="classification-field tag-field">
     <legend class="crm-label">Tags</legend>
+    @if (selectedTagNames().length) { <div class="selected-tags" aria-label="Selected tags">@for (tag of selectedTagNames(); track tag.id) { <span class="tag-chip">{{ tag.name }}<button type="button" [disabled]="disabled()" [attr.aria-label]="'Remove ' + tag.name" (click)="removeTag(tag.id)">×</button></span> }</div> }
     @if (tags().length) {
-      <div class="tag-options">
-        @for (tag of tags(); track tag.id) {
-          <label class="tag-option">
-            <input type="checkbox" [checked]="tagSelected(tag.id)" [disabled]="disabled() || (!tag.is_active && !tagSelected(tag.id))" (change)="toggleTag(tag.id)" />
-            <span>{{ tag.name }}{{ tag.is_active ? '' : ' (inactive)' }}</span>
-          </label>
-        }
+      <label class="visually-hidden" for="event-classification-tag-search">Search tags</label><input class="crm-control" id="event-classification-tag-search" type="search" placeholder="Search tags" [value]="tagSearch()" (input)="tagSearch.set($any($event.target).value)" [disabled]="disabled()" />
+      <div class="tag-options" role="group" aria-label="Matching tags">
+        @for (tag of filteredTags(); track tag.id) {
+          <label class="tag-option"><input type="checkbox" [checked]="tagSelected(tag.id)" [disabled]="disabled() || (!tag.is_active && !tagSelected(tag.id))" (change)="toggleTag(tag.id)" /><span>{{ tag.name }}{{ tag.is_active ? '' : ' (inactive)' }}</span></label>
+        } @empty { <p class="crm-help">No tags match your search.</p> }
       </div>
-    } @else {
-      <p class="crm-help">No active tags are available.</p>
-    }
+    } @else { <p class="crm-help">No active tags are available.</p> }
     @if (canCreateTag() && !disabled()) {
       <button class="crm-button crm-button--quiet inline-create-button" type="button" (click)="beginCreation('tag')">Create tag</button>
     }
