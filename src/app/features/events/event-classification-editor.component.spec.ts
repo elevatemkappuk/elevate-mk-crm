@@ -42,4 +42,19 @@ describe('EventClassificationEditorComponent', () => {
     fixture.componentInstance.beginCreation('tag');
     expect(fixture.componentInstance.creationKind()).toBeNull();
   });
+
+  it('uses the shared drawer presentation for tag quick creation and preserves the optional description', () => {
+    fixture.componentInstance.beginCreation('tag');
+    fixture.componentInstance.creationName.set('Leadership');
+    fixture.componentInstance.creationDescription.set('Leadership and development topics');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-crm-drawer')).not.toBeNull();
+    expect(host.textContent).toContain('Create a tag to describe event topics and interests.');
+    expect((host.querySelector('textarea') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the topic or interest this tag represents.');
+
+    fixture.componentInstance.submitCreation();
+    expect(service.createTag).toHaveBeenCalledWith({ name: 'Leadership', slug: 'leadership', description: 'Leadership and development topics' });
+  });
 });

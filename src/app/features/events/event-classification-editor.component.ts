@@ -4,13 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { EventsService } from '../../core/events/events.service';
 import { EventCategory, EventTag } from '../../core/events/events.types';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { eventTaxonomySlug } from './event-taxonomy';
 
 type CreationKind = 'category' | 'tag';
 
 @Component({
   selector: 'app-event-classification-editor',
-  imports: [CommonModule],
+  imports: [CommonModule, CrmDrawerComponent],
   templateUrl: './event-classification-editor.component.html',
   styleUrl: './event-classification-editor.component.css',
 })
@@ -85,7 +86,7 @@ export class EventClassificationEditorComponent {
     this.creationBusy.set(true);
     const request = kind === 'category'
       ? this.service.createCategory({ name, slug, description: this.creationDescription().trim() })
-      : this.service.createTag({ name, slug });
+      : this.service.createTag({ name, slug, ...(this.creationDescription().trim() ? { description: this.creationDescription().trim() } : {}) });
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => {
         this.creationBusy.set(false);

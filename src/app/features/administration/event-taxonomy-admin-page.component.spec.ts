@@ -47,4 +47,52 @@ describe('EventTaxonomyAdminPageComponent', () => {
     page.confirmReason.set('No longer used'); page.confirmMutation();
     expect(service['categoryLifecycle']).toHaveBeenCalledWith(1, 'deactivate', expect.objectContaining({ reason: 'No longer used', impact_token: 'token' }));
   });
+
+  it('presents route-specific management content without technical classification tabs or slug fields', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('h1')?.textContent).toContain('Event categories');
+    expect(host.textContent).not.toContain('Event classification types');
+    expect(host.textContent).not.toContain('Slug preview');
+    expect(host.querySelector('caption')?.classList.contains('visually-hidden')).toBe(true);
+    expect(host.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--primary')).toBe(true);
+    expect((host.querySelector('input[type="search"]') as HTMLInputElement).placeholder).toBe('Search categories...');
+    expect(host.querySelectorAll('thead th').length).toBe(5);
+    expect(host.querySelectorAll('col.equal-column').length).toBe(4);
+    expect(host.querySelector('col.actions-column')).not.toBeNull();
+    expect(fixture.componentInstance.pluralLabel(0)).toBe('categories');
+    expect(fixture.componentInstance.pluralLabel(1)).toBe('category');
+    expect(fixture.componentInstance.pluralLabel(10)).toBe('categories');
+
+    fixture.componentInstance.kind.set('tags');
+    fixture.detectChanges();
+    expect(host.querySelector('h1')?.textContent).toContain('Event tags');
+    expect((host.querySelector('input[type="search"]') as HTMLInputElement).placeholder).toBe('Search tags...');
+    expect(fixture.componentInstance.pluralLabel(0)).toBe('tags');
+    expect(fixture.componentInstance.pluralLabel(1)).toBe('tag');
+    expect(fixture.componentInstance.pluralLabel(15)).toBe('tags');
+  });
+
+  it('uses contextual shared-drawer copy and field guidance for categories and tags', () => {
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(page.drawerTitle()).toBe('Add category');
+    expect(page.drawerDescription()).toBe('Create a category to classify Events and Event Series.');
+    page.openCreate();
+    fixture.detectChanges();
+    expect((host.querySelector('input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Networking');
+    expect((host.querySelector('textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the types of events in this category.');
+
+    page.openEdit(page.items()[0]);
+    expect(page.drawerTitle()).toBe('Edit category');
+    expect(page.drawerDescription()).toBe('Update the name and description of this category.');
+
+    page.kind.set('tags');
+    page.openCreate();
+    fixture.detectChanges();
+    expect(page.drawerTitle()).toBe('Add tag');
+    expect(page.drawerDescription()).toBe('Create a tag to describe event topics and interests.');
+    expect((host.querySelector('input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Leadership');
+    expect((host.querySelector('textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe the topic or interest this tag represents.');
+  });
 });

@@ -1,51 +1,59 @@
 <section class="crm-page page taxonomy-page" [attr.aria-busy]="loading() || busy()">
   <header class="crm-page-heading">
     <div class="crm-page-heading__copy">
-      <a class="crm-button crm-button--quiet back-link" routerLink="/administration"><span aria-hidden="true">‹</span> Administration</a>
-      <p class="eyebrow">Administration · Events</p>
-      <h1 class="crm-page-heading__title">Event classification</h1>
-      <p class="crm-page-heading__description">Create the active categories and tags used to classify Events and Event Series.</p>
+      <a class="crm-button crm-button--quiet back-link" routerLink="/administration"><span aria-hidden="true">←</span> Administration</a>
+      <h1 class="crm-page-heading__title">{{ title() }}</h1>
+      <p class="crm-page-heading__description">{{ descriptionText() }}</p>
     </div>
-    @if (canManage()) { <button class="crm-button crm-button--brand" type="button" (click)="openCreate()">Add {{ singular() }}</button> }
+    @if (canManage()) { <button class="crm-button crm-button--primary" type="button" (click)="openCreate()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Add {{ singular() }}</button> }
   </header>
 
-  <nav class="taxonomy-tabs" aria-label="Event classification types" role="tablist">
-    <a role="tab" routerLink="/administration/event-categories" routerLinkActive="active" [attr.aria-selected]="kind() === 'categories'">Categories</a>
-    <a role="tab" routerLink="/administration/event-tags" routerLinkActive="active" [attr.aria-selected]="kind() === 'tags'">Tags</a>
-  </nav>
-
-  <form class="taxonomy-filters crm-filter-panel" aria-label="Event classification filters" (submit)="$event.preventDefault()">
-    <label class="crm-label"><span>Search</span><input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Search by name or slug" /></label>
-    <label class="crm-label"><span>Status</span><select class="crm-control" [value]="status()" (change)="status.set($any($event.target).value)"><option value="all">All loaded statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
-    <label class="crm-label"><span>Order</span><select class="crm-control" [value]="ordering()" (change)="ordering.set($any($event.target).value)"><option value="name">Name A-Z</option><option value="-name">Name Z-A</option></select></label>
+  <form class="filters crm-filter-panel" aria-label="Event classification filters" (submit)="$event.preventDefault()">
+    <label class="crm-label search-field"><span>Search</span><span class="search-input"><svg class="search-input__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg><input class="crm-control" type="search" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="kind() === 'categories' ? 'Search categories...' : 'Search tags...'" /></span></label>
+    <label class="crm-label"><span>Status</span><select class="crm-control" [value]="status()" (change)="status.set($any($event.target).value)"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
   </form>
 
   @if (error(); as message) {
-    <app-state-message tone="error" title="Event classification unavailable" [message]="message"><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button></app-state-message>
+    <app-state-message tone="error" [title]="title() + ' unavailable'" [message]="message"><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button></app-state-message>
   } @else if (loading()) {
-    <app-state-message title="Loading classification" message="Retrieving active Event classification values..." />
+    <app-state-message [title]="'Loading ' + title().toLowerCase()" [message]="'Retrieving ' + title().toLowerCase() + '...'" />
   } @else if (!items().length) {
-    <app-state-message title="No active values" [message]="'No active ' + singular() + 's are available yet.'"><button class="crm-button crm-button--brand" type="button" (click)="openCreate()">Add {{ singular() }}</button></app-state-message>
+    <app-state-message [title]="'No ' + pluralLabel() + ' found'" [message]="'No ' + pluralLabel() + ' match the current filters.'"><button class="crm-button crm-button--primary" type="button" (click)="openCreate()">Add {{ singular() }}</button></app-state-message>
   } @else {
-    <p class="record-count" aria-live="polite">{{ items().length }} active {{ items().length === 1 ? singular() : singular() + 's' }}</p>
+    <p class="record-count" aria-live="polite">{{ items().length }} {{ pluralLabel() }}</p>
     <div class="crm-table-wrap">
-      <table class="crm-table" [attr.aria-label]="title()">
+      <table class="crm-table taxonomy-table" [attr.aria-label]="title()">
         <caption class="visually-hidden">{{ title() }}</caption>
-        <thead><tr><th scope="col">Name</th><th scope="col">Slug</th><th scope="col">Description</th><th scope="col">Associations</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-        <tbody>@for (item of items(); track item.id) { <tr><th scope="row">{{ item.name }}</th><td><code>{{ item.slug }}</code></td><td>{{ ('description' in item && item.description) || '—' }}</td><td>{{ associationCount(item) }}</td><td><app-status-badge [label]="item.is_active ? 'Active' : 'Inactive'" [tone]="statusTone(item.is_active)" /></td><td class="actions-column"><div class="row-actions"><button class="icon-button icon-button--primary" type="button" [disabled]="busy()" (click)="openEdit(item)" [attr.aria-label]="'Edit ' + item.name" [attr.title]="'Edit ' + item.name"><span aria-hidden="true">✎</span></button><button class="icon-button icon-button--neutral" type="button" [disabled]="busy()" (click)="openActivity(item)" [attr.aria-label]="'View activity for ' + item.name" [attr.title]="'View activity for ' + item.name"><span aria-hidden="true">◷</span></button><button class="icon-button" [class.icon-button--destructive]="item.is_active" [class.icon-button--neutral]="!item.is_active" type="button" [disabled]="busy()" (click)="requestLifecycle(item)" [attr.aria-label]="(item.is_active ? 'Deactivate ' : 'Reactivate ') + item.name" [attr.title]="(item.is_active ? 'Deactivate ' : 'Reactivate ') + item.name">{{ item.is_active ? '−' : '+' }}</button></div></td></tr> }</tbody>
+        <colgroup><col class="equal-column name-column" /><col class="equal-column events-column" /><col class="equal-column series-column" /><col class="equal-column status-column" /><col class="actions-column" /></colgroup>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="count-column">Events</th><th scope="col" class="count-column">Series</th><th scope="col" class="status-column">Status</th><th scope="col" class="actions-column">Actions</th></tr></thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+            <tr>
+              <th scope="row"><div class="record-name"><strong>{{ item.name }}</strong>@if ('description' in item && item.description) { <small>{{ item.description }}</small> }</div></th>
+              <td class="count-column">{{ eventAssociationCount(item) }}</td>
+              <td class="count-column">{{ seriesAssociationCount(item) }}</td>
+              <td class="status-column"><app-status-badge [label]="item.is_active ? 'Active' : 'Inactive'" [tone]="statusTone(item.is_active)" /></td>
+              <td class="actions-column"><div class="row-actions">
+                <button class="icon-button icon-button--primary" type="button" [disabled]="busy()" (click)="openEdit(item)" [attr.aria-label]="'Edit ' + item.name" [attr.title]="'Edit ' + item.name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2" /></svg></button>
+                <button class="icon-button icon-button--neutral" type="button" [disabled]="busy()" (click)="openActivity(item)" [attr.aria-label]="'View activity for ' + item.name" [attr.title]="'View activity for ' + item.name"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2" /></svg></button>
+                <button class="icon-button" [class.icon-button--destructive]="item.is_active" [class.icon-button--neutral]="!item.is_active" type="button" [disabled]="busy()" (click)="requestLifecycle(item)" [attr.aria-label]="(item.is_active ? 'Deactivate ' : 'Reactivate ') + item.name" [attr.title]="(item.is_active ? 'Deactivate ' : 'Reactivate ') + item.name">@if (item.is_active) { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg> } @else { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 5v5h5" /></svg> }</button>
+              </div></td>
+            </tr>
+          }
+        </tbody>
       </table>
     </div>
   }
 
   @if (drawerOpen()) {
-    <app-crm-drawer [title]="(editingId() === null ? 'Add ' : 'Edit ') + singular()" [description]="'Manage an Event ' + singular() + '.'" [busy]="busy()" [dirty]="dirty()" (closed)="closeCreate()">
+    <app-crm-drawer [title]="drawerTitle()" [description]="drawerDescription()" [busy]="busy()" [dirty]="dirty()" (closed)="closeCreate()">
       <form id="event-taxonomy-form" class="drawer-form" (submit)="$event.preventDefault(); create()">
-        <label class="crm-field"><span class="crm-label">{{ singularLabel() }} name <span aria-hidden="true">*</span></span><input class="crm-control" [class.crm-control--invalid]="submitted() && !name().trim()" [attr.maxlength]="kind() === 'categories' ? 120 : 80" [value]="name()" (input)="name.set($any($event.target).value)" required /></label>
-        <label class="crm-field"><span class="crm-label">Description</span><textarea class="crm-control" rows="4" [value]="description()" (input)="description.set($any($event.target).value)"></textarea></label>
-        <p class="crm-help">Slug preview: <code>{{ slugPreview() || 'generated from the name' }}</code></p>
+        <label class="crm-field"><span class="crm-label">{{ singularLabel() }} name <span aria-hidden="true">*</span></span><input class="crm-control" [class.crm-control--invalid]="submitted() && !name().trim()" [attr.maxlength]="kind() === 'categories' ? 120 : 80" [value]="name()" [placeholder]="kind() === 'categories' ? 'e.g. Networking' : 'e.g. Leadership'" (input)="name.set($any($event.target).value)" required /></label>
+        <label class="crm-field"><span class="crm-label">Description <span class="optional-label">(optional)</span></span><textarea class="crm-control" rows="4" [value]="description()" [placeholder]="kind() === 'categories' ? 'Briefly describe the types of events in this category.' : 'Briefly describe the topic or interest this tag represents.'" (input)="description.set($any($event.target).value)"></textarea></label>
+        @if (editingId() !== null && name() !== originalName()) { <p class="crm-help">Renaming this value may affect existing Event and Event Series associations.</p> }
         @if (formError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
       </form>
-      <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="busy()" (click)="closeCreate()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-taxonomy-form" [disabled]="busy()">{{ busy() ? 'Saving...' : (editingId() === null ? 'Create ' : 'Save ') + singular() }}</button></footer>
+      <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="busy()" (click)="closeCreate()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-taxonomy-form" [disabled]="busy()">{{ busy() ? 'Saving...' : editingId() === null ? 'Create ' + singular() : 'Save changes' }}</button></footer>
     </app-crm-drawer>
   }
 

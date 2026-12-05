@@ -35,19 +35,13 @@
   </fieldset>
 
   @if (creationKind(); as kind) {
-    <form class="inline-creation" (submit)="$event.preventDefault(); submitCreation()" [attr.aria-busy]="creationBusy()">
-      <div class="inline-creation__heading">
-        <h3>Create {{ kind }}</h3>
-        <button class="crm-button crm-button--quiet" type="button" [disabled]="creationBusy()" (click)="cancelCreation()">Cancel</button>
-      </div>
-      <label class="crm-label" [for]="'new-' + kind + '-name'">{{ kind === 'category' ? 'Category' : 'Tag' }} name <span aria-hidden="true">*</span></label>
-      <input class="crm-control" [id]="'new-' + kind + '-name'" [value]="creationName()" [attr.maxlength]="kind === 'category' ? 120 : 80" [attr.aria-invalid]="submitted() && !creationName().trim()" (input)="creationName.set($any($event.target).value)" />
-      @if (kind === 'category') {
-        <label class="crm-label" for="new-category-description">Description</label>
-        <textarea class="crm-control" id="new-category-description" rows="3" [value]="creationDescription()" (input)="creationDescription.set($any($event.target).value)"></textarea>
-      }
-      @if (creationError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
-      <button class="crm-button crm-button--primary" type="submit" [disabled]="creationBusy()" [attr.aria-busy]="creationBusy()">{{ creationBusy() ? 'Creating...' : 'Create and select' }}</button>
-    </form>
+    <app-crm-drawer [title]="'Add ' + kind" [description]="kind === 'category' ? 'Create a category to classify Events and Event Series.' : 'Create a tag to describe event topics and interests.'" [busy]="creationBusy()" [dirty]="!!creationName().trim() || !!creationDescription().trim()" (closed)="cancelCreation()">
+      <form id="event-classification-creation-form" class="drawer-form" (submit)="$event.preventDefault(); submitCreation()" [attr.aria-busy]="creationBusy()">
+        <label class="crm-field"><span class="crm-label">{{ kind === 'category' ? 'Category' : 'Tag' }} name <span aria-hidden="true">*</span></span><input class="crm-control" [id]="'new-' + kind + '-name'" [value]="creationName()" [attr.maxlength]="kind === 'category' ? 120 : 80" [attr.aria-invalid]="submitted() && !creationName().trim()" [placeholder]="kind === 'category' ? 'e.g. Networking' : 'e.g. Leadership'" (input)="creationName.set($any($event.target).value)" required /></label>
+        <label class="crm-field"><span class="crm-label">Description <span class="optional-label">(optional)</span></span><textarea class="crm-control" id="new-classification-description" rows="4" [placeholder]="kind === 'category' ? 'Briefly describe the types of events in this category.' : 'Briefly describe the topic or interest this tag represents.'" [value]="creationDescription()" (input)="creationDescription.set($any($event.target).value)"></textarea></label>
+        @if (creationError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
+      </form>
+      <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="creationBusy()" (click)="cancelCreation()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-classification-creation-form" [disabled]="creationBusy()" [attr.aria-busy]="creationBusy()">{{ creationBusy() ? 'Creating...' : 'Create and select' }}</button></footer>
+    </app-crm-drawer>
   }
 </section>

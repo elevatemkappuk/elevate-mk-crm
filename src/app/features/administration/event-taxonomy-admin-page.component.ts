@@ -45,7 +45,6 @@ export class EventTaxonomyAdminPageComponent {
   readonly formError = signal<string | null>(null);
   readonly query = signal('');
   readonly status = signal<'all' | 'active' | 'inactive'>('all');
-  readonly ordering = signal<'name' | '-name'>('name');
   readonly editingId = signal<number | null>(null);
   readonly originalName = signal('');
   readonly originalSlug = signal('');
@@ -81,17 +80,25 @@ export class EventTaxonomyAdminPageComponent {
   private canAccess(): boolean { return this.access.hasCapability('EVENTS_READ') || this.canManage(); }
 
   title(): string { return this.kind() === 'categories' ? 'Event categories' : 'Event tags'; }
-  descriptionText(): string { return this.kind() === 'categories' ? 'Manage the active categories used to classify Events and Event Series.' : 'Manage the active tags used to classify Events and Event Series.'; }
+  descriptionText(): string { return this.kind() === 'categories' ? 'Manage the primary classifications used by Events and Event Series.' : 'Manage the topics and interests used to classify Events and Event Series.'; }
+  drawerTitle(): string { return `${this.editingId() === null ? 'Add' : 'Edit'} ${this.singular()}`; }
+  drawerDescription(): string {
+    if (this.kind() === 'categories') return this.editingId() === null ? 'Create a category to classify Events and Event Series.' : 'Update the name and description of this category.';
+    return this.editingId() === null ? 'Create a tag to describe event topics and interests.' : 'Update the name and description of this tag.';
+  }
   items(): readonly TaxonomyItem[] {
     const query = this.query().trim().toLocaleLowerCase();
     const values = this.kind() === 'categories' ? this.categories() : this.tags();
-    return [...values].filter(item => (this.status() === 'all' || (this.status() === 'active' ? item.is_active : !item.is_active)) && (!query || `${item.name} ${item.slug}`.toLocaleLowerCase().includes(query))).sort((left, right) => (this.ordering() === 'name' ? 1 : -1) * (left.name.localeCompare(right.name) || left.id - right.id));
+    return [...values].filter(item => (this.status() === 'all' || (this.status() === 'active' ? item.is_active : !item.is_active)) && (!query || `${item.name} ${item.slug} ${'description' in item ? item.description : ''}`.toLocaleLowerCase().includes(query))).sort((left, right) => left.name.localeCompare(right.name) || left.id - right.id);
   }
   singular(): string { return this.kind() === 'categories' ? 'category' : 'tag'; }
+  pluralLabel(count = this.items().length): string { return count === 1 ? this.singular() : this.kind() === 'categories' ? 'categories' : 'tags'; }
   slugPreview(): string { return eventTaxonomySlug(this.name(), this.kind() === 'tags' ? 100 : 140); }
 
   statusTone(active: boolean): StatusBadgeTone { return active ? 'success' : 'muted'; }
   associationCount(item: TaxonomyItem): number { const impact = this.impactById()[item.id]?.impact; return (impact?.event_count ?? 0) + (impact?.series_count ?? 0); }
+  eventAssociationCount(item: TaxonomyItem): number { return this.impactById()[item.id]?.impact.event_count ?? 0; }
+  seriesAssociationCount(item: TaxonomyItem): number { return this.impactById()[item.id]?.impact.series_count ?? 0; }
   dirty(): boolean { return this.editingId() === null ? !!this.name().trim() || !!this.description().trim() : this.name() !== this.originalName() || this.slugPreview() !== this.originalSlug() || this.description() !== this.originalDescription(); }
 
   load(): void {
