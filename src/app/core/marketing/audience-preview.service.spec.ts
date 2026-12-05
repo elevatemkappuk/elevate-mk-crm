@@ -17,7 +17,7 @@ describe('AudiencePreviewService', () => {
         provideHttpClient(withInterceptors([apiCredentialsInterceptor, csrfHeaderInterceptor])),
         provideHttpClientTesting(),
         { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
-        { provide: DOCUMENT, useValue: { cookie: '' } as Document },
+        { provide: DOCUMENT, useValue: { cookie: 'csrftoken=spec-csrf-token' } as Document },
       ],
     });
     service = TestBed.inject(AudiencePreviewService);

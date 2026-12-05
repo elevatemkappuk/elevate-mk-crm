@@ -219,10 +219,94 @@ The same frontend commit and Railway build/start configuration can be deployed
 to both environments; only `API_BASE_URL` changes. The local source environment
 file remains configured for local development.
 
-The existing HTTP interceptors send `withCredentials: true` for API requests,
-which is required for Django session cookies. Unsafe requests also copy the
-`csrftoken` cookie into `X-CSRFToken`; the initial CSRF bootstrap request uses
-the same credentialed API path.
+### CRM session and CSRF lifecycle
+
+**Status: Implemented; unit tests, TypeScript check, and production build
+Verified as recorded below; staging runtime Unverified.** The
+[`AuthService`](../src/app/core/auth/auth.service.ts) restores the session with
+`GET /auth/me/`; when a user is restored it then calls `GET /auth/csrf/`. A
+startup CSRF bootstrap failure does not discard the restored read session, but
+unsafe requests remain unavailable until a later bootstrap succeeds. Login
+bootstraps before its POST and again after success. Logout clears user and
+staff-access state first, invalidates CSRF state, then bootstraps and sends its
+POST. The client remains logged out if that flow fails; server session
+invalidation depends on the API receiving and successfully processing logout.
+
+The central HTTP interceptors add `withCredentials: true` for requests whose
+origin and path match the configured API base URL. For API `POST`, `PUT`,
+`PATCH`, and `DELETE`, the CSRF interceptor uses the current in-memory token or
+the readable `csrftoken` cookie. If neither is usable, it calls the CSRF
+bootstrap endpoint before dispatch. Concurrent bootstrap callers in the same
+authentication context share one in-flight request. An unsuccessful or
+malformed bootstrap yields the generic error “Secure request could not be
+prepared. Please try again.” and does not dispatch the unsafe request; backend
+error detail is not forwarded by this bootstrap path.
+
+The CSRF token is scoped to the `AuthService` instance and guarded by an
+authentication-context epoch. Clearing authentication, handling session
+expiry, logging out, or switching from an identified account invalidates the
+token, readiness flag, and in-flight bootstrap/recovery references. Responses
+from older epochs cannot replace the current token. Initialization with no
+authenticated user does not bootstrap CSRF.
+
+Only a `403` response whose JSON `detail` starts with `CSRF Failed:` triggers
+CSRF recovery. Ordinary permission `403` responses do not. Recovery invalidates
+the stale token and concurrent rejections share one refresh. The original
+failed request is returned as an error and is never automatically replayed,
+because it may have caused a side effect before the rejection was observed.
+Callers may retry explicitly after handling the failure; the next request uses
+the refreshed token. If refresh fails, the original CSRF error remains the
+caller-visible error and no automatic retry occurs.
+
+This is a browser cookie flow. The CRM applies credentials and CSRF bootstrap
+only to the configured API origin and API path boundary; requests to other
+origins, or lookalike API paths, do not receive these headers or credentials
+from these interceptors. When CRM and API are cross-origin, the API environment
+must separately allow the exact CRM origin for credentialed CORS, trust that
+origin for CSRF, and set compatible session/CSRF cookie attributes. Configure
+these on the backend as described above; the CRM does not change backend
+settings. Cross-origin deployments still require browser-compatible cookie
+policy and HTTPS configuration.
+
+Regression cases are present in
+[`auth.service.spec.ts`](../src/app/core/auth/auth.service.spec.ts) and
+[`auth-http.interceptors.spec.ts`](../src/app/core/http/auth-http.interceptors.spec.ts).
+They cover authenticated session restoration followed by CSRF bootstrap,
+bootstrap failure preserving restored read access, in-flight bootstrap
+single-flight, unusable tokens and controlled failure, account/logout token
+invalidation and stale-response protection, injector isolation, first-party
+origin/path matching, no dispatch when bootstrap fails, CSRF-specific rejection
+with shared refresh and explicit retry (without request replay), and ordinary
+authorization `403` behavior. The specs also cover multipart request handling.
+These cases are **Implemented** in the test source.
+
+#### Validation evidence for this stage
+
+The following results were reported on Node.js `22.12.0`, matching the version
+pinned by the linked frontend workflow. These are local execution results; they
+do not establish GitHub CI acceptance. Focused auth and full-suite counts below
+are from reruns after the cold-logout observable correction.
+
+| Check | Result | Status |
+| --- | --- | --- |
+| Focused auth/interceptor specs | 26/26 passed | **Verified** |
+| Related Events media/staff specs | 50/50 passed | **Verified** |
+| Full CRM unit suite | 110 files; 818 tests passed | **Verified** |
+| `npm run test:config` | 5/5 passed | **Verified** |
+| Playwright discovery | 4 tests discovered in 2 files | **Verified** (discovery only) |
+| Production build | Succeeded; pre-existing CSS budget warnings are in unchanged CSS files | **Verified** |
+| App/spec TypeScript check (`tsc --noEmit`) | Passed | **Verified** |
+| Staging runtime / deployed-browser verification | Not performed | **Unverified** |
+
+Adding the central CSRF interceptor to more tests required deterministic,
+synthetic CSRF inputs in existing fixtures. HTTP specs now provide a synthetic
+`csrftoken`; browser-backed component specs set and clear a synthetic cookie;
+People page specs provide the mock auth service's `ensureCsrfToken()` result.
+This aligns test setup with the interceptor's actual unsafe-request gate and
+does not represent a real credential or live API session. Playwright test
+discovery confirms collection only; it does not establish browser execution or
+staging behavior. The results above are the available stage evidence; no
+staging runtime verification is claimed.
 
 After the frontend domains are known, set the matching values on the backend
 Railway environment:

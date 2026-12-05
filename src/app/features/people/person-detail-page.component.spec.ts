@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -225,6 +226,7 @@ class MockAuthService {
   readonly currentUser = this.currentUserState.asReadonly();
   readonly hasPrivacyAuditRead = signal(false).asReadonly();
   readonly hasLegalHoldAdministration = () => false;
+  ensureCsrfToken() { return of('spec-csrf-token'); }
 
   setCurrentUser(user: AuthenticatedUser | null): void {
     this.currentUserState.set(user);

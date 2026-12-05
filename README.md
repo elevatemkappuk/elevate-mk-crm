@@ -31,15 +31,14 @@ Change that value per environment rather than hard-coding endpoint URLs in compo
 
 This frontend uses Django server-side sessions, not JWT.
 
-1. On app startup, `AuthService.initialize()` calls `GET /auth/me/`.
-2. A `200` restores the authenticated user into client state.
-3. A `401` marks the client unauthenticated without redirect loops.
-4. Before login, the client calls `GET /auth/csrf/` to force Django to issue the `csrftoken` cookie.
-5. Unsafe API requests send `X-CSRFToken` from the current `csrftoken` cookie and always use `withCredentials: true`.
-6. Successful login creates the normal Django `sessionid` cookie.
-7. Logout clears the server session and client auth state.
+1. On app startup, `AuthService.initialize()` calls `GET /auth/me/`; a `200` restores the user and staff access, then bootstraps CSRF. A `401` leaves the client unauthenticated. If only CSRF bootstrap fails, the restored read session remains available, while unsafe requests wait for a later successful bootstrap.
+2. Login bootstraps CSRF before posting credentials and bootstraps again after success. The second token is used by subsequent unsafe requests. Successful login creates the normal Django `sessionid` cookie.
+3. A central HTTP interceptor adds credentials and a CSRF header to unsafe requests targeting the configured API origin and API path. If no current token is available, it bootstraps one; concurrent requests share that bootstrap. A failed bootstrap returns a generic preparation error and the unsafe request is not dispatched.
+4. A CSRF-specific `403` invalidates the current token and starts a shared refresh for later requests. The failed request is returned to its caller and is never replayed automatically; retry it explicitly after handling the error.
+5. Logout clears client authentication and invalidates CSRF state before bootstrapping and sending the logout `POST`. If bootstrap or logout fails, the client remains logged out; server-side session invalidation requires the API to receive and process logout successfully.
 
 The frontend never stores `sessionid` manually in `localStorage` or `sessionStorage`.
+See [CRM session and CSRF lifecycle](docs/DEPLOYMENT.md#crm-session-and-csrf-lifecycle) for token invalidation, cross-origin requirements, and regression coverage and validation results.
 
 ## Staff access rules
 
