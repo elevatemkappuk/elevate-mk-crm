@@ -25,6 +25,8 @@
           [emailError]="emailFieldError()"
           [mobileError]="mobileFieldError()"
           [drawer]="drawer()"
+          [formId]="drawer() ? 'person-editor-drawer' : ''"
+          [showActions]="!drawer()"
           [contactFieldsEditable]="contactFieldsEditable()"
           [demographicFieldsEditable]="demographicFieldsEditable()"
           (edited)="clearCollisionReview()"

@@ -1,0 +1,33 @@
+:host { display: block; }
+.location-editor { display: grid; gap: var(--crm-space-4); margin: 0; padding: var(--crm-space-5); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); }
+.location-editor h2 { margin: 0; }
+.location-editor__fieldset { display: grid; gap: var(--crm-space-4); min-inline-size: 0; padding: 0; border: 0; }
+.location-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-3); }
+.location-choice { display: flex; align-items: flex-start; gap: var(--crm-space-3); min-width: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); color: var(--crm-text-strong); text-align: left; cursor: pointer; font: inherit; }
+.location-choice:hover, .location-choice:focus-visible { border-color: var(--crm-action); outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
+.location-choice--selected { border-color: var(--crm-action); background: var(--crm-info-surface); box-shadow: inset 0 0 0 1px var(--crm-action); }
+.location-choice svg { flex: 0 0 auto; width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75; color: var(--crm-action); }
+.location-choice span { display: grid; gap: var(--crm-space-1); }
+.location-choice small { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.location-choice--compact { padding: var(--crm-space-3); }
+.location-choice-grid--type { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-3); }
+.crm-field { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.location-field-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--crm-space-3); }
+.location-field-heading .crm-label { margin: 0; }
+.location-add-venue { display: inline-flex; align-items: center; gap: var(--crm-space-1); padding: 0; white-space: nowrap; font-size: var(--crm-font-sm); }
+.location-add-venue svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2; }
+.crm-field--wide { grid-column: 1 / -1; }
+.crm-help { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.crm-help-inline { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-normal); }
+.location-venue-row { display: flex; align-items: center; gap: var(--crm-space-3); }
+.location-venue-row .crm-control { min-width: 0; flex: 1 1 auto; }
+.location-summary { margin: 0; padding: var(--crm-space-3); border-radius: var(--crm-radius-sm); background: var(--crm-surface-subtle); color: var(--crm-text-secondary); }
+.location-details { border-top: 1px solid var(--crm-border); padding-top: var(--crm-space-3); }
+.location-details summary { color: var(--crm-action); cursor: pointer; font-weight: var(--crm-weight-medium); }
+.location-details[open] summary { margin-bottom: var(--crm-space-4); }
+.state { margin: 0; color: var(--crm-text-secondary); }
+.state--error { color: var(--crm-danger); }
+.state--success { color: var(--crm-success); }
+textarea { box-sizing: border-box; resize: vertical; }
+@media (max-width: 36rem) { .location-choice-grid, .location-choice-grid--type, .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } }

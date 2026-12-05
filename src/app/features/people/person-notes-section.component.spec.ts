@@ -12,6 +12,7 @@ describe('PersonNotesSectionComponent', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
+    document.cookie = 'csrftoken=spec-csrf-token; path=/';
     await TestBed.configureTestingModule({
       imports: [PersonNotesSectionComponent],
       providers: [
@@ -25,7 +26,11 @@ describe('PersonNotesSectionComponent', () => {
   });
 
   afterEach(() => {
-    httpTesting.verify();
+    try {
+      httpTesting.verify();
+    } finally {
+      document.cookie = 'csrftoken=; Max-Age=0; path=/';
+    }
   });
 
   function createComponent(canMutateInternalNotes = true) {

@@ -105,6 +105,96 @@ describe('StaffAccessService', () => {
     expect(service.hasCapability('PERSON_DEMOGRAPHIC_READ')).toBe(true);
   });
 
+  it('accepts all approved Stage 1B Events capabilities without inferring absent grants', () => {
+    const approvedCapabilities = [
+      'EVENTS_VENUE_OPERATIONS_READ',
+      'EVENTS_VENUE_OPERATIONS_MANAGE',
+      'EVENTS_VENUE_CONTACT_READ',
+      'EVENTS_VENUE_CONTACT_MANAGE',
+      'EVENTS_LOCATION_RESTRICTED_READ',
+      'EVENTS_LOCATION_RESTRICTED_MANAGE',
+      'EVENTS_LOCATION_SNAPSHOT_REFRESH',
+      'EVENTS_VENUE_ARCHIVE',
+      'EVENTS_VENUE_RESTORE',
+    ] as const;
+
+    service.refresh(staffUser).subscribe();
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);
+    request.flush({
+      capability_codes: approvedCapabilities,
+      policy_version: 6,
+    });
+
+    approvedCapabilities.forEach((capability) => {
+      expect(service.hasCapability(capability)).toBe(true);
+    });
+    expect(service.hasCapability('EVENTS_VENUE_MANAGE')).toBe(false);
+  });
+
+  it('accepts the future catalogue capabilities independently when disclosed by the API', () => {
+    service.refresh(staffUser).subscribe();
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);
+    request.flush({
+      capability_codes: [
+        'EVENTS_FACILITY_CATALOGUE_MANAGE',
+        'EVENTS_LAYOUT_CATALOGUE_MANAGE',
+      ],
+      policy_version: 8,
+    });
+
+    expect(service.hasCapability('EVENTS_FACILITY_CATALOGUE_MANAGE')).toBe(true);
+    expect(service.hasCapability('EVENTS_LAYOUT_CATALOGUE_MANAGE')).toBe(true);
+    expect(service.hasCapability('EVENTS_VENUE_MANAGE')).toBe(false);
+  });
+
+  it('accepts independent Event category and tag capabilities without inferring the other', () => {
+    service.refresh(staffUser).subscribe();
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);
+    request.flush({ capability_codes: ['EVENTS_CATEGORY_MANAGE'], policy_version: 10 });
+
+    expect(service.hasCapability('EVENTS_CATEGORY_MANAGE')).toBe(true);
+    expect(service.hasCapability('EVENTS_TAG_MANAGE')).toBe(false);
+    expect(service.hasCapability('EVENTS_TAXONOMY_MANAGE')).toBe(false);
+  });
+
+  it('does not infer either catalogue capability when the API omits it', () => {
+    service.refresh(staffUser).subscribe();
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);
+    request.flush({ capability_codes: ['EVENTS_READ'], policy_version: 9 });
+
+    expect(service.hasCapability('EVENTS_FACILITY_CATALOGUE_MANAGE')).toBe(false);
+    expect(service.hasCapability('EVENTS_LAYOUT_CATALOGUE_MANAGE')).toBe(false);
+  });
+
+  it('rejects restricted, duplicate and malformed catalogue projections', () => {
+    const invalidProjections = [
+      { capability_codes: ['PERSON_RESTRICTED_ACCESS'], policy_version: 10 },
+      { capability_codes: ['EVENTS_FACILITY_CATALOGUE_MANAGE', 'EVENTS_FACILITY_CATALOGUE_MANAGE'], policy_version: 11 },
+      { capability_codes: ['EVENTS_LAYOUT_CATALOGUE_MANAGE', 42], policy_version: 12 },
+    ];
+
+    for (const projection of invalidProjections) {
+      let receivedError: unknown;
+      service.refresh(staffUser).subscribe({ error: (error) => receivedError = error });
+      httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`).flush(projection);
+
+      expect(receivedError).toBeTruthy();
+      expect(service.projection()).toBeNull();
+      expect(service.hasCapability('EVENTS_FACILITY_CATALOGUE_MANAGE')).toBe(false);
+      expect(service.hasCapability('EVENTS_LAYOUT_CATALOGUE_MANAGE')).toBe(false);
+    }
+  });
+
+  it('does not infer new Events capabilities from general Events read access', () => {
+    service.refresh(staffUser).subscribe();
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);
+    request.flush({ capability_codes: ['EVENTS_READ'], policy_version: 7 });
+
+    expect(service.hasCapability('EVENTS_READ')).toBe(true);
+    expect(service.hasCapability('EVENTS_VENUE_OPERATIONS_READ')).toBe(false);
+    expect(service.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')).toBe(false);
+  });
+
   it('accepts the export capability from the backend projection', () => {
     service.refresh(staffUser).subscribe();
     const request = httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`);

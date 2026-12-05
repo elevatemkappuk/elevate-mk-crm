@@ -84,7 +84,7 @@ describe('ConfirmationDialogComponent keyboard interaction', () => {
     expect(dialog.querySelector('h2')?.textContent?.trim()).toBe('Discard unsaved changes?');
     expect(dialog.querySelector('p')?.textContent?.trim()).toBe('You have unsaved changes. If you leave now, your changes will be lost.');
     expect(button('secondary').textContent?.trim()).toBe('Discard changes');
-    expect(button('secondary').classList.contains('crm-button--secondary')).toBe(true);
+    expect(button('secondary').classList.contains('crm-button--neutral')).toBe(true);
     expect(button('primary').textContent?.trim()).toBe('Continue editing');
     expect(button('primary').classList.contains('crm-button--primary')).toBe(true);
     expect(button('primary').querySelector('svg')).toBeNull();

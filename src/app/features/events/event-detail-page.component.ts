@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventActivity, EventMedia, EventRecord, EventStatus, PublicationSchedule } from '../../core/events/events.types';
+import { EventActivity, EventMedia, EventRecord, EventStatus, LocationFreshness, PublicationSchedule } from '../../core/events/events.types';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
 import { AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -23,6 +23,7 @@ import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
+import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
 type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
@@ -59,6 +60,8 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
+  readonly locationNavigationUrl = signal<string | null>(null);
+  readonly locationFreshness = signal<LocationFreshness | null>(null);
   readonly saving = signal(false);
   readonly mediaSaving = signal(false);
   readonly mediaError = signal<string | null>(null);
@@ -77,6 +80,7 @@ export class EventDetailPageComponent implements OnDestroy {
   private activityRequestVersion = 0;
   private activityInFlight = false;
   private activityStale = true;
+  private accessRecoveryPending = false;
   private mediaDownloadVersion = 0;
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
@@ -109,6 +113,7 @@ export class EventDetailPageComponent implements OnDestroy {
     effect(() => {
       const accessReady = this.access.status() === 'ready';
       if (!accessReady || !this.canRead()) {
+        this.accessRecoveryPending = true;
         untracked(() => {
         this.requestVersion += 1;
         this.cancelPdfRequests();
@@ -132,6 +137,9 @@ export class EventDetailPageComponent implements OnDestroy {
         this.loading.set(false);
         this.error.set(accessReady ? 'You do not have permission to view this event.' : null);
         });
+      } else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => this.load());
       }
     });
     this.load();
@@ -148,9 +156,16 @@ export class EventDetailPageComponent implements OnDestroy {
     this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
-      error: (error: HttpErrorResponse) => { this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
+      error: (error: HttpErrorResponse) => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
+  }
+
+  private loadLocationMeta(requestVersion: number): void {
+    this.locationNavigationUrl.set(null);
+    this.locationFreshness.set(null);
+    this.service.locationNavigation(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
+    this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
   }
 
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
@@ -164,6 +179,15 @@ export class EventDetailPageComponent implements OnDestroy {
     if (item.external_provider === 'VIMEO') return `https://player.vimeo.com/video/${encodeURIComponent(item.external_video_id)}`;
     return null;
   }
+  eventDuration(start: string, end: string | null): string { return eventDuration(start, end); }
+  locationLabel(item: EventRecord): string { return overviewLocationLabel(item); }
+  locationName(item: EventRecord): string { return overviewLocationName(item); }
+  locationAddressLines(item: EventRecord): string[] { return overviewAddressLines(item); }
+  venueName(item: EventRecord): string { return overviewVenueName(item); }
+  spaceName(item: EventRecord): string { return overviewSpaceName(item); }
+  locationAddress(item: EventRecord): string { return overviewAddress(item); }
+  arrivalInstructions(item: EventRecord): string { return overviewArrivalInstructions(item); }
+  venueId(item: EventRecord): number | null { return overviewVenueId(item); }
   pdfPreviewLoader(item: EventMedia): DocumentPreviewLoader | null {
     if (!this.isPdfUpload(item)) return null;
     const existing = this.pdfLoaders.get(item.id);
@@ -248,7 +272,7 @@ export class EventDetailPageComponent implements OnDestroy {
         finally { this.mediaDownloadingId.set(null); }
       },
       error: () => {
-        if (downloadVersion !== this.mediaDownloadVersion) return;
+        if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
         this.mediaDownloadingId.set(null);
         this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
       },
@@ -260,7 +284,7 @@ export class EventDetailPageComponent implements OnDestroy {
     this.mediaState.set('loading');
     this.service.listMedia(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: media => { if (version !== this.requestVersion || !this.canRead()) return; this.media.set(media); this.mediaDrafts.set(Object.fromEntries(media.map(item => [item.id, this.toDraft(item)]))); this.mediaState.set('success'); },
-      error: (error: HttpErrorResponse) => { this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
+      error: (error: HttpErrorResponse) => { if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.mediaState.set('error'); this.mediaError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view event media.' : 'Event media could not be loaded.'); },
     });
   }
   loadSchedules(): void {
@@ -268,7 +292,7 @@ export class EventDetailPageComponent implements OnDestroy {
     this.scheduleState.set('loading'); this.scheduleError.set(null);
     this.service.listSchedules(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: schedules => { if (version !== this.requestVersion || !this.canRead()) return; this.schedules.set(schedules); this.scheduleState.set('success'); },
-      error: (error: HttpErrorResponse) => { this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
+      error: (error: HttpErrorResponse) => { if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.scheduleState.set('error'); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view publication schedules.' : 'Publication schedules could not be loaded.'); },
     });
   }
   loadActivity(): void {
@@ -303,9 +327,10 @@ export class EventDetailPageComponent implements OnDestroy {
   requestMediaRemoval(mediaId: number): void { this.confirmMediaId.set(mediaId); this.confirmAction.set('removeMedia'); this.confirmOpen.set(true); }
   requestScheduleCancellation(scheduleId: number): void { this.confirmScheduleId.set(scheduleId); this.confirmAction.set('cancelSchedule'); this.confirmOpen.set(true); }
 
+  private canConfirmAction(action: Exclude<ConfirmAction, null>): boolean { if (action === 'removeMedia') return this.canManageMedia(); if (action === 'cancelSchedule') return this.canPublish(); if (action === 'delete') return this.canDelete(); if (action === 'publish' || action === 'unpublish') return this.canPublish(); if (action === 'cancel' || action === 'postpone') return this.canCancel(); if (action === 'archive') return this.canArchive(); if (action === 'restore') return this.canRestore(); return false; }
   confirm(): void {
     const action = this.confirmAction();
-    if (!action || this.confirmBusy()) return;
+    if (!action || this.confirmBusy() || !this.canConfirmAction(action)) { this.finishConfirmation(); return; }
     this.confirmBusy.set(true); this.operationError.set(null);
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();

@@ -21,17 +21,85 @@
 }
 .crm-button--primary { background: var(--crm-action); color: var(--crm-on-action); }
 .crm-button--brand { background: var(--crm-shell-accent); color: var(--crm-text-strong); }
-.crm-button--secondary { border-color: var(--crm-control-border); }
+.crm-button--secondary { background: var(--crm-action); color: var(--crm-on-action); }
+.crm-button--neutral { border-color: var(--crm-control-border); background: var(--crm-surface); color: var(--crm-text-strong); }
 .crm-button--quiet { background: transparent; color: var(--crm-action); }
+.back-link { display: inline-flex; align-items: center; gap: var(--crm-space-2); width: max-content; color: var(--crm-action); }
+.back-link::before { content: '←'; flex: 0 0 auto; font-size: 1.15em; line-height: 1; }
+.back-link > svg, .back-link > span[aria-hidden='true'] { display: none; }
+.crm-page-heading__copy > :is(a, button).crm-button--quiet:first-child:not(.back-link) { display: inline-flex; align-items: center; gap: var(--crm-space-2); width: max-content; color: var(--crm-action); }
+.crm-page-heading__copy > :is(a, button).crm-button--quiet:first-child:not(.back-link)::before { content: '←'; flex: 0 0 auto; font-size: 1.15em; line-height: 1; }
 .crm-button--destructive { background: var(--crm-destructive); color: var(--crm-on-action); }
 .crm-button--destructive-outline { border-color: var(--crm-destructive); background: transparent; color: var(--crm-destructive); }
 .crm-button:not(:disabled):not([aria-disabled='true']):hover {
   background: var(--crm-surface-subtle);
 }
 .crm-button--primary:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-action-hover); }
+.crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-action-hover); }
+.crm-button--neutral:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-surface-subtle); }
+// Legacy neutral placements remain outlined until their templates adopt the explicit variant.
+.crm-actions > .crm-button--secondary,
+.form-actions > .crm-button--secondary,
+.filter-drawer-actions > .crm-button--secondary,
+.detail-actions > .crm-button--secondary {
+  border-color: var(--crm-control-border);
+  background: var(--crm-surface);
+  color: var(--crm-text-strong);
+}
+.crm-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover,
+.form-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover,
+.filter-drawer-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover,
+.detail-actions > .crm-button--secondary:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-surface-subtle); }
 .crm-button--brand:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-shell-accent-hover); }
 .crm-button--destructive:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-destructive-hover); }
 .crm-button--destructive-outline:not(:disabled):not([aria-disabled='true']):hover { background: var(--crm-error-surface); }
+
+// Shared icon-only actions used by media and operational assignment tables.
+.icon-button {
+  display: inline-grid;
+  flex: 0 0 var(--crm-control-height-sm);
+  width: var(--crm-control-height-sm);
+  min-width: var(--crm-control-height-sm);
+  height: var(--crm-control-height-sm);
+  min-height: 0;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius-sm);
+  background: var(--crm-surface);
+  color: var(--crm-text-secondary);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled), .icon-button:focus-visible { background: var(--crm-surface-subtle); outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
+.icon-button:focus-visible { position: relative; z-index: 1; }
+.icon-button--primary { color: var(--crm-action); }
+.icon-button--primary:hover:not(:disabled) { background: var(--crm-info-surface); }
+.icon-button--destructive { color: var(--crm-destructive); }
+.icon-button--destructive:hover:not(:disabled) { background: var(--crm-error-surface); }
+.icon-button--neutral { color: var(--crm-text-secondary); }
+.icon-button:disabled { color: var(--crm-text-muted); cursor: not-allowed; opacity: .55; }
+.icon-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75; }
+
+// Compact snapshot-backed location summaries shared by Event and Event Series detail pages.
+.location-summary { display: flex; align-items: flex-start; gap: var(--crm-space-4); }
+.location-summary__icon { display: grid; flex: 0 0 2.75rem; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--crm-info-surface); color: var(--crm-action); }
+.location-summary__icon svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.location-summary__content { display: grid; min-width: 0; gap: var(--crm-space-1); }
+.location-summary__title { color: var(--crm-text-strong); font-size: 1.1rem; line-height: 1.3; }
+.location-summary__supporting { color: var(--crm-text-secondary); }
+.location-summary__space { display: inline-flex; align-items: center; gap: var(--crm-space-1); color: var(--crm-text-strong); }
+.location-summary__space svg, .location-summary__inline-icon { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.location-summary__inline-icon { margin-right: var(--crm-space-1); vertical-align: -.15em; }
+.location-summary__address { display: grid; margin-top: var(--crm-space-2); color: var(--crm-text-muted); line-height: var(--crm-leading); }
+.location-summary__arrival { margin: var(--crm-space-3) 0 0; color: var(--crm-text-secondary); line-height: var(--crm-leading); }
+.location-summary__arrival span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
+.location-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--crm-space-3); margin-top: var(--crm-space-4); padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
+.location-actions__links { display: flex; flex-wrap: wrap; gap: var(--crm-space-4); }
+.location-text-action { display: inline-flex; align-items: center; gap: var(--crm-space-1); color: var(--crm-action); font-weight: var(--crm-weight-medium); text-decoration: none; }
+.location-text-action:hover, .location-text-action:focus-visible { text-decoration: underline; }
+.location-text-action svg, .location-map-action svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.location-map-action { display: inline-flex; align-items: center; gap: var(--crm-space-2); }
+@media (max-width: 680px) { .location-actions { align-items: flex-start; flex-direction: column; } .location-actions__links { gap: var(--crm-space-3); } }
 
 // Form actions and choice cards shared by drawers and embedded forms.
 .crm-form-button {
@@ -48,7 +116,7 @@
   cursor: pointer;
 }
 .crm-form-button--primary { color: var(--crm-on-action); background: var(--crm-action); }
-.crm-form-button--secondary { color: var(--crm-text-strong); background: var(--crm-surface-subtle); }
+.crm-form-button--secondary { border: 1px solid var(--crm-control-border); color: var(--crm-text-strong); background: var(--crm-surface); }
 .crm-form-button:not(:disabled):hover { filter: brightness(.97); }
 .crm-form-button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; }
 .crm-form-button:disabled { opacity: .6; cursor: not-allowed; }
@@ -104,6 +172,10 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .crm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--crm-space-3); }
 .crm-actions--end { justify-content: flex-end; }
 .crm-drawer-actions { display: flex; justify-content: space-between; gap: var(--crm-space-3); }
+/* Projected content inside the shared drawer footer is styled globally so
+   Angular view encapsulation cannot leave drawer actions left-aligned. */
+.footer-content > .crm-actions,
+.footer-content > .crm-drawer-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; width: 100%; gap: var(--crm-space-3); }
 .action-icon { width: 1rem; height: 1rem; flex: 0 0 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .activity-description { margin: calc(var(--crm-space-2) * -1) 0 var(--crm-space-5); color: var(--crm-text-secondary); }
 .actions-menu__panel button { font-weight: var(--crm-weight-medium); }
@@ -187,6 +259,15 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 .crm-table th { font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); background: var(--crm-surface-subtle); color: var(--crm-text-secondary); }
 .crm-table tbody tr:last-child td { border-bottom: 0; }
 .crm-table tbody tr:focus-within { background: var(--crm-surface-subtle); }
+.crm-table tbody tr.crm-clickable-row { cursor: pointer; }
+.crm-table tbody tr.crm-clickable-row:hover,
+.crm-table tbody tr.crm-clickable-row:focus-visible,
+.crm-table tbody tr.crm-clickable-row:hover > *,
+.crm-table tbody tr.crm-clickable-row:focus-visible > * { background: var(--crm-surface-subtle); }
+.crm-table tbody tr.crm-clickable-row:focus-visible { outline: 3px solid var(--crm-focus-ring); outline-offset: -3px; }
+.crm-clickable-row { cursor: pointer; }
+.crm-clickable-row:hover > *, .crm-clickable-row:focus-visible > * { background: var(--crm-surface-subtle); }
+.crm-clickable-row:focus-visible { outline: 3px solid var(--crm-focus-ring); outline-offset: -3px; }
 .staff-row-select { display: inline-flex; align-items: center; gap: var(--crm-space-3); min-width: 12rem; color: var(--crm-text-strong); text-align: left; }
 .staff-row-select small { display: block; margin-top: .2rem; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .staff-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-bold); }
@@ -205,6 +286,8 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 
 // Heading remains native markup; the page chooses its heading level and actions.
 .crm-page { width: 100%; max-width: var(--crm-width-page); margin-inline: auto; }
+.crm-page.crm-page--workspace { max-width: none; margin-inline: 0; }
+.crm-workspace { width: 100%; max-width: none; margin-inline: 0; box-sizing: border-box; }
 .crm-page-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--crm-space-4); }
 .crm-page-heading__copy { min-width: 0; }
 .crm-page-heading__title { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-title); font-weight: var(--crm-weight-bold); line-height: var(--crm-leading-heading); overflow-wrap: anywhere; }

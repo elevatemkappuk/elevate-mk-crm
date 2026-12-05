@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { StaffManagementService } from '../../core/staff-management/staff-management.service';
+import { StaffDetail } from '../../core/staff-management/staff-management.types';
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffDetailPageComponent } from './staff-detail-page.component';
 
@@ -119,5 +120,66 @@ describe('StaffDetailPageComponent', () => {
     fixture.componentInstance.selectedRole.set('CRM_VIEWER');
     fixture.componentInstance.selectRole('CRM_MANAGER');
     expect(fixture.componentInstance.selectedRole()).toBe('CRM_VIEWER');
+  });
+
+  it('hides the Actions control when the authoritative eligibility flags expose no permitted action', () => {
+    const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
+    TestBed.configureTestingModule({
+      imports: [StaffDetailPageComponent],
+      providers: [
+        { provide: StaffManagementService, useValue: service },
+        { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(StaffDetailPageComponent);
+    fixture.componentInstance.detail.set({
+      user_id: 1, person_id: 2, display_name: 'Pending staff', login_email: null, crm_role: null,
+      staff_access_state: 'NO_ACCESS', account_state: 'PENDING_ACTIVATION', invitation_state: null,
+      administrator_approval_state: null, protected_account: false, updated_at: null, person: null,
+      role_assignments: [], invitations: [], administrator_proposals: [], email_change_requests: [],
+      can_propose_administrator_promotion: false, can_change_role: false, can_deactivate: false, can_reactivate: false,
+      can_disable_account: false, can_enable_account: false, can_send_password_reset: false, can_change_login_email: false,
+      privacy_summary: { status: 'UNAVAILABLE' },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('details.actions-menu')).toBeNull();
+  });
+
+  it('shows the same Actions control when one permitted lifecycle action is available', () => {
+    const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
+    TestBed.configureTestingModule({
+      imports: [StaffDetailPageComponent],
+      providers: [
+        { provide: StaffManagementService, useValue: service },
+        { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(StaffDetailPageComponent);
+    fixture.componentInstance.detail.set({ display_name: 'Enabled staff', can_enable_account: true, invitations: [] } as never);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('details.actions-menu')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Enable account');
+  });
+
+  it('uses backend-provided eligibility consistently across lifecycle, invitation and security actions', () => {
+    const service = { get: () => of(null), activity: () => of({ count: 0, next: null, previous: null, results: [] }) };
+    TestBed.configureTestingModule({
+      imports: [StaffDetailPageComponent],
+      providers: [
+        { provide: StaffManagementService, useValue: service },
+        { provide: AuthService, useValue: { hasPrivacyAdministration: () => false } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '1' })), fragment: of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(StaffDetailPageComponent);
+    const base = { invitations: [] } as unknown as StaffDetail;
+    expect(fixture.componentInstance.hasAvailableActions({ ...base, can_deactivate: true })).toBe(true);
+    expect(fixture.componentInstance.hasAvailableActions({ ...base, can_reactivate: true })).toBe(true);
+    expect(fixture.componentInstance.hasAvailableActions({ ...base, can_enable_account: true })).toBe(true);
+    expect(fixture.componentInstance.hasAvailableActions({ ...base, invitations: [{ can_resend: true, can_cancel: false } as StaffDetail['invitations'][number]] })).toBe(true);
+    expect(fixture.componentInstance.hasAvailableActions({ ...base, can_send_password_reset: true })).toBe(true);
+    expect(fixture.componentInstance.hasAvailableActions({ ...base, protected_account: true })).toBe(false);
   });
 });

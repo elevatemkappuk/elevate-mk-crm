@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthenticatedUser } from '../../core/auth/auth.types';
 import { API_CONFIG } from '../../core/http/api-config';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { StaffCrmShellPageComponent } from './staff-crm-shell-page.component';
 
 @Component({
@@ -69,6 +70,7 @@ describe('StaffCrmShellPageComponent', () => {
           { path: 'login', component: DummyRouteComponent },
         ]),
         { provide: AuthService, useClass: MockAuthService },
+        { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: vi.fn(() => false) } },
         { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
       ],
     }).compileComponents();
@@ -84,7 +86,15 @@ describe('StaffCrmShellPageComponent', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  function expandModule(label: string): void {
+    const button = Array.from(fixture.nativeElement.querySelectorAll('.nav-module__toggle') as NodeListOf<HTMLButtonElement>)
+      .find(candidate => candidate.textContent?.includes(label));
+    button?.click();
+    fixture.detectChanges();
+  }
+
   it('shows the administration navigation entry for CRM admins', () => {
+    expandModule('Administration');
     const host = fixture.nativeElement as HTMLElement;
     const links = Array.from(host.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(
       (link) => link.textContent?.trim(),
@@ -92,9 +102,10 @@ describe('StaffCrmShellPageComponent', () => {
 
     expect(links).toContain('Dashboard');
     expect(links).toContain('People');
-    expect(links).toContain('Audience Preview');
-    expect(links).toContain('Administration');
+    expect(links).toContain('Administration overview');
     expect(links).toContain('Historical Imports');
+    expandModule('Marketing');
+    expect(Array.from(host.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(link => link.textContent?.trim())).toContain('Audience Preview');
     expect(fixture.nativeElement.textContent).toContain('Ada Admin');
     expect(fixture.nativeElement.textContent).toContain('admin@example.com');
   });
@@ -110,12 +121,14 @@ describe('StaffCrmShellPageComponent', () => {
 
     expect(links).toContain('Dashboard');
     expect(links).toContain('People');
-    expect(links).toContain('Audience Preview');
-    expect(links).not.toContain('Administration');
+    expect(links).not.toContain('Administration overview');
     expect(links).not.toContain('Historical Imports');
+    expandModule('Marketing');
+    expect(Array.from(host.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(link => link.textContent?.trim())).toContain('Audience Preview');
   });
 
   it('shows moderation only to managers and admins', () => {
+    expandModule('Administration');
     let links = Array.from(fixture.nativeElement.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(link => link.textContent?.trim());
     expect(links).toContain('Moderation');
     auth.setUser(managerUser);
@@ -124,6 +137,7 @@ describe('StaffCrmShellPageComponent', () => {
     expect(links).toContain('Moderation');
     auth.setUser({ ...managerUser, staff_roles: ['CRM_VIEWER'] });
     fixture.detectChanges();
+    expandModule('Administration');
     links = Array.from(fixture.nativeElement.querySelectorAll('.nav-link') as NodeListOf<HTMLElement>).map(link => link.textContent?.trim());
     expect(links).not.toContain('Moderation');
   });
@@ -161,7 +175,17 @@ describe('StaffCrmShellPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('.header')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-current="page"]').textContent).toContain('Administration');
+    expect(fixture.nativeElement.querySelector('[aria-current="page"]').textContent).toContain('Administration overview');
+  });
+
+  it('keeps only one module expanded and expands the active module on navigation', async () => {
+    expandModule('Marketing');
+    expect(fixture.nativeElement.querySelector('.nav-module--expanded')?.textContent).toContain('Audience Preview');
+    expandModule('Administration');
+    expect(fixture.nativeElement.querySelectorAll('.nav-module--expanded')).toHaveLength(1);
+    await router.navigateByUrl('/administration');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-current="page"]')?.textContent).toContain('Administration overview');
   });
 
   it('opens a modal drawer, contains keyboard focus, and returns focus on Escape', async () => {

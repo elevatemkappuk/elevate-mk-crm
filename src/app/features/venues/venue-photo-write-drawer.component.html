@@ -1,0 +1,12 @@
+<app-crm-drawer [title]="title()" [description]="description()" [busy]="busy()" (closed)="closed.emit()">
+  <form class="drawer-form" [id]="formId" novalidate (submit)="$event.preventDefault(); submit($any($event.target))">
+    @if (isUpload()) { <app-media-file-picker inputId="venue-photo-file" accept="image/jpeg,image/png,image/webp" title="Choose a photograph" instructions="Click to browse or drag and drop" supportedFormats="JPEG, PNG or WebP · Images up to 10 MB" [file]="selectedFile()" [previewUrl]="previewUrl()" (selected)="fileChosen.emit($event)" /> }
+    @if (isUpload() || photo()) {
+      <label class="crm-field"><span class="crm-label">Title <span class="optional-label">(optional)</span></span><input class="crm-control" name="title" maxlength="255" placeholder="Add a descriptive title" [value]="draft.title" (input)="draft.title = $any($event.target).value" /></label>
+      <label class="crm-field"><span class="crm-label">Caption <span class="optional-label">(optional)</span></span><textarea class="crm-control" name="caption" rows="3" placeholder="Add a short caption" [value]="draft.caption" (input)="draft.caption = $any($event.target).value"></textarea></label>
+      <label class="crm-field"><span class="crm-label">Alternative text <span class="optional-label">(optional)</span></span><input class="crm-control" name="alt_text" maxlength="255" placeholder="Describe the image for people who cannot see it" [value]="draft.alt_text" (input)="draft.alt_text = $any($event.target).value" /></label>
+    }
+    @if (error()) { <p class="crm-error" role="alert">{{ error() }}</p> }
+  </form>
+<footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--neutral" type="button" [disabled]="busy()" (click)="closed.emit()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [attr.form]="formId" [disabled]="busy() || !canSubmit()" [attr.aria-busy]="busy()">{{ busy() ? 'Saving...' : mode() === 'edit' ? 'Save changes' : mode() === 'replace' ? 'Replace photograph' : 'Upload photograph' }}</button></footer>
+</app-crm-drawer>

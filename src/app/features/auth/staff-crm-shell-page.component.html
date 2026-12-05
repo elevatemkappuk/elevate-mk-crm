@@ -1,0 +1,51 @@
+<div class="shell" [class.shell--collapsed]="collapsed() && !narrow()">
+  <aside #sidebar id="crm-navigation" class="sidebar" [class.sidebar-open]="menuOpen()"
+    [attr.inert]="narrow() && !menuOpen() ? '' : null"
+    [attr.role]="narrow() && menuOpen() ? 'dialog' : null"
+    [attr.aria-modal]="narrow() && menuOpen() ? 'true' : null" aria-label="Staff CRM">
+    <div class="brand">
+      <div class="logo"><img src="/branding/logo.png" alt="Elevate MK" /></div>
+      <p>Staff CRM</p>
+    </div>
+    <button class="collapse-button" type="button" [attr.aria-label]="collapsed() ? 'Expand navigation' : 'Collapse navigation'" [attr.title]="collapsed() ? 'Expand navigation' : 'Collapse navigation'" (click)="setCollapsed(!collapsed())">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="collapsed() ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'" /></svg><span>Collapse navigation</span>
+    </button>
+    <button class="drawer-close" type="button" (click)="closeMenu()" aria-label="Close navigation menu">Close</button>
+    <nav class="nav" aria-label="Staff CRM navigation">
+      @for (module of navigationModules(); track module.id) {
+        @if (module.direct; as direct) {
+          <a [routerLink]="direct.path" class="nav-link" [attr.aria-label]="direct.label" [attr.title]="collapsed() && !narrow() ? direct.label : null" [class.nav-link-active]="isItemActive(direct)" [attr.aria-current]="isItemActive(direct) ? 'page' : null" (click)="closeMenu()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="direct.icon" /></svg><span>{{ direct.label }}</span>
+          </a>
+        } @else {
+          <div class="nav-module" [class.nav-module--active]="activeModuleId() === module.id" [class.nav-module--expanded]="moduleIsExpanded(module)">
+            <button class="nav-module__toggle" type="button" [attr.aria-label]="module.label" [attr.title]="collapsed() && !narrow() ? module.label : null" [attr.aria-expanded]="moduleIsExpanded(module)" [attr.aria-controls]="'nav-module-' + module.id" (click)="toggleModule(module)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="module.icon" /></svg><span>{{ module.label }}</span><svg class="nav-module__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </button>
+            @if (moduleIsExpanded(module)) {
+              <div class="nav-module__children" [id]="'nav-module-' + module.id">
+                @for (group of childGroups(module); track group.label ?? 'ungrouped') {
+                  @if (group.label) { <p class="nav-module__group-label">{{ group.label }}</p> }
+                  @for (child of group.items; track child.id) {
+                    <a [routerLink]="child.path" class="nav-link nav-link--child" [class.nav-link-active]="isItemActive(child)" [attr.aria-current]="isItemActive(child) ? 'page' : null" (click)="closeMenu()">
+                      <span>{{ child.label }}</span>
+                    </a>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+    </nav>
+    <section class="user-panel" aria-label="Your account">
+      <div class="identity"><span class="avatar" aria-hidden="true">{{ initials() }}</span><div class="user-details"><p class="user-name">{{ fullName() }}</p><p class="user-email" [title]="auth.currentUser()?.email || ''">{{ auth.currentUser()?.email }}</p></div></div>
+      <button class="sign-out" type="button" (click)="logout()" [disabled]="submitting()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M8 12h13m-5-5 5 5-5 5" /></svg><span>{{ submitting() ? 'Signing out...' : 'Sign out' }}</span></button>
+    </section>
+  </aside>
+  @if (narrow() && menuOpen()) { <div class="backdrop" aria-hidden="true" (click)="closeMenu()"></div> }
+  <main class="main" [attr.inert]="narrow() && menuOpen() ? '' : null">
+    <header class="app-bar"><span>Elevate MK <small>Staff CRM</small></span><button #menuTrigger type="button" class="menu-button" aria-label="Open navigation menu" [attr.aria-expanded]="menuOpen()" aria-controls="crm-navigation" (click)="toggleMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>Menu</button></header>
+    <section class="content"><router-outlet /></section>
+  </main>
+</div>

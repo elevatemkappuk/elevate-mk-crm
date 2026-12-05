@@ -3,12 +3,12 @@ import { Component, DestroyRef, effect, inject, signal, untracked } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
-import { EventActivity, EventMedia, EventRecord, EventSeries, RecurrenceOccurrence } from '../../core/events/events.types';
+import { EventActivity, EventCategory, EventMedia, EventRecord, EventSeries, EventTag, LocationFreshness, RecurrenceOccurrence } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
@@ -21,6 +21,7 @@ import { EventMediaWorkspaceComponent } from './event-media-workspace.component'
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { eventActivityTimeline } from './events-activity-presentation';
+import { overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
 
 type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'activity';
 
@@ -43,6 +44,8 @@ export class EventSeriesDetailPageComponent {
   readonly generatedEvents = signal<EventRecord[]>([]);
   readonly media = signal<EventMedia[]>([]);
   readonly activity = signal<EventActivity[]>([]);
+  readonly categories = signal<EventCategory[]>([]);
+  readonly tags = signal<EventTag[]>([]);
   readonly activityState = signal<'loading' | 'success' | 'error'>('loading');
   readonly activeTab = signal<SeriesDetailTab>('overview');
   readonly tabs: Array<{ id: SeriesDetailTab; label: string }> = [
@@ -66,6 +69,8 @@ export class EventSeriesDetailPageComponent {
   readonly mediaComposerError = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
+  readonly locationNavigationUrl = signal<string | null>(null);
+  readonly locationFreshness = signal<LocationFreshness | null>(null);
   readonly generationLimit = signal(100);
   readonly confirmGeneration = signal(false);
   readonly confirmMediaId = signal<number | null>(null);
@@ -76,6 +81,7 @@ export class EventSeriesDetailPageComponent {
   private activityRequestVersion = 0;
   private activityInFlight = false;
   private activityStale = true;
+  private accessRecoveryPending = false;
   private mediaDownloadVersion = 0;
 
   readonly mediaForm = this.fb.nonNullable.group({
@@ -95,6 +101,7 @@ export class EventSeriesDetailPageComponent {
     effect(() => {
       const ready = this.access.status() === 'ready';
       if (!ready || !this.canRead()) untracked(() => {
+        this.accessRecoveryPending = true;
         this.requestVersion++;
         this.cancelPdfRequests(); this.pdfLoaders.clear();
         this.series.set(null);
@@ -104,7 +111,7 @@ export class EventSeriesDetailPageComponent {
         if (this.activity().length) this.activity.set([]);
         this.activityRequestVersion++; this.activityInFlight = false; this.activityStale = true;
         this.activityState.set('loading');
-          this.confirmMediaId.set(null); this.mediaRemovalBusy.set(false);
+        this.confirmMediaId.set(null); this.mediaRemovalBusy.set(false);
         this.mediaDrafts.set({}); this.editingMedia.set(null); this.mediaEditingBusyId.set(null);
         this.composerPurpose.set(null); this.clearSelectedFile(); this.mediaSaving.set(false);
         this.mediaDownloadingId.set(null);
@@ -112,9 +119,15 @@ export class EventSeriesDetailPageComponent {
         this.previewMedia.set(null); this.previewError.set(false);
         this.confirmGeneration.set(false); this.applying.set(false);
         this.mediaError.set(null); this.operationError.set(null);
+        if (this.categories().length) this.categories.set([]);
+        if (this.tags().length) this.tags.set([]);
         this.loading.set(false);
         this.error.set(ready ? 'You do not have permission to view this Event Series.' : null);
       });
+      else if (this.accessRecoveryPending) {
+        this.accessRecoveryPending = false;
+        untracked(() => this.load());
+      }
     });
     this.destroyRef.onDestroy(() => { this.cancelPdfRequests(); this.pdfLoaders.clear(); this.clearSelectedFile(); });
     this.load();
@@ -129,8 +142,10 @@ export class EventSeriesDetailPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
           if (version !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return;
-          const series = result.series.find(item => item.id === this.id) ?? null;
+          const seriesRows = Array.isArray(result.series) ? result.series : result.series.results;
+          const series = seriesRows.find(item => item.id === this.id) ?? null;
           this.series.set(series);
+          this.loadLocationMeta(version);
           this.preview.set(result.preview);
           this.generatedEvents.set(result.events.filter(event => event.series === this.id));
           this.media.set(result.media);
@@ -138,10 +153,38 @@ export class EventSeriesDetailPageComponent {
           this.mediaError.set(null);
           this.loading.set(false);
           if (this.activeTab() === 'activity') this.loadActivity();
+          this.loadClassification(version);
           if (!series) this.error.set('The Event Series could not be found.');
         },
         error: () => { if (version !== this.requestVersion || !this.canRead()) return; this.error.set('The Event Series details could not be loaded.'); this.mediaError.set('Series media could not be loaded.'); this.loading.set(false); },
       });
+  }
+
+  private loadClassification(requestVersion: number): void {
+    forkJoin({
+      categories: this.service.listCategories().pipe(catchError(() => of([] as EventCategory[]))),
+      tags: this.service.listTags().pipe(catchError(() => of([] as EventTag[]))),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ categories, tags }) => {
+      if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return;
+      this.categories.set(categories);
+      this.tags.set(tags);
+    });
+  }
+
+  categoryName(series: EventSeries): string {
+    if (series.category === null) return 'Not assigned';
+    return this.categories().find(category => category.id === series.category)?.name ?? 'Assigned category';
+  }
+
+  tagNames(series: EventSeries): string[] {
+    return (series.tags ?? []).map(id => this.tags().find(tag => tag.id === id)?.name ?? `Tag ${id}`);
+  }
+
+  private loadLocationMeta(requestVersion: number): void {
+    this.locationNavigationUrl.set(null);
+    this.locationFreshness.set(null);
+    this.service.locationNavigation(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
+    this.service.locationFreshness(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
   }
 
   selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
@@ -195,6 +238,17 @@ export class EventSeriesDetailPageComponent {
       return `Every ${rule.interval || 1} ${frequency}${rule.interval === 1 ? '' : 's'}`;
     } catch { return 'Recurrence rule unavailable'; }
   }
+
+  recurrenceDescription(): string { const item = this.series(); return item ? recurrenceDescription(item) : ''; }
+  locationLabel(item: EventSeries): string { return overviewLocationLabel(item); }
+  locationName(item: EventSeries): string { return overviewLocationName(item); }
+  locationAddressLines(item: EventSeries): string[] { return overviewAddressLines(item); }
+  venueName(item: EventSeries): string { return overviewVenueName(item); }
+  spaceName(item: EventSeries): string { return overviewSpaceName(item); }
+  locationAddress(item: EventSeries): string { return overviewAddress(item); }
+  arrivalInstructions(item: EventSeries): string { return overviewArrivalInstructions(item); }
+  venueId(item: EventSeries): number | null { return overviewVenueId(item); }
+  mediaByPurpose(purpose: EventMedia['purpose']): EventMedia[] { return this.media().filter(item => item.purpose === purpose); }
 
   eventFor(occurrence: RecurrenceOccurrence): EventRecord | undefined {
     return this.generatedEvents().find(event => event.series_occurrence_key === occurrence.occurrence_key);
@@ -294,7 +348,7 @@ export class EventSeriesDetailPageComponent {
         this.mediaSaving.set(false); this.composerPurpose.set(null); this.clearSelectedFile();
         this.toast.success(raw.source_type === 'EXTERNAL' ? 'Video added' : 'Media added');
       },
-      error: () => { this.mediaSaving.set(false); this.mediaComposerError.set('The media item could not be added. Check its type, size and metadata.'); },
+      error: () => { if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') return; this.mediaSaving.set(false); this.mediaComposerError.set('The media item could not be added. Check its type, size and metadata.'); },
     });
   }
   openMediaEditor(item: EventMedia): void { if (this.canManageSeriesMedia()) this.editingMedia.set(item); }
@@ -320,7 +374,7 @@ export class EventSeriesDetailPageComponent {
         this.markActivityStale();
         this.toast.success('Media updated', 'The Event Series media details have been saved.');
       },
-      error: () => { this.mediaEditingBusyId.set(null); this.toast.error('Media not updated', 'The media details could not be saved. Your changes are still available in the editor.'); },
+      error: () => { if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') return; this.mediaEditingBusyId.set(null); this.toast.error('Media not updated', 'The media details could not be saved. Your changes are still available in the editor.'); },
     });
   }
   downloadResource(item: EventMedia): void {
@@ -335,7 +389,7 @@ export class EventSeriesDetailPageComponent {
         finally { this.mediaDownloadingId.set(null); }
       },
       error: () => {
-        if (downloadVersion !== this.mediaDownloadVersion) return;
+        if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
         this.mediaDownloadingId.set(null);
         this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
       },

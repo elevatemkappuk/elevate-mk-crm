@@ -1,0 +1,64 @@
+.facility-workspace, .operations-section { display: grid; gap: var(--crm-space-4); }
+.crm-section-card { display: grid; gap: var(--crm-space-4); padding: var(--crm-space-5); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
+.section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-4); }
+.section-header .crm-button { flex: 0 0 auto; white-space: nowrap; }
+.section-header h3 { margin: 0; color: var(--crm-text-strong); }
+.section-header p { margin: var(--crm-space-1) 0 0; }
+.section-actions, .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--crm-space-2); }
+.compact-table { display: grid; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); overflow: hidden; }
+.compact-row { display: grid; gap: var(--crm-space-3); align-items: center; padding: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
+.compact-table--layouts .compact-row { grid-template-columns: minmax(10rem, 1.35fr) minmax(8rem, .85fr) minmax(8rem, .75fr) 12rem; }
+.compact-table--facilities .compact-row { grid-template-columns: minmax(10rem, 1.1fr) minmax(10rem, 1fr) minmax(8rem, .75fr) 12rem; }
+.compact-table--rates .compact-row { grid-template-columns: minmax(10rem, 1.35fr) minmax(8rem, .8fr) minmax(9rem, .9fr) minmax(7rem, .7fr) 9rem; }
+.compact-table--contacts .compact-row { grid-template-columns: minmax(11rem, 1.15fr) minmax(8rem, .8fr) minmax(9rem, .85fr) minmax(13rem, 1.35fr) minmax(7rem, .65fr) 9rem; }
+.compact-cell { min-width: 0; overflow-wrap: anywhere; }
+.compact-cell--label, .compact-cell--notes { text-align: left; }
+.compact-cell--capacity, .compact-cell--status { display: flex; justify-content: center; text-align: center; }
+.compact-cell--price { text-align: left; white-space: nowrap; }
+.compact-cell--role, .compact-cell--phone, .compact-cell--email { min-width: 0; overflow-wrap: anywhere; }
+.compact-cell--phone a, .compact-cell--email a { color: var(--crm-link); overflow-wrap: anywhere; }
+.compact-cell--actions { display: flex; min-width: 0; justify-content: flex-end; align-items: center; }
+.compact-row:first-child { border-top: 0; }
+.compact-row--heading { color: var(--crm-text-secondary); background: var(--crm-surface-subtle); font-size: .875rem; font-weight: 600; }
+.empty-state { margin: 0; color: var(--crm-text-muted); }
+.drawer-form { display: grid; gap: var(--crm-space-4); padding-bottom: var(--crm-space-4); }
+.catalogue-list { display: grid; gap: var(--crm-space-2); padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
+.catalogue-row { display: flex; justify-content: space-between; gap: var(--crm-space-3); align-items: center; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
+.catalogue-row span:first-child { display: grid; gap: var(--crm-space-1); }
+.catalogue-row small, .row small { display: block; color: var(--crm-text-muted); }
+.ops-section h3 { margin: 0; color: var(--crm-text-strong); }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-3); align-items: end; }
+.crm-field { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.crm-field--wide { grid-column: span 2; }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-2); align-items: center; }
+.rows { display: grid; gap: var(--crm-space-2); }
+.row { display: flex; justify-content: space-between; gap: var(--crm-space-3); align-items: center; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
+.row > span { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.row small, .muted { color: var(--crm-text-muted); }
+.edit-panel { display: grid; gap: var(--crm-space-2); flex: 1 1 100%; }
+.message { margin: 0; color: var(--crm-danger); }
+.upload { position: relative; width: max-content; overflow: hidden; }
+.upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 20rem)); gap: var(--crm-space-4); align-items: stretch; justify-content: start; }
+.photos-workspace { display: grid; gap: var(--crm-space-4); }
+.photo-cover { display: grid; grid-template-columns: minmax(20rem, 1.2fr) minmax(0, 1fr); gap: var(--crm-space-5); align-items: start; }
+.photo-cover .photo-preview { width: 100%; }
+.photo-preview-frame { min-width: 0; }
+.photo-card__meta { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.photo-card { display: grid; grid-template-rows: auto minmax(4rem, 1fr) auto; gap: var(--crm-space-3); min-width: 0; height: 100%; margin: 0; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-sm); box-sizing: border-box; }
+.photo-card--inactive { opacity: .7; }
+.photo-preview, .photo-placeholder { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--crm-radius-md); }
+.photo-cover .photo-placeholder { aspect-ratio: 16 / 9; }
+.photo-placeholder { display: grid; place-items: center; padding: var(--crm-space-3); box-sizing: border-box; background: var(--crm-surface-subtle); color: var(--crm-text-muted); text-align: center; }
+.photo-card figcaption { display: grid; grid-template-rows: minmax(4rem, 1fr) auto; gap: var(--crm-space-2); min-width: 0; }
+.photo-card figcaption > span { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.photo-card figcaption small { color: var(--crm-text-muted); }
+.crm-check { display: inline-flex; gap: var(--crm-space-2); align-items: center; min-height: 2.75rem; color: var(--crm-text-secondary); }
+
+@media (max-width: 56rem) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .crm-field--wide { grid-column: span 2; } }
+@media (max-width: 48rem) { .section-header { flex-direction: column; } .section-actions { justify-content: flex-start; } .compact-row, .compact-table--layouts .compact-row, .compact-table--facilities .compact-row { grid-template-columns: minmax(0, 1fr) minmax(7rem, auto); } .compact-row--heading { display: none; } .compact-cell--capacity, .compact-cell--status { justify-content: flex-start; text-align: left; } .compact-cell--actions { grid-column: 1 / -1; justify-content: flex-start; } }
+@media (max-width: 48rem) { .photo-cover { grid-template-columns: 1fr; } .photos { grid-template-columns: repeat(auto-fill, minmax(14rem, 20rem)); } }
+@media (max-width: 30rem) { .photos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 48rem) { .compact-table--rates .compact-row { grid-template-columns: minmax(0, 1fr) minmax(7rem, auto); } .compact-table--rates .compact-cell--price, .compact-table--rates .compact-cell--notes, .compact-table--rates .compact-cell--status { justify-content: flex-start; text-align: left; } }
+@media (max-width: 48rem) { .compact-table--contacts .compact-row { grid-template-columns: minmax(0, 1fr) minmax(7rem, auto); } .compact-table--contacts .compact-cell--role, .compact-table--contacts .compact-cell--phone, .compact-table--contacts .compact-cell--email, .compact-table--contacts .compact-cell--status { justify-content: flex-start; text-align: left; } }
+@media (max-width: 36rem) { .form-grid { grid-template-columns: 1fr; } .crm-field--wide { grid-column: auto; } .row, .catalogue-row { align-items: flex-start; flex-direction: column; } .row-actions { width: 100%; justify-content: flex-start; } }

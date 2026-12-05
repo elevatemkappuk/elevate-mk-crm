@@ -1,0 +1,4 @@
+<app-crm-drawer [title]="spaceId() ? 'Edit space' : 'Add space'" description="Add a room, hall or meeting space within this venue." [busy]="writer()?.saving() ?? false" [dirty]="writer()?.hasUnsavedEdits() ?? false" (closed)="closed.emit()">
+  <app-venue-space-write-page [drawer]="true" [venueIdOverride]="venueId()" [spaceIdOverride]="spaceId()" (cancelled)="requestClose()" (saved)="saved.emit()" />
+  <div drawerFooter class="crm-actions"><button class="crm-form-button crm-form-button--secondary" type="button" (click)="requestClose()">Cancel</button><button class="crm-form-button crm-form-button--primary" type="submit" form="space-editor" [disabled]="writer()?.saving()">{{ writer()?.saving() ? 'Saving…' : spaceId() ? 'Save changes' : 'Add space' }}</button></div>
+</app-crm-drawer>

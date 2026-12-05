@@ -15,6 +15,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { PersonDuplicateConflictComponent } from './person-duplicate-conflict.component';
 import { PersonFormComponent, PersonFormSubmission } from './person-form.component';
 import { redactPersonAfterAccessLoss } from '../../core/people/person-privacy';
+import { buildPersonUpdatePayload } from '../../core/people/person-payload';
 
 type WriteMode = 'contact' | 'member' | 'edit';
 
@@ -166,6 +167,14 @@ export class PersonWritePageComponent {
   }
 
   private submitCreation(submission: PersonFormSubmission, identityOverride?: IdentityOverrideRequest | { allow_duplicate_mobile: true }): void {
+    if (this.mode() === 'edit' && !identityOverride) {
+      const changed = buildPersonUpdatePayload(submission.person, this.person()!);
+      if (Object.keys(changed).length === 0) {
+        const current = this.person();
+        if (current) { this.personForm()?.form.markAsPristine(); this.saved.emit(current); }
+        return;
+      }
+    }
     this.submitting.set(true); this.errorMessage.set(null); this.duplicateConflict.set(null);
     const request = this.mode() === 'contact'
       ? this.peopleService.createContact(identityOverride ? { ...submission.person, ...identityOverride } : submission.person)
@@ -174,7 +183,7 @@ export class PersonWritePageComponent {
           ? { ...submission.person, joined_at: submission.joined_at!, membership_source: 'STAFF', ...identityOverride }
           : { ...submission.person, joined_at: submission.joined_at!, membership_source: 'STAFF' } satisfies CreateMemberRequest)
         : this.peopleService.updatePerson(this.person()!.id, {
-          ...submission.person,
+          ...buildPersonUpdatePayload(submission.person, this.person()!),
           ...(identityOverride && 'allow_duplicate_mobile' in identityOverride ? identityOverride : {}),
         } satisfies UpdatePersonRequest);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

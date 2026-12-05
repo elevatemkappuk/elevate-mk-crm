@@ -5,7 +5,7 @@ import { Component, input } from '@angular/core';
   selector: 'app-crm-section-card',
   imports: [CommonModule],
   template: `
-    <section class="section-card">
+    <section class="section-card" [class.flat]="flat()">
       @if (title()) {
         <header class="section-header">
           <h3>{{ title() }}</h3>
@@ -29,6 +29,7 @@ import { Component, input } from '@angular/core';
       background: var(--crm-surface);
       box-shadow: var(--crm-shadow-sm);
     }
+    .section-card.flat { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
     .section-header, h3 { margin: 0; }
     h3 { color: var(--crm-text-strong); font-size: var(--crm-font-base); font-weight: var(--crm-weight-medium); line-height: var(--crm-leading-heading); }
     .section-body { min-width: 0; }
@@ -36,4 +37,5 @@ import { Component, input } from '@angular/core';
 })
 export class CrmSectionCardComponent {
   readonly title = input<string>('');
+  readonly flat = input(false);
 }

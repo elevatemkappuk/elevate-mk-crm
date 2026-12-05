@@ -1,8 +1,8 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Working-tree UI integration and polish updated; automated frontend
-tests remain deferred for final hardening.** This document records source and
-build evidence for the current uncommitted Events workspace; no commit or
+Status: **Source-inspected UI integration; automated frontend tests remain
+deferred for final hardening.** This document records source and historical build evidence
+for the current committed Events workspace; no commit or
 deployment is implied.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
@@ -46,9 +46,49 @@ Event and provides a retry path through Media. No rich-text editor dependency
 is installed, so the existing sanitized HTML contract remains a documented
 limitation rather than introducing an unsafe local editor.
 
+### Event categories and tags
+
+**Status: Implemented in CRM source; browser and runtime validation remain
+unverified.** The Create/Edit Event editor loads active categories and tags
+through `EventsService.listCategories()` and `EventsService.listTags()`. A
+single optional category and zero or more tags are represented as numeric
+taxonomy IDs in the form and are submitted with the Event create/update
+payload. Existing Event values are restored into the form when editing; the
+API remains authoritative for active-row validation, capability enforcement,
+and persistence.
+
+Administration exposes separate category and tag directories at
+`/administration/event-categories` and `/administration/event-tags`. Each route
+is independently visible for `EVENTS_CATEGORY_MANAGE` or
+`EVENTS_TAG_MANAGE`, respectively, while the legacy combined
+`EVENTS_TAXONOMY_MANAGE` capability remains accepted for deployed-client
+compatibility. The directories provide source-backed search, active/inactive
+status and alphabetical ordering, association counts from the API impact
+projection, create/edit drawers, lifecycle confirmation, and activity drawers.
+Management pages request the authorized active and inactive collection view so
+inactive rows remain discoverable for reactivation.
+
+The Event and Event Series editors reuse the shared classification control,
+including independent capability-gated quick creation and display of existing
+inactive assignments. Historical inactive assignments are omitted from an
+unrelated Event edit payload; changed assignments are constrained to active
+values by the API contract. Event and Event Series directory classification
+filters use server-side category/tag groups (OR within a group, AND between
+groups) with the existing pagination and authorization behavior.
+
+Event Series creation submits the selected category and tag IDs with the
+series payload. The API stores those classifications on the Series and
+propagates them to generated occurrences according to the Series service
+rules. The current CRM provides Series list/create/detail, recurrence preview
+and occurrence-generation workflows; a dedicated future-series-update UI is
+not provided, although the API supports the future-update contract.
+
 The detail workflow currently provides:
 
 - a structured Overview, Media, Publication and Activity history workspace;
+- compact, snapshot-backed Location summaries on Event and Event Series
+  Overview pages, with hierarchy-aware Venue/Space navigation, postal address
+  lines and an independently available Google Maps action;
 - a compact permission-aware Actions menu and yellow Edit event action;
 - separate loading, empty, permission-denied and retry states for protected
   media and audit activity requests;
@@ -99,14 +139,164 @@ The frontend uses the existing Django CRM session and CSRF-enabled HTTP client.
 only; it is not a security boundary. The API must enforce `EVENTS_*` capability
 checks on every request.
 
-The API source now includes the Events capability codes in
+The API source includes the Events capability codes in
 `CRM_EFFECTIVE_ACCESS_DISCLOSURE_ALLOWLIST`, matching the CRM capability
-types. The API `0013_events_capabilities` migration seeds the event
-capabilities and role defaults; runtime projection authorization coverage
-remains outstanding.
+types. Runtime projection authorization coverage remains an API responsibility.
+
+### Capability compatibility
+
+**Implemented / source-inspected; runtime API compatibility remains
+unverified.** The final supplied CRM suite passed 795/795. The CRM now recognizes the nine additive API capability
+codes introduced by API commit `21775c2`:
+
+- venue operations read/manage;
+- venue contact read/manage;
+- restricted location read/manage;
+- location snapshot refresh;
+- venue archive/restore.
+
+The existing strict projection validation remains fail-closed: unknown,
+duplicate, malformed, or extra capability response data is still rejected.
+Missing new capabilities do not imply access, and no frontend default grants
+any capability. Existing Events navigation and action guards remain unchanged.
+Django/API authorization remains authoritative.
+
+Deployment compatibility requires CRM support for these codes before the API
+begins returning them to deployed clients. Existing API responses without the
+codes remain supported, and no API, Community, or Mobile files were modified.
+
+For rolling deployment, deploy the CRM capability-registry/parser compatibility
+before enabling API disclosure of the independent category/tag codes. Keep the
+legacy combined capability accepted until all supported CRM clients have the
+independent-code registry. This is a deployment-order requirement, not a client
+side authorization boundary.
+
+The CRM catalogue workspace consumes the two disclosed capability codes
+independently. Missing codes confer no access; unknown, duplicate, malformed or
+extra response data remains rejected. Catalogue routes are guarded directly by
+the relevant capability and do not require a CRM Administrator role.
+
+Event taxonomy compatibility is now aligned: the CRM strict capability registry
+types and accepts independent `EVENTS_CATEGORY_MANAGE` and
+`EVENTS_TAG_MANAGE` grants, while retaining `EVENTS_TAXONOMY_MANAGE` for older
+projections. Missing capabilities never imply access, and each Administration
+route checks its own capability family.
+
+### Venue configuration catalogues
+
+**Implemented / source-inspected; browser UAT remains unverified.** The final
+supplied CRM suite passed 795/795. Administration catalogue routes provide Facilities, Facility
+categories, Layout types and a combined catalogue activity view. Facilities and
+categories require `EVENTS_FACILITY_CATALOGUE_MANAGE` for management and the
+backend accepts either `EVENTS_VENUE_OPERATIONS_READ` or the facility catalogue
+management capability for catalogue reads. Layout types use the analogous
+`EVENTS_VENUE_OPERATIONS_READ` or `EVENTS_LAYOUT_CATALOGUE_MANAGE` read rule;
+the combined initialization activity
+requires both catalogue capabilities. The API list responses are unpaginated
+and the CRM sends only supported
+`q`, `active` and facility `category` filters.
+
+Create and edit drawers use explicit writable payloads. Facility categories are
+submitted as public UUIDs, nullable category clearing is preserved, and an
+existing inactive category remains selectable during unrelated facility edits.
+Lifecycle actions obtain a fresh impact projection, display only backend-provided
+counts, require a reason and explicit confirmation, and send the returned
+`impact_token` with `expected_updated_at`. Failed mutations retain the drawer
+state; authoritative lists are refreshed after success. Catalogue entries are
+never permanently deleted.
+
+Categories and layout types support complete-list drag ordering and refresh the
+authoritative order after success. Layout illustrations are local presentation
+only and map backend `icon_identifier` values (`theatre`, `classroom`,
+`banquet`, `cabaret`, `boardroom`, `u_shape`, `hollow_square`,
+`standing_reception`, and `exhibition`) with a neutral fallback. They do not
+infer capacity or define catalogue data.
+
+Catalogue activity uses the shared audit timeline and redacts impact tokens and
+internal audit metadata. Individual category, facility and layout activity is
+available from each directory row; the combined `EventsCatalogue` initialization
+projection is requested only when both catalogue capabilities are present.
+Permission loss clears catalogue rows, category options, activity, open drawers
+and confirmations; API authorization remains authoritative and late responses
+are ignored by capability checks.
+
+### Venue and Space operational controls
+
+**Implemented / source-inspected; browser UAT remains unverified.** The final
+supplied CRM suite passed 795/795. `VenueOperationsEditorComponent` is shared by Venue and Space
+detail workflows. It provides authorized controls for custom layouts and
+positive capacities, facility-definition create/edit/deactivate/reactivate,
+Venue and Space facility assignment and notes, indicative hire rates with
+independent charging basis, amount, currency, unit and conditions, protected
+photograph metadata/cover/lifecycle management, and Venue contacts with role,
+email, telephone, notes and primary designation. Space contacts are not
+exposed because contacts belong to the parent Venue.
+
+The editor uses the existing `VenueService` nested routes for Venue and Space
+operations, `ConfirmationDialogComponent` for destructive state changes,
+`ProtectedMediaService` for photograph previews, and runtime capability and
+lifecycle checks immediately before mutation dispatch. Active definitions are
+the only assignable definitions; inactive records remain visible for authorized
+maintenance. Backend validation remains authoritative for capacity, currency,
+primary-contact conflicts, ownership and lifecycle integrity.
+
+Photograph controls use the API's multipart upload and partial-update contracts
+for separate cover/gallery upload, replacement, caption/alternative-text
+editing, cover removal, soft removal and atomic gallery reorder. Active
+photographs remain the default; `Show removed photographs` requests
+`status=all`, labels inactive rows, excludes them from previews and ordering,
+and permits authorized reactivation. Replacement files are supplied when the
+stored object was cleaned up. The API's `status=active|inactive|all` filter is
+owner-scoped and preserves safe metadata projection; binary access remains
+active-photo and read-capability protected.
+
+The Capacity & facilities tab is shared by Venue and Space workspaces. Layouts
+are selected from the backend LayoutType catalogue and store capacity
+separately; facilities are selected from the categorized FacilityDefinition
+catalogue. Active assignments are excluded from new selection, while removed
+assignments can be restored by authorized staff. Multi-selection uses the
+backend impact projection and atomic bulk-assignment contract, requiring a
+reason, explicit confirmation and the returned impact token. Individual
+assignment notes remain editable, and removal is soft rather than destructive.
+
+Catalogue creation from an assignment drawer is available only to the relevant
+catalogue capability, preserves the current selection, and never assigns the
+new entry automatically. Catalogue administration is centralized at the
+Administration links; the operational tab does not embed a second catalogue
+management interface. Permission loss closes protected drawers and
+confirmations and clears operational state; venue and space lifecycle guards
+remain enforced immediately before every write.
 
 The current worktree includes the Events list, write, detail, and Event Series
-screens. Final automated frontend tests and browser UAT remain deferred.
+screens. Final supplied frontend validation passed 795/795; browser UAT remains
+deferred.
+
+### Event and Event Series Overview presentation
+
+The detail Overview workspaces use responsive two-column layouts with dedicated
+Date and time, Location, Description, Cover image and Classification sections.
+Location values are read from the server-managed snapshot for historical
+display; persisted Venue and Space identifiers remain the only basis for
+navigation. The API-owned navigation and freshness endpoints are read
+independently, so a metadata failure does not hide the primary Overview.
+Freshness warnings do not refresh or mutate snapshots. Protected cover previews
+continue to use the existing media access flow and capability checks.
+
+## Security behavior
+
+Venue and Space photograph previews use `ProtectedMediaService`: each preview
+obtains a fresh API access grant, validates the API/preview pairing, keeps API
+cookies off storage-origin requests, disables caching and redirects, and stores
+only short-lived in-memory object URLs. Permission loss aborts pending requests,
+revokes object URLs, clears protected collections and closes pending protected
+dialogs. Late responses are ignored when the current read or management
+capabilities no longer permit the operation.
+
+Venue and Space write payloads are constructed from explicitly authorized
+fields. Operational, contact and restricted-location values are cleared from
+draft state when their read capability is revoked. Archived Venues, Spaces and
+Events are read-only in the CRM except for explicitly authorized restoration;
+inactive records remain maintainable subject to current capabilities.
 
 ### Event and Event Series activity history (2026-12-03)
 
@@ -143,15 +333,27 @@ operation audit is owned by the API/Admin service layer. Source: Event/Series
 detail components, `events-activity-presentation.ts`, and the API
 [`EVENTS.md`](../../elevate-mk-api/docs/EVENTS.md#media-audit-activity-projection-2026-12-03).
 
-Validation on 2026-12-03: application and spec TypeScript checks passed and the
-Angular production build completed (existing component stylesheet budget
-warnings remain). Frontend automated specs were not executed.
+Historical validation on 2026-12-03: application and spec TypeScript checks
+passed and the Angular production build completed (existing component stylesheet
+budget warnings remained). Frontend automated specs were not executed. This
+evidence predates the current CRM HEAD `fb8a383` and is not current H1-H4 build
+acceptance evidence.
+
+The earlier supplied validation reported TypeScript success but an Angular build
+blocked by `spawn EPERM`; the prior CRM full run covered **98/107 files and
+761/777 tests**. Final supplied validation supersedes that result with
+**795/795 tests**, passing TypeScript, Angular build and diff checks. Existing CSS
+budget warnings remain. Browser/runtime authorization, operational migration and
+deployment verification are not established by these checks.
+
+Earlier section-specific statements that specs were unexecuted or that the
+Angular build was blocked refer to superseded validation snapshots.
 
 ## Scope limits
 
 The current CRM reference does not currently provide a workflow for:
 
-- series editing or excluded-occurrence management; the uncommitted worktree
+- series editing or excluded-occurrence management; the current committed source
   adds series creation, preview, and occurrence-generation pages, but those
   pages remain unverified and unaccepted;
 - full Event Series editing, excluded-occurrence management, or a dedicated
@@ -159,7 +361,6 @@ The current CRM reference does not currently provide a workflow for:
   creation, detail, recurrence preview and bounded occurrence generation;
 - consumer media delivery; protected staff preview uses the API access contract
   described below and does not create a public/consumer delivery workflow;
-- taxonomy or reusable-venue administration screens;
 - online-access administration beyond the capability-aware event form;
 - consumer/public event views, Community/Mobile integration, registration,
   ticketing, attendance, or payments.
@@ -187,29 +388,32 @@ and resources are not included. The authoritative request semantics and
 backend authorization are documented in the [API Events media ordering
 contract](../../elevate-mk-api/docs/EVENTS.md#media-gallery-ordering).
 
-Component specs cover the ordering cases in source, but automated tests have
-not been executed. Browser UAT, including final interaction and failure-path
+Component specs cover the ordering cases in source, and the final supplied CRM
+suite passed 795/795. Browser UAT, including final interaction and failure-path
 acceptance, is outstanding and remains a blocker to frontend validation.
 
 ## Verification and review evidence
 
 - Source review covered `src/app/core/events/`, `src/app/features/events/`,
   `src/app/app.routes.ts`, the CRM shell, and staff-access projection code.
-- CRM Events implementation baseline is commit `3882104`, including the
-  earlier Events commits `e156bbb` and `b39cb3f`.
-- The current polish-stage `npm run build`, TypeScript validation and
-  `git diff --check` results are recorded in the coordinated handoff; existing
-  CSS budget warnings remain and automated frontend tests are intentionally
-  deferred.
-- Events component specs exist but have not been executed. No browser UAT or
-  independent Frontend/QA/OWASP sign-off is available in the reviewed
-  workspace evidence.
+- Historical CRM Events implementation baseline is commit `3882104`, including
+  the earlier Events commits `e156bbb` and `b39cb3f`.
+- Last committed CRM source reference is commit `fb8a383`; the current working
+  tree contains additional frontend and test-source changes beyond that commit.
+  The historical polish-stage results and earlier partial-run/build-blocker are
+  retained as historical evidence only. Final supplied TypeScript, Angular build
+  and diff checks passed; the CRM suite passed 795/795, with existing CSS budget
+  warnings. Browser/runtime authorization, migration application and deployment
+  remain unverified.
+- The final CRM suite passed 795/795. No browser UAT or independent
+  Frontend/QA/OWASP sign-off is available in the reviewed workspace evidence.
 
-Cross-repository acceptance remains dependent on API authorization and series
-online-field coverage, live-server refresh before browser UAT, and final
+Cross-repository H1-H4 acceptance retains the supplied clean API/CRM validation
+result but remains dependent on operational migration verification, live-server
+refresh before browser UAT, runtime authorization, and final
 capability-projection verification. Outstanding product follow-ups include
-taxonomy/venue administration, consumer media delivery, and public/Community/
-Mobile workflows.
+full Event Series editing and future-update UI, consumer media delivery, and
+public/Community/Mobile workflows.
 
 ## PDF preview runtime investigation (2026-12-02)
 
@@ -324,7 +528,10 @@ Django check with **0 issues**. Main's focused access-route schema script exited
 `0` with **no warnings or errors**, confirming both routes' session security,
 declared responses and exact projection. The separate repository-wide schema
 command exited `0` with **244 warnings (188 unique) and 189 errors (42 unique)**;
-it is not a clean global validation result. See the
+it is not a clean global validation result. A separate API evidence record
+reports **245 warnings and 185 graceful-fallback errors** for another historical
+run; these counts are not directly comparable and neither is current H1-H4
+schema evidence. See the
 [API evidence record](../../elevate-mk-api/docs/EVENTS.md#protected-staff-media-access-2026-12-02)
 for authoritative backend validation scope and sources.
 
@@ -352,3 +559,43 @@ Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts)
 [`document-preview.component.ts`](../src/app/shared/ui/document-preview.component.ts),
 [`write-environment.mjs`](../scripts/write-environment.mjs), and
 [`environment.development.ts`](../src/environments/environment.development.ts).
+
+## Current Event location contract
+
+Event and Event Series create/edit workflows use the shared
+`EventLocationEditorComponent` as the single location presentation and state
+owner. It presents In person or Online, then either an existing Venue (with an
+optional Venue-owned Space) or a one-off structured location. Venue selection
+loads eligible non-archived Spaces from the existing Venue API, and the
+existing Venue drawer can be opened inline; a successful creation refreshes the
+selector and selects the new Venue. The editor displays country names through
+the shared country selector, defaults new one-off locations to GB, clears
+incompatible physical or online fields when the format changes, and keeps
+additional location details collapsible.
+
+The legacy Event location card is not an active presentation path. Its values
+remain mapped only for compatibility with the existing form payload while the
+shared editor emits the authoritative format, source, Venue, Space, structured
+details and online values.
+
+The CRM event contract represents `ONLINE`, `REUSABLE_VENUE`,
+`ONE_OFF_STRUCTURED`, and `LEGACY_UNSTRUCTURED` sources, optional `venue_space`,
+structured `location_details`, and the server-managed `venue_snapshot`.
+`EventsService` exposes navigation, freshness, controlled preview/apply refresh,
+bulk refresh, future-series updates, and series recovery methods against the
+existing API routes. Clients must not submit `venue_snapshot`; the API captures
+and projects snapshots according to capability and privacy rules. Publication
+and recurrence eligibility remain backend decisions.
+
+For `REUSABLE_VENUE`, the editor submits the selected Venue and optional Space
+as the authoritative assignment. An empty location-details object is omitted
+from the write payload, so unrelated edits do not erase existing server-managed
+snapshot or override data; explicit controlled display/instruction overrides
+remain subject to the API contract and capability rules. Existing restricted
+arrival instructions are preserved by the API when omitted by a caller without
+restricted-location manage capability; an authorized restricted-location manager
+may explicitly replace or clear that field. `ONE_OFF_STRUCTURED`
+locations submit their structured details, while Online locations clear physical
+assignments. This is source-inspected and covered by the final CRM suite, but
+browser/runtime authorization and operational deployment verification remain
+unverified.

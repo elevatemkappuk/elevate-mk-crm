@@ -14,7 +14,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
   imports: [RouterLink, ConfirmationDialogComponent, StateMessageComponent, StatusBadgeComponent],
   template: `
     <section class="page">
-      <a [routerLink]="['/imports', batchId]">Back to import</a>
+      <a class="back-link" [routerLink]="['/imports', batchId]">Back to import</a>
 
       @if (loading()) {
         <app-state-message title="Loading review record" message="Retrieving the source record and proposed matches." />

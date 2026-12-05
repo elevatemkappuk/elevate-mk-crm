@@ -57,6 +57,7 @@ export class StaffDetailPageComponent {
         const id = Number(params.get('id'));
         return this.service.get(id).pipe(
           tap(detail => {
+            this.closeActionsMenu();
             this.detail.set(detail);
             this.loading.set(false);
             this.loadActivity(id);
@@ -227,7 +228,13 @@ export class StaffDetailPageComponent {
   activityOutcome(value: string | null): string | null { return formatAuditOutcome(value); }
   retryActivity(): void { const userId = this.detail()?.user_id; if (userId) this.loadActivity(userId); }
   deliveryLabel(status: string | null): string { return status ? status.replaceAll('_', ' ').toLowerCase().replace(/^\w/, value => value.toUpperCase()) : 'Not queued'; }
+  hasStaffManagementActions(staff: StaffDetail): boolean { return staff.can_change_role === true || staff.can_propose_administrator_promotion === true || staff.can_reactivate === true; }
   hasInvitationActions(invitations: StaffDetail['invitations']): boolean { return invitations.some(invitation => invitation.can_resend || invitation.can_cancel); }
+  hasSecurityActions(staff: StaffDetail): boolean { return staff.can_send_password_reset === true || staff.can_change_login_email === true; }
+  hasLifecycleActions(staff: StaffDetail): boolean { return staff.can_deactivate === true || staff.can_disable_account === true || staff.can_enable_account === true; }
+  hasAvailableActions(staff: StaffDetail): boolean {
+    return this.hasStaffManagementActions(staff) || this.hasInvitationActions(staff.invitations) || this.hasSecurityActions(staff) || this.hasLifecycleActions(staff);
+  }
   private closeActionsMenu(): void { this.document.querySelectorAll<HTMLDetailsElement>('details.actions-menu[open]').forEach(menu => menu.removeAttribute('open')); }
   actionTitle(kind: string): string { return ({ 'password-reset': 'Send password reset email?', 'cancel-email-change': 'Cancel login-email change?', 'disable-account': 'Disable account?', 'enable-account': 'Enable account?', promote: 'Request Administrator access?', role: 'Change role?', deactivate: 'Deactivate staff access?', reactivate: 'Reactivate staff access?', resend: 'Resend invitation?', cancel: 'Cancel invitation?' } as Record<string, string>)[kind] ?? 'Confirm action'; }
   actionConfirmLabel(kind: string): string { return kind === 'password-reset' ? 'Send reset email' : kind === 'promote' ? 'Request approval' : this.actionTitle(kind).replace(/\?$/, ''); }
@@ -265,7 +272,7 @@ export class StaffDetailPageComponent {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.loading.set(true);
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: value => { this.detail.set(value); this.loading.set(false); this.loadActivity(id); },
+      next: value => { this.closeActionsMenu(); this.detail.set(value); this.loading.set(false); this.loadActivity(id); },
       error: () => { this.loading.set(false); this.actionError.set('Staff details could not be refreshed.'); },
     });
   }

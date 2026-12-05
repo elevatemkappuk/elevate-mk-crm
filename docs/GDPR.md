@@ -63,10 +63,13 @@ PostgreSQL validation, while the CRM capability consumer is
 source-inspected with focused tests, build, and configuration checks verified;
 runtime remains unverified.
 
-The API repository is authoritative for the current seven-capability catalog;
+The API repository is authoritative for the current source capability catalogue
+and its ordinary CRM disclosure allowlist;
 the original six-capability capability-foundation baseline and separately audited
-`LEGAL_HOLD_ADMIN` catalogue extension remain distinct. It is authoritative
-for role defaults,
+`LEGAL_HOLD_ADMIN` catalogue extension remain distinct. `PERSON_RESTRICTED_ACCESS`
+is intentionally excluded from the ordinary CRM projection. The two
+catalogue-management capabilities are independently disclosed and consumed by
+the CRM catalogue routes. The API is authoritative for role defaults,
 evaluator precedence, governance boundary, schema, and indexes. CRM maintains
 links to the API's [GDPR guide](../../elevate-mk-api/docs/GDPR.md),
 [AUTHORIZATION.md](../../elevate-mk-api/docs/AUTHORIZATION.md), and
@@ -75,6 +78,16 @@ those backend contracts. No CRM capability authorization or backend enforcement
 is introduced. The API's Staff Access contract remains authoritative; CRM
 consumption is implemented as memory-only presentation state and remains
 runtime-unverified.
+
+The CRM recognizes the existing ordinary projection plus the two
+catalogue-management codes
+`EVENTS_FACILITY_CATALOGUE_MANAGE` and `EVENTS_LAYOUT_CATALOGUE_MANAGE`.
+The catalogue administration routes remain fail-closed when the relevant
+management code is absent. Backend catalogue reads may additionally be
+authorized by Venue operations read, but that alternative does not expose
+operational Venue/Space information or grant catalogue mutation. The
+`PERSON_RESTRICTED_ACCESS` capability remains intentionally rejected by the
+ordinary CRM projection.
 
 The approved Django superuser authority change is backend-only. Active
 superusers may use the API's audited direct governance service path, while

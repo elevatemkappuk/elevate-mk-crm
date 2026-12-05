@@ -5,6 +5,14 @@ refining CRM workflows. It is the authoritative source for shared buttons,
 semantic action colours, tables, confirmation dialogs, status badges,
 accessibility, loading guards, toast feedback and historical presentation.
 
+For any CRM create/edit workflow that uses PATCH or an update-like payload,
+also follow the **CRM-wide partial-update and protected-field standard** in
+[`docs/ui-foundation.md`](docs/ui-foundation.md#crm-wide-partial-update-and-protected-field-standard).
+Build explicit writable-field payloads, preserve omission versus explicit
+clearing, and keep server-managed and capability-protected fields out of
+client writes. Feature-specific command endpoints remain governed by their
+documented confirmation, reason, revision and impact-token contracts.
+
 Reuse the existing shared components, CSS classes and `--crm-` design tokens.
 Do not create feature-local colour systems or duplicate dialog/toast patterns.
 Preserve backend authorization, privacy boundaries, API contracts, keyboard

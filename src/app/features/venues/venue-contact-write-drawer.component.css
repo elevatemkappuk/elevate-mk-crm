@@ -1,0 +1,11 @@
+:host { display: block; }
+.drawer-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); padding-bottom: var(--crm-space-4); }
+.crm-field--full { grid-column: 1 / -1; }
+.primary-contact-field { display: grid; grid-column: 1 / -1; gap: var(--crm-space-1); min-width: 0; color: var(--crm-text-secondary); cursor: pointer; }
+.primary-contact-control { display: flex; align-items: center; gap: var(--crm-space-2); min-width: 0; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); white-space: nowrap; }
+.primary-contact-control input { flex: 0 0 auto; accent-color: var(--crm-action); }
+.primary-contact-field small { padding-left: calc(var(--crm-space-2) + 1rem); color: var(--crm-text-muted); }
+.primary-contact-control:focus-within { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; border-radius: var(--crm-radius-sm); }
+.optional-label { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-normal); }
+.crm-help--notice { padding: var(--crm-space-3); border-radius: var(--crm-radius-sm); background: var(--crm-info-surface); color: var(--crm-info); }
+@media (max-width: 34rem) { .drawer-form { grid-template-columns: 1fr; } .crm-field--full { grid-column: auto; } .primary-contact-field { grid-column: auto; } .primary-contact-control { white-space: normal; } }

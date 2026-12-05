@@ -1,15 +1,15 @@
-<section class="crm-page page">
+<section class="crm-page crm-page--workspace page">
   <header class="crm-page-heading">
     <div class="crm-page-heading__copy">
       <h1 class="crm-page-heading__title">Events</h1>
       <p class="crm-page-heading__description">Create, schedule and manage your events.</p>
     </div>
-    @if (canCreate()) { <a class="crm-button crm-button--brand" routerLink="/events/new">Create event</a> }
+    @if (canCreate()) { <button class="crm-button crm-button--brand" type="button" (click)="openCreate()">Create event</button> }
   </header>
 
   <section class="filters crm-filter-panel" aria-label="Event directory filters">
     <label class="crm-label search-field">Search <input class="crm-control" type="search" [value]="query().q" (input)="update({ q: $any($event.target).value })" placeholder="Event name or description" /></label>
-    <label class="crm-label primary-filter">Lifecycle <select class="crm-control" [value]="query().status" (change)="update({ status: $any($event.target).value })"><option value="">All lifecycles</option><option value="SCHEDULED">Scheduled</option><option value="POSTPONED">Postponed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></label>
+    <label class="crm-label primary-filter">Status <select class="crm-control" [value]="query().status" (change)="update({ status: $any($event.target).value })"><option value="">All statuses</option><option value="SCHEDULED">Scheduled</option><option value="POSTPONED">Postponed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></label>
     <label class="crm-label primary-filter">Publication <select class="crm-control" [value]="query().publication_status" (change)="update({ publication_status: $any($event.target).value })"><option value="">All states</option><option value="UNPUBLISHED">Unpublished</option><option value="SCHEDULED">Scheduled</option><option value="PUBLISHED">Published</option></select></label>
     <label class="crm-label primary-filter">Order by <select class="crm-control" [value]="query().ordering" (change)="update({ ordering: $any($event.target).value })">@for (option of orderingOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
     <label class="crm-label primary-filter">Page size <select class="crm-control" [value]="query().page_size" (change)="update({ page_size: parsePageSize($any($event.target).value) })">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label>
@@ -30,11 +30,11 @@
       <div class="results-meta" aria-live="polite"><span>{{ response()?.count ?? 0 }} events</span><span>Page {{ query().page }} of {{ totalPages() }}</span></div>
       <div class="crm-table-wrap">
         <table class="crm-table" aria-label="Events">
-          <caption class="visually-hidden">Events and their current lifecycle and publication state</caption>
-          <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Lifecycle</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+          <caption class="visually-hidden">Events and their current status and publication state</caption>
+          <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Status</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
             @for (event of events(); track event.id) {
-              <tr class="event-row">
+              <tr class="event-row" [crmClickableRow]="['/events', event.id]" [attr.aria-label]="'Open ' + event.name">
                 <th scope="row"><span class="event-identity"><span class="event-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16" /></svg></span><span class="event-identity__copy"><a class="row-link crm-focusable" [routerLink]="['/events', event.id]">{{ event.name }}</a>@if (event.venue_name || event.location_name) { <small>{{ event.venue_name || event.location_name }}</small> } @if (event.is_archived) { <small>Archived</small> }@if (event.series_title) { <small>{{ event.series_title }}</small> }</span></span></th>
                 <td>{{ event.start_at | date:'mediumDate' }}<small class="cell-secondary">{{ event.start_at | date:'h:mm a' }}</small></td>
                 <td>{{ formatLabel(event.format) }}</td>
@@ -57,9 +57,12 @@
     <div class="filter-drawer-form">
       <label class="crm-label">Format <select class="crm-control" [value]="query().format" (change)="update({ format: $any($event.target).value })"><option value="">All formats</option><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option></select></label>
       <label class="crm-label">Visibility <select class="crm-control" [value]="query().visibility" (change)="update({ visibility: $any($event.target).value })"><option value="">All visibility</option><option value="PUBLIC">Public</option><option value="MEMBERS_ONLY">Members only</option><option value="INVITATION_ONLY">Invitation only</option></select></label>
+      <label class="crm-label">Categories <select class="crm-control" multiple size="5" (change)="update({ categories: parseIds($event) })">@for (category of categories(); track category.id) { <option [value]="category.id" [selected]="query().categories?.includes(category.id)">{{ category.name }}</option> }</select></label>
+      <label class="crm-label">Tags <select class="crm-control" multiple size="5" (change)="update({ tags: parseIds($event) })">@for (tag of tags(); track tag.id) { <option [value]="tag.id" [selected]="query().tags?.includes(tag.id)">{{ tag.name }}</option> }</select></label>
       <label class="crm-label">From <input class="crm-control" type="date" [value]="query().from_date" (change)="update({ from_date: $any($event.target).value })" /></label>
       <label class="crm-label">To <input class="crm-control" type="date" [value]="query().to_date" (change)="update({ to_date: $any($event.target).value })" /></label>
     </div>
-    <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clear()">Clear filters</button><button class="crm-button crm-button--secondary" type="button" (click)="filtersOpen.set(false)">Done</button></div>
+    <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clear()">Clear filters</button><button class="crm-button crm-button--neutral" type="button" (click)="filtersOpen.set(false)">Done</button></div>
   </app-crm-drawer>
 }
+@if (createOpen()) { <app-event-write-drawer (closed)="closeCreate()" (saved)="created($event)" /> }
