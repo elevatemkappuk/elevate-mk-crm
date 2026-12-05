@@ -34,7 +34,7 @@
           <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Format</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col">Status</th><th scope="col">Publication</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
             @for (event of events(); track event.id) {
-              <tr class="event-row" tabindex="0" [attr.aria-label]="'Open ' + event.name" (click)="openEventRow($event, event)" (keydown)="openEventRowKeydown($event, event)">
+              <tr class="event-row" [crmClickableRow]="['/events', event.id]" [attr.aria-label]="'Open ' + event.name">
                 <th scope="row"><span class="event-identity"><span class="event-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16" /></svg></span><span class="event-identity__copy"><a class="row-link crm-focusable" [routerLink]="['/events', event.id]">{{ event.name }}</a>@if (event.venue_name || event.location_name) { <small>{{ event.venue_name || event.location_name }}</small> } @if (event.is_archived) { <small>Archived</small> }@if (event.series_title) { <small>{{ event.series_title }}</small> }</span></span></th>
                 <td>{{ event.start_at | date:'mediumDate' }}<small class="cell-secondary">{{ event.start_at | date:'h:mm a' }}</small></td>
                 <td>{{ formatLabel(event.format) }}</td>

@@ -9,11 +9,12 @@ import { EventCategory, EventSeries, EventTag } from '../../core/events/events.t
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
 import { formatSeriesDateTime, formatSeriesRecurrence } from './event-series-formatting';
 
 @Component({
   selector: 'app-event-series-page',
-  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent, CrmClickableRowDirective],
   templateUrl: './event-series-page.component.html',
   styleUrl: './event-series-page.component.css',
 })

@@ -9,10 +9,11 @@ import { StaffDirectoryRow } from '../../core/staff-management/staff-management.
 import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
 
 @Component({
   selector: 'app-staff-directory-page',
-  imports: [CommonModule, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, StateMessageComponent, StatusBadgeComponent, CrmClickableRowDirective],
   templateUrl: './staff-directory-page.component.html',
   styleUrl: './staff-directory-page.component.css',
 })
@@ -83,12 +84,6 @@ export class StaffDirectoryPageComponent {
   roleLabel(role: string | null): string { return staffRoleLabel(role); }
   initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
   canOpen(row: StaffDirectoryRow): boolean { return row.user_id !== null; }
-  openRow(row: StaffDirectoryRow): void { if (this.canOpen(row)) this.router.navigate(['/staff-management', row.user_id]); }
-  activateRow(event: KeyboardEvent, row: StaffDirectoryRow): void {
-    if (!this.canOpen(row) || (event.key !== 'Enter' && event.key !== ' ')) return;
-    event.preventDefault();
-    this.openRow(row);
-  }
   accountLabel(state: string | null): string { return state === 'ACTIVE' ? 'Active' : state === 'PENDING_ACTIVATION' ? 'Pending activation' : state === 'DISABLED' ? 'Disabled' : 'Not provisioned'; }
   accountTone(state: string | null): StatusBadgeTone { return state === 'ACTIVE' ? 'success' : state === 'PENDING_ACTIVATION' ? 'warning' : state === 'DISABLED' ? 'error' : 'neutral'; }
 }

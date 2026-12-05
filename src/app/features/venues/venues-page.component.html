@@ -29,7 +29,7 @@
           <thead><tr><th scope="col">Venue</th><th scope="col">Location</th>@if (canFacilityFilter()) { <th scope="col">Capacity</th> }<th scope="col">Status</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
             @for (venue of response()!.results; track venue.id) {
-              <tr class="venue-row" tabindex="0" [attr.aria-label]="'Open ' + venue.name" (click)="openVenueRow($event, venue)" (keydown)="openVenueRowKeydown($event, venue)">
+              <tr class="venue-row" [crmClickableRow]="['/venues', venue.id]" [attr.aria-label]="'Open ' + venue.name">
                 <th scope="row"><span class="venue-identity"><span class="venue-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01" /></svg></span><span class="venue-identity__copy"><a class="row-link crm-focusable" [routerLink]="['/venues', venue.id]">{{ venue.name }}</a><small>{{ venue.town }}, {{ venue.postcode }}</small></span></span></th>
                 <td>{{ venue.town }}, {{ venue.postcode }}<small>{{ countryName(venue.country_code) }}</small></td>
                 @if (canFacilityFilter()) { <td>{{ venue.maximum_capacity ?? 'Not provided' }}</td> }

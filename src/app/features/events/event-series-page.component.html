@@ -33,7 +33,7 @@
           <thead><tr><th scope="col">Series</th><th scope="col">Category</th><th scope="col">Tags</th><th scope="col">First occurrence</th><th scope="col">Recurrence</th><th scope="col">Generation</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
             @for (item of filteredSeries(); track item.id) {
-              <tr>
+              <tr class="series-row" [crmClickableRow]="['/event-series', item.id]" [attr.aria-label]="'Open ' + item.title">
                 <th scope="row"><span class="series-identity"><span class="series-identity__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16" /><path d="M8 13h3M8 17h6" /></svg></span><a class="crm-focusable" [routerLink]="['/event-series', item.id]">{{ item.title }}</a></span></th>
                 <td>{{ categoryName(item.category) }}</td>
                 <td>@if (tagNames(item).length) { <span class="tag-list">@for (tag of tagNames(item).slice(0, 2); track tag) { <span class="crm-chip">{{ tag }}</span> } @if (tagNames(item).length > 2) { <span class="tag-rest">+{{ tagNames(item).length - 2 }} more</span> } </span> } @else { <span class="muted-value">—</span> }</td>

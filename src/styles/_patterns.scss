@@ -243,6 +243,15 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 .crm-table th { font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); background: var(--crm-surface-subtle); color: var(--crm-text-secondary); }
 .crm-table tbody tr:last-child td { border-bottom: 0; }
 .crm-table tbody tr:focus-within { background: var(--crm-surface-subtle); }
+.crm-table tbody tr.crm-clickable-row { cursor: pointer; }
+.crm-table tbody tr.crm-clickable-row:hover,
+.crm-table tbody tr.crm-clickable-row:focus-visible,
+.crm-table tbody tr.crm-clickable-row:hover > *,
+.crm-table tbody tr.crm-clickable-row:focus-visible > * { background: var(--crm-surface-subtle); }
+.crm-table tbody tr.crm-clickable-row:focus-visible { outline: 3px solid var(--crm-focus-ring); outline-offset: -3px; }
+.crm-clickable-row { cursor: pointer; }
+.crm-clickable-row:hover > *, .crm-clickable-row:focus-visible > * { background: var(--crm-surface-subtle); }
+.crm-clickable-row:focus-visible { outline: 3px solid var(--crm-focus-ring); outline-offset: -3px; }
 .staff-row-select { display: inline-flex; align-items: center; gap: var(--crm-space-3); min-width: 12rem; color: var(--crm-text-strong); text-align: left; }
 .staff-row-select small { display: block; margin-top: .2rem; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .staff-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-bold); }

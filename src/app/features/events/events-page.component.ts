@@ -10,10 +10,11 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { EventWriteDrawerComponent } from './event-write-drawer.component';
+import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
 
 @Component({
   selector: 'app-events-page',
-  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent, EventWriteDrawerComponent],
+  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent, EventWriteDrawerComponent, CrmClickableRowDirective],
   templateUrl: './events-page.component.html',
   styleUrl: './events-page.component.css',
 })
@@ -88,8 +89,6 @@ export class EventsPageComponent {
   }
 
   hasActiveFilters(): boolean { return this.activeFilterCount() > 0; }
-  openEventRow(event: Event, record: EventRecord): void { if (event.target instanceof Element && event.target.closest('a,button')) return; void this.router.navigate(['/events', record.id]); }
-  openEventRowKeydown(event: KeyboardEvent, record: EventRecord): void { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); this.openEventRow(event, record); }
   openCreate(): void { if (this.canCreate()) this.createOpen.set(true); }
   closeCreate(): void { this.createOpen.set(false); }
   created(event: EventRecord): void { this.createOpen.set(false); this.load(); void this.router.navigate(['/events', event.id]); }
