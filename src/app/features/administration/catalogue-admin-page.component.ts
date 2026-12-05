@@ -91,6 +91,11 @@ export class CatalogueAdminPageComponent {
   closeDrawer(): void { if (!this.busy()) this.drawerOpen.set(false); }
   dirty(): boolean { return this.drawerOpen() && (this.name() !== this.originalName() || this.description() !== this.originalDescription() || this.category() !== this.originalCategory() || this.icon() !== this.originalIcon()); }
   formKindLabel(): string { return this.formKind() === 'facility' ? 'Facility' : this.formKind() === 'category' ? 'Category' : 'Layout type'; }
+  drawerTitle(): string { return `${this.editingId() === null ? 'Add' : 'Edit'} ${this.formKindLabel().toLowerCase()}`; }
+  drawerDescription(): string {
+    if (this.formKind() === 'facility') return this.editingId() === null ? 'Create a facility to make it available for Venues and Spaces.' : 'Update the name, category and description of this facility.';
+    return this.editingId() === null ? `Create a ${this.formKindLabel().toLowerCase()} for the CRM catalogue.` : `Update this ${this.formKindLabel().toLowerCase()} catalogue entry.`;
+  }
   save(): void {
     if (!this.canManageCurrent() || this.busy()) return;
     this.submitted.set(true); this.formError.set(null); const trimmedName = this.name().trim(); if (!trimmedName) { this.formError.set('Enter a name.'); return; }

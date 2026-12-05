@@ -33,6 +33,7 @@ describe('CatalogueAdminPageComponent', () => {
   it('allows an individually granted facility catalogue capability without a CRM role check', () => {
     expect(fixture.componentInstance.canManageCurrent()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Facilities');
+    expect(fixture.nativeElement.querySelector('.crm-page-heading .crm-button')?.classList.contains('crm-button--brand')).toBe(true);
   });
 
   it('does not require Venue operations read for catalogue management', () => {
@@ -60,5 +61,18 @@ describe('CatalogueAdminPageComponent', () => {
     expect(actions[1].getAttribute('aria-label')).toBe('View activity for Chairs');
     expect(actions[2].getAttribute('aria-label')).toBe('Deactivate Chairs');
     expect(actions[2].classList.contains('icon-button--destructive')).toBe(true);
+  });
+
+  it('uses the polished shared drawer copy and field guidance for adding a facility', () => {
+    fixture.componentInstance.openCreate();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.drawerTitle()).toBe('Add facility');
+    expect(fixture.componentInstance.drawerDescription()).toBe('Create a facility to make it available for Venues and Spaces.');
+    expect(host.querySelector('app-crm-drawer')).not.toBeNull();
+    expect((host.querySelector('input[placeholder]') as HTMLInputElement).placeholder).toBe('e.g. Wi-Fi');
+    expect((host.querySelector('textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe this facility for staff and event planners.');
+    expect(host.textContent).toContain('Category (optional)');
   });
 });

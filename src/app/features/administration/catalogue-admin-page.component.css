@@ -31,6 +31,8 @@
 .drag-handle { cursor: grab; }
 .is-dragging { opacity: .55; }
 .drawer-form { display: grid; gap: var(--crm-space-4); padding-bottom: var(--crm-space-5); }
+.optional-label { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-normal); }
+.optional-label { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-normal); }
 .icon-picker { display: grid; gap: var(--crm-space-3); border: 0; padding: 0; margin: 0; }
 .icon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--crm-space-2); }
 .icon-grid label { display: grid; justify-items: center; gap: var(--crm-space-1); padding: var(--crm-space-2); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); color: var(--crm-text-muted); font-size: var(--crm-font-xs); cursor: pointer; }
