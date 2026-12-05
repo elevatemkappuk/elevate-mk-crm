@@ -89,6 +89,7 @@ export class EventWritePageComponent implements OnDestroy {
   }
   applyLocationEditor(value: EventLocationEditorValue): void {
     this.form.patchValue({ format: value.format, location_source: value.location_source, venue: value.venue, venue_space: value.venue_space, location_name: value.location_name, location_details: value.location_details ? JSON.stringify(value.location_details) : '', online_platform: value.online_platform, online_join_url: value.online_join_url, online_access_instructions: value.online_access_instructions });
+    this.form.markAsDirty();
   }
   venueCreated(value: VenueRecord): void { this.addVenueOpen.set(false); this.venues.update(values => [...values.filter(item => item.id !== value.id), value]); this.form.patchValue({ venue: value.id, venue_space: null, format: 'IN_PERSON', location_source: 'REUSABLE_VENUE' }); }
   setLocationSource(value: import('../../core/events/events.types').LocationSource | null): void { this.form.controls.location_source.setValue(value); }
@@ -128,16 +129,17 @@ export class EventWritePageComponent implements OnDestroy {
             location_name: event.location_name || '',
             location_source: event.location_source ?? null,
             location_details: event.location_details ? JSON.stringify(event.location_details, null, 2) : '',
-            venue_space: event.venue_space ?? null,
+            venue_space: this.locationId(event.venue_space),
             format: event.format,
             online_platform: event.online_platform || '',
             online_join_url: event.online_join_url || '',
             online_access_instructions: event.online_access_instructions || '',
             visibility: event.visibility,
-            venue: event.venue,
+            venue: this.persistedVenueId(event),
             category: event.category,
             tags: event.tags ?? [],
           });
+          this.mergePersistedVenueOption(event);
           this.loadPersistedCover(event.id);
           this.loading.set(false);
         },
@@ -149,7 +151,45 @@ export class EventWritePageComponent implements OnDestroy {
   private loadCatalogues(): void {
     this.service.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.categories.set(values) });
     this.service.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.tags.set(values) });
-    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.venues.set(values) });
+    this.service.listVenues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.venues.update(current => {
+      const returnedIds = new Set(values.map(value => String(value.id)));
+      return [...values, ...current.filter(value => !returnedIds.has(String(value.id)))];
+    }) });
+  }
+
+  private mergePersistedVenueOption(event: EventRecord): void {
+    const venueId = this.persistedVenueId(event);
+    if (!venueId) return;
+    const snapshot = this.locationSnapshot(event);
+    const rawSnapshotVenue = snapshot['venue'];
+    const snapshotVenue = rawSnapshotVenue && typeof rawSnapshotVenue === 'object' ? rawSnapshotVenue as Record<string, unknown> : {};
+    const option: EventLocationOption = {
+      id: venueId,
+      name: typeof snapshotVenue['name'] === 'string' ? snapshotVenue['name'] : `Saved venue (${venueId})`,
+      address_line_1: typeof snapshot['address_line_1'] === 'string' ? snapshot['address_line_1'] : undefined,
+      town: typeof snapshot['town'] === 'string' ? snapshot['town'] : undefined,
+      postcode: typeof snapshot['postcode'] === 'string' ? snapshot['postcode'] : undefined,
+      country_code: typeof snapshot['country_code'] === 'string' ? snapshot['country_code'] : undefined,
+      lifecycle_state: typeof snapshotVenue['lifecycle_state'] === 'string' ? snapshotVenue['lifecycle_state'] : undefined,
+    };
+    this.venues.update(values => values.some(value => String(value.id) === String(venueId)) ? values : [option, ...values]);
+  }
+
+  private persistedVenueId(event: EventRecord): number | null {
+    const directId = this.locationId(event.venue);
+    if (directId) return directId;
+    const snapshotVenue = this.locationSnapshot(event)['venue'];
+    return this.locationId(snapshotVenue && typeof snapshotVenue === 'object' ? (snapshotVenue as Record<string, unknown>)['id'] as number | string | null : snapshotVenue as number | string | null);
+  }
+
+  private locationSnapshot(event: EventRecord): Record<string, unknown> {
+    return event.venue_snapshot && typeof event.venue_snapshot === 'object' ? event.venue_snapshot : {};
+  }
+
+  private locationId(value: number | string | null | undefined): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }
 
   @HostListener('window:beforeunload', ['$event'])

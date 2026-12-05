@@ -123,6 +123,45 @@ describe('EventWritePageComponent', () => {
     expect(page.persistedCover()?.id).toBe(12);
   });
 
+  it('persists a location-only edit because the shared location editor marks the parent form dirty', () => {
+    const page = fixture.componentInstance;
+    page.form.markAsPristine();
+
+    page.applyLocationEditor({
+      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+      location_name: 'Main room', location_details: {}, online_platform: '', online_join_url: '', online_access_instructions: '',
+    });
+
+    expect(page.form.dirty).toBe(true);
+    page.submit();
+
+    expect(service.update).toHaveBeenCalledWith(5, expect.objectContaining({
+      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+    }));
+  });
+
+  it('keeps a persisted Venue option available when the directory response omits an archived association', () => {
+    service.get.mockReturnValueOnce(of({
+      ...eventRecord,
+      venue: null,
+      venue_snapshot: { venue: { id: 12, name: 'Historic Hall' }, address_line_1: '1 Market Street', town: 'Milton Keynes', postcode: 'MK1 1AA', country_code: 'GB' },
+    }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(EventWritePageComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.venues()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 12, name: 'Historic Hall' }),
+    ]));
+    expect(fixture.componentInstance.locationEditorValue().venue).toBe(12);
+  });
+
+  it('renders one submitted location editor so persisted Venue and Space state has one owner', () => {
+    expect(fixture.nativeElement.querySelectorAll('app-event-location-editor').length).toBe(1);
+    expect(fixture.componentInstance.locationEditorValue().venue).toBeNull();
+    expect(fixture.componentInstance.locationEditorValue().venue_space).toBeNull();
+  });
+
   it('does not offer a replacement picker or accept replacement state in edit mode', () => {
     const page = fixture.componentInstance;
     expect(fixture.nativeElement.querySelector('app-media-file-picker')).toBeNull();

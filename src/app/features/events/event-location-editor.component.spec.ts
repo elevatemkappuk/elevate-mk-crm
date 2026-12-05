@@ -1,13 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { VenueService } from '../../core/venues/venue.service';
+import { VenueSpace } from '../../core/venues/venue.types';
 import { EventLocationEditorComponent, EventLocationEditorValue } from './event-location-editor.component';
 
 describe('EventLocationEditorComponent', () => {
   let fixture: ComponentFixture<EventLocationEditorComponent>;
   let component: EventLocationEditorComponent;
+  let spaces: Subject<VenueSpace[]>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [EventLocationEditorComponent] }).compileComponents();
+    spaces = new Subject<VenueSpace[]>();
+    await TestBed.configureTestingModule({
+      imports: [EventLocationEditorComponent],
+      providers: [
+        { provide: StaffAccessService, useValue: { hasCapability: () => false } },
+        { provide: VenueService, useValue: { spaces: () => spaces.asObservable() } },
+      ],
+    }).compileComponents();
     fixture = TestBed.createComponent(EventLocationEditorComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -83,5 +95,42 @@ describe('EventLocationEditorComponent', () => {
     expect(component.locationType()).toBe('ONE_OFF');
     expect(component.locationName()).toBe('Temporary hall');
     expect(component.details().country_code).toBe('IE');
+  });
+
+  it('keeps a persisted reusable Venue and Space selection when the options arrive asynchronously', () => {
+    fixture.componentRef.setInput('value', {
+      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+      location_name: 'Main room', location_details: {}, online_platform: '', online_join_url: '', online_access_instructions: '',
+    });
+    fixture.detectChanges();
+    const venueSelect = fixture.nativeElement.querySelector('#location-venue') as HTMLSelectElement;
+    const spaceSelect = fixture.nativeElement.querySelector('#location-space') as HTMLSelectElement;
+    expect(venueSelect.value).toBe('');
+    expect(spaceSelect.value).toBe('');
+
+    fixture.componentRef.setInput('venues', [{ id: 12, name: 'Civic Hall', town: 'Milton Keynes', address_line_1: '1 Market Street', postcode: 'MK1 1AA', country_code: 'GB' }]);
+    fixture.detectChanges();
+    expect(venueSelect.value).toBe('12');
+
+    spaces.next([{ id: 7, venue: 12, name: 'Main room', lifecycle_state: 'ACTIVE', is_active: true }]);
+    fixture.detectChanges();
+
+    expect(component.venueId()).toBe(12);
+    expect(component.spaceId()).toBe(7);
+    expect(spaceSelect.value).toBe('7');
+    expect(component.selectedVenueSummary()).toContain('1 Market Street');
+  });
+
+  it('normalizes persisted string identifiers before binding the selectors', () => {
+    fixture.componentRef.setInput('value', {
+      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+      location_name: '', location_details: {}, online_platform: '', online_join_url: '', online_access_instructions: '',
+    });
+    fixture.detectChanges();
+    component.updateVenue('12');
+    component.updateSpace('7');
+
+    expect(component.venueId()).toBe(12);
+    expect(component.spaceId()).toBe(7);
   });
 });

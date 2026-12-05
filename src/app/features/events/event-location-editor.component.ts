@@ -69,8 +69,8 @@ export class EventLocationEditorComponent {
       this.source.set(value.location_source ?? null);
       const hasPersistedLocation = Boolean(value.location_source || value.venue || value.venue_space || value.location_name.trim() || Object.keys(value.location_details || {}).length);
       this.locationType.set(value.location_source === 'REUSABLE_VENUE' || (value.location_source === null && (value.venue !== null || !hasPersistedLocation)) ? 'VENUE' : 'ONE_OFF');
-      this.venueId.set(value.venue ?? null);
-      this.spaceId.set(value.venue_space ?? null);
+      this.venueId.set(this.numberOrNull(value.venue));
+      this.spaceId.set(this.numberOrNull(value.venue_space));
       this.locationName.set(value.location_name || '');
       const details = { country_code: 'GB', ...(value.location_details || {}) } as LocationDetails;
       if (!this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) delete details.restricted_arrival_instructions;
@@ -107,7 +107,8 @@ export class EventLocationEditorComponent {
   updateOnlinePlatform(value: string): void { this.onlinePlatform.set(value); this.emit(); }
   updateOnlineUrl(value: string): void { this.onlineJoinUrl.set(value); this.emit(); }
   updateOnlineInstructions(value: string): void { this.onlineInstructions.set(value); this.emit(); }
-  selectedVenueSummary(): string { const venue = this.venues().find(item => item.id === this.venueId()); if (!venue) return 'Select a venue to inherit its address.'; return [venue.address_line_1, venue.town, venue.postcode, venue.country_code].filter(Boolean).join(', ') || 'Address details are unavailable.'; }
+  selectedVenueSummary(): string { const venue = this.venues().find(item => this.sameId(item.id, this.venueId())); if (!venue) return this.venueId() ? 'The saved venue is not available in the current catalogue.' : 'Select a venue to inherit its address.'; return [venue.address_line_1, venue.town, venue.postcode, venue.country_code].filter(Boolean).join(', ') || 'Address details are unavailable.'; }
+  hasSelectedVenueOption(): boolean { return this.venues().some(item => this.sameId(item.id, this.venueId())); }
 
   emit(): void {
     if (this.disabled() || this.loading()) return;
@@ -122,5 +123,6 @@ export class EventLocationEditorComponent {
 
   markTouched(): void { this.touched.emit(); this.emit(); }
   private isValid(value: EventLocationEditorValue): boolean { return !this.isOnline() || Boolean(value.online_join_url || value.online_access_instructions); }
-  private numberOrNull(value: string): number | null { const parsed = Number(value); return Number.isInteger(parsed) && parsed > 0 ? parsed : null; }
+  private sameId(left: number | string | null | undefined, right: number | string | null | undefined): boolean { return left != null && right != null && String(left) === String(right); }
+  private numberOrNull(value: string | number | null | undefined): number | null { if (value === null || value === undefined || value === '') return null; const parsed = Number(value); return Number.isInteger(parsed) && parsed > 0 ? parsed : null; }
 }

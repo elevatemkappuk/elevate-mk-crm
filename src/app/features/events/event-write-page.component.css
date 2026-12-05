@@ -10,7 +10,6 @@
 .event-write-page--drawer .editor-layout--drawer { display: block; }
 .event-write-page--drawer .editor-sidebar,
 .event-write-page .editor-main app-crm-section-card:has(#event-format) { display: none; }
-.event-write-page > app-event-location-editor { display: none; }
 .event-write-page--drawer .editor-main app-crm-section-card:has(#event-short-description) .crm-field:has(#event-short-description),
 .event-write-page--drawer .editor-main app-crm-section-card:has(#event-short-description) .crm-field:has(#event-description),
 .event-write-page--drawer .editor-main app-crm-section-card:has(#event-end) .crm-field:has(#event-end) { display: none; }
