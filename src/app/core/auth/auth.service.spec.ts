@@ -65,11 +65,17 @@ describe('AuthService', () => {
     expect(accessRequest.request.withCredentials).toBe(true);
     accessRequest.flush({ capability_codes: [], policy_version: 2 });
 
+    expect(authService.csrfReady()).toBe(false);
+    const csrfRequest = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+    expect(csrfRequest.request.method).toBe('GET');
+    csrfRequest.flush({ detail: 'CSRF cookie set.', csrf_token: 'restored-session-token' });
+
     await initializePromise;
 
     expect(authService.authInitialized()).toBe(true);
     expect(authService.isAuthenticated()).toBe(true);
     expect(authService.currentUser()).toEqual(staffUser);
+    expect(authService.csrfReady()).toBe(true);
   });
 
   it('treats a 401 me response as unauthenticated', async () => {
@@ -83,6 +89,40 @@ describe('AuthService', () => {
     expect(authService.authInitialized()).toBe(true);
     expect(authService.isAuthenticated()).toBe(false);
     expect(authService.currentUser()).toBeNull();
+    httpTesting.expectNone(`${apiBaseUrl}/auth/csrf/`);
+  });
+
+  it('keeps restored read access available when startup CSRF bootstrap fails', async () => {
+    const initializePromise = authService.initialize();
+    httpTesting.expectOne(`${apiBaseUrl}/auth/me/`).flush(staffUser);
+    httpTesting.expectOne(`${apiBaseUrl}/staff/access/me/`).flush({ capability_codes: [], policy_version: 2 });
+    httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`).flush({}, { status: 503, statusText: 'Unavailable' });
+
+    await initializePromise;
+
+    expect(authService.authInitialized()).toBe(true);
+    expect(authService.currentUser()).toEqual(staffUser);
+    expect(authService.csrfReady()).toBe(false);
+  });
+
+  it('shares one in-flight CSRF bootstrap and rejects empty bootstrap tokens', () => {
+    const first: string[] = [];
+    const second: string[] = [];
+    authService.bootstrapCsrf().subscribe(({ csrf_token }) => first.push(csrf_token));
+    authService.bootstrapCsrf().subscribe(({ csrf_token }) => second.push(csrf_token));
+
+    const requests = httpTesting.match(`${apiBaseUrl}/auth/csrf/`);
+    expect(requests).toHaveLength(1);
+    requests[0].flush({ detail: 'CSRF cookie set.', csrf_token: 'shared-token' });
+    expect(first).toEqual(['shared-token']);
+    expect(second).toEqual(['shared-token']);
+    expect(authService.csrfReady()).toBe(true);
+
+    let bootstrapError: unknown;
+    authService.refreshCsrfToken().subscribe({ error: error => bootstrapError = error });
+    httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`).flush({ detail: 'CSRF cookie set.', csrf_token: '  ' });
+    expect(bootstrapError).toBeInstanceOf(Error);
+    expect(authService.csrfReady()).toBe(false);
   });
 
   it('bootstraps CSRF then logs in with normalized email and current CSRF header', () => {
@@ -204,8 +244,92 @@ describe('AuthService', () => {
     request.flush({});
 
     expect(authService.currentUser()).toBeNull();
+    expect(authService.csrfReady()).toBe(false);
     expect(localStorageSpy).not.toHaveBeenCalled();
     expect(sessionStorageSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not clear client auth state until the logout observable is subscribed', () => {
+    authService.setCurrentUserForTest(staffUser);
+
+    const logout = authService.logout();
+
+    expect(authService.currentUser()).toEqual(staffUser);
+    logout.subscribe({ error: () => undefined });
+    expect(authService.currentUser()).toBeNull();
+
+    const csrfRequest = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+    csrfRequest.flush({ detail: 'CSRF cookie set.', csrf_token: 'logout-token' });
+    const request = httpTesting.expectOne(`${apiBaseUrl}/auth/logout/`);
+    expect(request.request.headers.get('X-CSRFToken')).toBe('logout-token');
+    request.flush({});
+  });
+
+  it('does not let an obsolete bootstrap overwrite the token established by logout', () => {
+    authService.setCurrentUserForTest(staffUser);
+    authService.bootstrapCsrf().subscribe({ error: () => undefined });
+    const obsolete = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+
+    authService.logout().subscribe({ error: () => undefined });
+    const current = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+    current.flush({ detail: 'CSRF cookie set.', csrf_token: 'logout-current-token' });
+    const logoutRequest = httpTesting.expectOne(`${apiBaseUrl}/auth/logout/`);
+    expect(logoutRequest.request.headers.get('X-CSRFToken')).toBe('logout-current-token');
+    logoutRequest.flush({});
+
+    obsolete.flush({ detail: 'CSRF cookie set.', csrf_token: 'obsolete-token' });
+    let tokenAfterObsoleteResponse: string | undefined;
+    authService.ensureCsrfToken().subscribe(token => tokenAfterObsoleteResponse = token);
+    expect(tokenAfterObsoleteResponse).toBeUndefined();
+    const followup = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+    followup.flush({ detail: 'CSRF cookie set.', csrf_token: 'post-logout-token' });
+    expect(tokenAfterObsoleteResponse).toBe('post-logout-token');
+  });
+
+  it('does not let an obsolete bootstrap overwrite a switched account token', () => {
+    authService.setAuthenticatedUser(staffUser);
+    authService.bootstrapCsrf().subscribe({ error: () => undefined });
+    const obsoleteRequest = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+
+    authService.setAuthenticatedUser({ ...staffUser, id: staffUser.id + 1 });
+    let tokenAfterSwitch: string | undefined;
+    authService.ensureCsrfToken().subscribe(token => tokenAfterSwitch = token);
+    const currentRequest = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+    currentRequest.flush({ detail: 'CSRF cookie set.', csrf_token: 'switched-account-token' });
+    obsoleteRequest.flush({ detail: 'CSRF cookie set.', csrf_token: 'obsolete-account-token' });
+
+    expect(tokenAfterSwitch).toBe('switched-account-token');
+    let subsequentToken: string | undefined;
+    authService.ensureCsrfToken().subscribe(token => subsequentToken = token);
+    expect(subsequentToken).toBe('switched-account-token');
+  });
+
+  it('keeps CSRF tokens isolated to their AuthService injector', () => {
+    authService.bootstrapCsrf().subscribe();
+    httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`).flush({ detail: 'CSRF cookie set.', csrf_token: 'first-injector-token' });
+    httpTesting.verify();
+
+    TestBed.resetTestingModule();
+    mockDocument = { cookie: '' } as Document;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([apiCredentialsInterceptor, csrfHeaderInterceptor])),
+        provideHttpClientTesting(),
+        { provide: API_CONFIG, useValue: { apiBaseUrl } },
+        { provide: DOCUMENT, useValue: mockDocument },
+      ],
+    });
+    authService = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpClient);
+    httpTesting = TestBed.inject(HttpTestingController);
+
+    http.post(`${apiBaseUrl}/staff/write/`, {}).subscribe();
+    const bootstrap = httpTesting.expectOne(`${apiBaseUrl}/auth/csrf/`);
+    bootstrap.flush({ detail: 'CSRF cookie set.', csrf_token: 'second-injector-token' });
+    const request = httpTesting.expectOne(`${apiBaseUrl}/staff/write/`);
+    expect(request.request.headers.get('X-CSRFToken')).toBe('second-injector-token');
+    expect(request.request.headers.get('X-CSRFToken')).not.toBe('first-injector-token');
+    request.flush({});
   });
 
   it('adds withCredentials only for configured API requests', () => {

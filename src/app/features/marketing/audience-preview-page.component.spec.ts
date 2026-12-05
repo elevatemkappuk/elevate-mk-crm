@@ -26,6 +26,7 @@ describe('AudiencePreviewPageComponent', () => {
   const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
 
   beforeEach(() => {
+    document.cookie = 'csrftoken=spec-csrf-token; path=/';
     const contactAllowed = signal(true);
     contactRead = vi.fn(() => contactAllowed());
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn(function(this: HTMLDialogElement) { this.open = true; }) });
@@ -51,7 +52,13 @@ describe('AudiencePreviewPageComponent', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    try {
+      httpTesting.verify();
+    } finally {
+      document.cookie = 'csrftoken=; Max-Age=0; path=/';
+    }
+  });
 
   afterAll(() => {
     for (const [key, descriptor] of [['showModal', showModal], ['close', close]] as const) {

@@ -61,6 +61,7 @@ class MockAuthService {
   readonly currentUser = signal<AuthenticatedUser | null>(managerUser).asReadonly();
   readonly hasPrivacyAuditRead = signal(false).asReadonly();
   readonly hasLegalHoldAdministration = () => false;
+  ensureCsrfToken() { return of('spec-csrf-token'); }
 }
 
 class MockStaffAccessService {

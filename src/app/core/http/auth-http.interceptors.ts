@@ -1,26 +1,24 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { of, throwError } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 
 import { AuthService } from '../auth/auth.service';
 import { API_CONFIG } from './api-config';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-let csrfToken: string | null = null;
-
-export function setCsrfToken(token: string | null): void {
-  csrfToken = token;
-}
-
-export function clearCsrfToken(): void {
-  csrfToken = null;
-}
 
 function isApiRequest(url: string, apiBaseUrl: string): boolean {
-  return url.startsWith(apiBaseUrl);
+  try {
+    const base = new URL(apiBaseUrl);
+    const request = new URL(url, base);
+    const basePath = base.pathname.replace(/\/+$/, '') || '/';
+    return request.origin === base.origin
+      && (basePath === '/' || request.pathname === basePath || request.pathname.startsWith(`${basePath}/`));
+  } catch {
+    return false;
+  }
 }
 
 function isPublicAuthenticationRequest(url: string, apiBaseUrl: string): boolean {
@@ -28,7 +26,15 @@ function isPublicAuthenticationRequest(url: string, apiBaseUrl: string): boolean
     return true;
   }
 
-  const path = url.slice(apiBaseUrl.length);
+  let path: string;
+  try {
+    const base = new URL(apiBaseUrl);
+    const request = new URL(url, base);
+    const basePath = base.pathname.replace(/\/+$/, '');
+    path = request.pathname.slice(basePath.length) || '/';
+  } catch {
+    return false;
+  }
   return [
     '/auth/csrf/',
     '/auth/login/',
@@ -49,17 +55,10 @@ function isExpiredSessionResponse(error: HttpErrorResponse): boolean {
   return (error.error as Record<string, unknown>)['code'] === 'session_expired';
 }
 
-function readCookie(document: Document, name: string): string | null {
-  const value = document.cookie
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-
-  if (!value) {
-    return null;
-  }
-
-  return decodeURIComponent(value.slice(name.length + 1));
+function isCsrfRejection(error: HttpErrorResponse): boolean {
+  if (error.status !== 403 || !error.error || typeof error.error !== 'object') return false;
+  const detail = (error.error as Record<string, unknown>)['detail'];
+  return typeof detail === 'string' && detail.startsWith('CSRF Failed:');
 }
 
 export const apiCredentialsInterceptor: HttpInterceptorFn = (request, next) => {
@@ -79,16 +78,19 @@ export const csrfHeaderInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request);
   }
 
-  const document = inject(DOCUMENT);
-  const token = csrfToken ?? readCookie(document, 'csrftoken');
+  const auth = inject(AuthService);
+  const dispatch = (token: string) => next(request.clone({ headers: request.headers.set('X-CSRFToken', token) }));
+  const response$ = auth.ensureCsrfToken().pipe(switchMap(dispatch));
 
-  if (!token || request.headers.has('X-CSRFToken')) {
-    return next(request);
-  }
+  return response$.pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (!isCsrfRejection(error)) return throwError(() => error);
 
-  return next(
-    request.clone({
-      headers: request.headers.set('X-CSRFToken', token),
+      // Refresh for a later, explicit caller retry. Never replay a state-changing request here.
+      return auth.refreshCsrfToken().pipe(
+        catchError(() => of(null)),
+        switchMap(() => throwError(() => error)),
+      );
     }),
   );
 };
