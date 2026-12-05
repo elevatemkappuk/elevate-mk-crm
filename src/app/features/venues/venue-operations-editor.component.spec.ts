@@ -4,7 +4,6 @@ import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { CatalogueService } from '../../core/catalogue/catalogue.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
-import { ProtectedMediaService } from '../../core/media/protected-media.service';
 import { VenueService } from '../../core/venues/venue.service';
 import { ToastService } from '../../shared/ui/toast.service';
 import { VenueOperationsEditorComponent } from './venue-operations-editor.component';
@@ -20,9 +19,8 @@ describe('VenueOperationsEditorComponent', () => {
       imports: [VenueOperationsEditorComponent],
       providers: [
         { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => true } },
-        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), photoAccessUrl: () => '/api/v1/venues/7/photos/1/access/', photoPreviewUrl: () => '/api/v1/venues/7/photos/1/preview/', bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
+        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), photoPreviewUrl: () => '/api/v1/venues/7/photos/1/preview/', spacePhotoPreviewUrl: () => '/api/v1/venues/7/spaces/4/photos/1/preview/', bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
         { provide: CatalogueService, useValue: { categories: () => of([]), facilities: () => of([]), layouts: () => of([]) } },
-        { provide: ProtectedMediaService, useValue: { load$: () => of(new ArrayBuffer(0)) } },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map(), queryParamMap: new Map(), data: {} } } },
       ],
@@ -139,23 +137,25 @@ describe('VenueOperationsEditorComponent', () => {
     expect(fixture.componentInstance.displayConfirmMessage()).toContain('remove “Entrance” from this venue?');
   });
 
-  it('retains an unchanged cover object URL when a refreshed collection adds gallery media', () => {
+  it('uses the authenticated preview endpoint directly for cover and gallery photos', () => {
     const instance = fixture.componentInstance as any;
     const cover = { id: 1, is_cover: true, is_active: true, mime_type: 'image/jpeg' } as any;
     const gallery = { id: 2, is_cover: false, is_active: true, mime_type: 'image/jpeg' } as any;
-    instance.photoSources.set({ 'venue:1': 'blob:cover' });
     instance.applyPhotoCollection([cover, gallery]);
 
-    expect(instance.photoSources()['venue:1']).toBe('blob:cover');
+    expect(instance.securePreview(cover)).toBe('/api/v1/venues/7/photos/1/preview/');
+    expect(instance.securePreview(gallery)).toBe('/api/v1/venues/7/photos/1/preview/');
   });
 
-  it('clears a failed preview into a retryable empty state rather than retaining a broken URL', () => {
+  it('shows a retry state for a failed native preview and retries through a fresh request URL', () => {
     const instance = fixture.componentInstance as any;
     const cover = { id: 1, is_cover: true, is_active: true, mime_type: 'image/jpeg' } as any;
-    instance.photoSources.set({ 'venue:1': 'blob:cover' });
-    instance.invalidatePhotoPreview(cover);
+    instance.applyPhotoCollection([cover]);
+    instance.markPhotoPreviewFailed(cover);
 
-    expect(instance.securePreview(cover)).toBe('');
-    expect(instance.photoSources()['venue:1']).toBeUndefined();
+    expect(instance.photoPreviewFailed(cover)).toBe(true);
+    instance.retryPhoto(cover);
+    expect(instance.securePreview(cover)).toBe('/api/v1/venues/7/photos/1/preview/?preview_attempt=1');
+    expect(instance.photoPreviewFailed(cover)).toBe(false);
   });
 });
