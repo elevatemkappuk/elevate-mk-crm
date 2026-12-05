@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { EventMedia } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
@@ -38,8 +38,19 @@ function createMediaServiceHarness() {
   return {
     retrievalSignal: () => retrievalSignal,
     service: {
+      get: () => of({ id: 5 } as never),
+      list: () => of([]),
+      listSeries: () => of({ count: 0, next: null, previous: null, results: [] }),
+      recurrencePreview: () => of([]),
+      listMedia: () => of([]),
+      listSchedules: () => of([]),
+      listSeriesMedia: () => of([]),
+      locationNavigation: () => of({ available: false, url: null, source: 'none' }),
+      locationFreshness: () => of({} as never),
       mediaPreviewData: (_id: number, _mediaId: number, signal: AbortSignal) => retrieval(signal),
       seriesMediaPreviewData: (_id: number, _mediaId: number, signal: AbortSignal) => retrieval(signal),
+        listCategories: () => of([]),
+        listTags: () => of([]),
     },
   };
 }

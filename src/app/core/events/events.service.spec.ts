@@ -33,6 +33,66 @@ describe('EventsService', () => {
     expect(receivedId).toBe(2);
   });
 
+  it('uses the verified taxonomy collection routes for active lookup and creation', () => {
+    service.listCategories().subscribe();
+    const categories = http.expectOne(`${apiBaseUrl}/event-categories/`);
+    expect(categories.request.method).toBe('GET');
+    categories.flush([]);
+
+    service.createTag({ name: 'Community', slug: 'community' }).subscribe();
+    const tags = http.expectOne(`${apiBaseUrl}/event-tags/`);
+    expect(tags.request.method).toBe('POST');
+    expect(tags.request.body).toEqual({ name: 'Community', slug: 'community' });
+    tags.flush({ id: 4, name: 'Community', slug: 'community', is_active: true });
+  });
+
+  it('uses separate detail, impact, lifecycle and activity routes for tags', () => {
+    service.getTag(4).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/event-tags/4/`).request.method).toBe('GET');
+    service.tagImpact(4).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/event-tags/4/impact/`).request.method).toBe('GET');
+    service.tagActivity(4).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/event-tags/4/activity/`).request.method).toBe('GET');
+    service.tagLifecycle(4, 'deactivate', { reason: 'Retired', confirm: true, expected_updated_at: '2030-01-01T00:00:00Z', impact_token: 'token' }).subscribe();
+    const lifecycle = http.expectOne(`${apiBaseUrl}/event-tags/4/lifecycle/`);
+    expect(lifecycle.request.method).toBe('POST');
+    expect(lifecycle.request.body.action).toBe('deactivate');
+  });
+
+  it('omits empty classification selections and serializes selected IDs as comma-separated values', () => {
+    service.list({
+      q: '', status: '', publication_status: '', format: '', visibility: '', category: null,
+      categories: [], tags: [], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25,
+    }).subscribe();
+    const empty = http.expectOne(request => request.url === `${apiBaseUrl}/events/`);
+    expect(empty.request.params.has('categories')).toBe(false);
+    expect(empty.request.params.has('tags')).toBe(false);
+    empty.flush({ count: 0, next: null, previous: null, results: [] });
+
+    service.list({
+      q: '', status: '', publication_status: '', format: '', visibility: '', category: null,
+      categories: [2, 5], tags: [7, 9], series: null, from_date: '', to_date: '', ordering: 'start_at', page: 2, page_size: 25,
+    }).subscribe();
+    const selected = http.expectOne(request => request.url === `${apiBaseUrl}/events/`);
+    expect(selected.request.params.get('categories')).toBe('2,5');
+    expect(selected.request.params.get('tags')).toBe('7,9');
+    expect(selected.request.params.get('page')).toBe('2');
+    selected.flush({ count: 0, next: null, previous: null, results: [] });
+  });
+
+  it('uses the same omission and serialization rules for Event Series classifications', () => {
+    service.listSeries({ categories: [], tags: [] }).subscribe();
+    const empty = http.expectOne(`${apiBaseUrl}/event-series/`);
+    expect(empty.request.params.keys()).toEqual([]);
+    empty.flush([]);
+
+    service.listSeries({ categories: [3, 4], tags: [8] }).subscribe();
+    const selected = http.expectOne(request => request.url === `${apiBaseUrl}/event-series/`);
+    expect(selected.request.params.get('categories')).toBe('3,4');
+    expect(selected.request.params.get('tags')).toBe('8');
+    selected.flush([]);
+  });
+
   it('authorizes event PDF retrieval through HttpClient before fetching the exact local stream', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array([37, 80, 68, 70])));
     vi.stubGlobal('fetch', fetch);

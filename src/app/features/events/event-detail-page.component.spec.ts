@@ -20,6 +20,8 @@ describe('EventDetailPageComponent', () => {
     addMedia: ReturnType<typeof vi.fn<EventsService['addMedia']>>;
     updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
     mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
+    locationNavigation: ReturnType<typeof vi.fn<EventsService['locationNavigation']>>;
+    locationFreshness: ReturnType<typeof vi.fn<EventsService['locationFreshness']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let routeTab: string | null;
@@ -40,6 +42,8 @@ describe('EventDetailPageComponent', () => {
       addMedia: vi.fn<EventsService['addMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
       updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
       mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
+      locationNavigation: vi.fn<EventsService['locationNavigation']>(() => of({ available: false, url: null, source: 'none' })),
+      locationFreshness: vi.fn<EventsService['locationFreshness']>(() => of({ record_id: 5, eligible: false, changed: false, general_changed: false, restricted_changed: null })),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({

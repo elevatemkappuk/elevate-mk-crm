@@ -18,7 +18,7 @@ import { CommunityGrowthComponent } from './community-growth.component';
   selector: 'app-dashboard-page',
   imports: [RouterLink, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, AddPersonDrawerComponent, MembershipFormUploadComponent, CommunityGrowthComponent],
   template: `
-    <section class="dashboard crm-page">
+    <section class="dashboard crm-page crm-page--workspace">
       <header class="crm-page-heading"><h1 class="crm-page-heading__title">Dashboard</h1></header>
       @if (loading()) {
         <div class="loading" aria-busy="true"><app-state-message title="Loading Dashboard" message="Retrieving your CRM overview." /><div class="overview skeleton" aria-hidden="true">@for (card of overview; track card.key) { <div></div> }</div><div class="panels skeleton" aria-hidden="true"><div></div><div></div></div></div>

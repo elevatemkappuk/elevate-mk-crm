@@ -83,8 +83,8 @@
               </thead>
               <tbody>
                 @for (person of peopleResponse()!.results; track person.id) {
-                  <tr class="person-row" (click)="openPersonRow($event, person)">
-                    <td data-label="Name"><span class="staff-row-select"><span class="avatar staff-avatar" aria-hidden="true">{{ initials(person) }}</span><a [routerLink]="['/people', person.id]" class="row-link" (keydown)="activatePersonLink($event, person)">{{ fullName(person) }}</a></span></td>
+                  <tr class="person-row" [crmClickableRow]="['/people', person.id]" [attr.aria-label]="'Open ' + fullName(person)">
+                    <td data-label="Name"><span class="staff-row-select"><span class="avatar staff-avatar" aria-hidden="true">{{ initials(person) }}</span><a [routerLink]="['/people', person.id]" class="row-link">{{ fullName(person) }}</a></span></td>
                     <td data-label="Email">{{ person.primary_email || '-' }}</td>
                     <td data-label="Mobile">{{ person.mobile || '-' }}</td>
                     <td data-label="Job title">{{ person.job_title?.trim() || '-' }}</td>

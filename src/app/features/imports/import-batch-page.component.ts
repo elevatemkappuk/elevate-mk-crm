@@ -22,7 +22,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
   imports: [DatePipe, RouterLink, ConfirmationDialogComponent, StateMessageComponent, StatusBadgeComponent],
   template: `
     <section class="page">
-      <a routerLink="/imports">Back to Historical Imports</a>
+      <a class="back-link" routerLink="/imports">Back to Historical Imports</a>
       @if (batchLoading()) {
         <app-state-message title="Loading historical import" message="Retrieving import summary." />
       } @else if (batchError()) {

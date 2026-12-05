@@ -1,0 +1,44 @@
+<section class="classification-editor" aria-labelledby="classification-editor-title">
+  <h2 id="classification-editor-title" class="visually-hidden">Event classification</h2>
+  <div class="classification-field">
+    <label class="crm-label" for="event-classification-category">Category</label>
+    <div class="classification-control">
+      <select id="event-classification-category" class="crm-control" [disabled]="disabled()" [value]="selectedCategory() ?? ''" (change)="selectCategory($any($event.target).value)">
+        <option value="">No category</option>
+        @for (category of categories(); track category.id) {
+          <option [value]="category.id" [disabled]="!category.is_active && selectedCategory() !== category.id">{{ category.name }}{{ category.is_active ? '' : ' (inactive)' }}</option>
+        }
+      </select>
+      @if (canCreateCategory() && !disabled()) {
+        <button class="crm-button crm-button--quiet inline-create-button" type="button" (click)="beginCreation('category')">Create category</button>
+      }
+    </div>
+  </div>
+
+  <fieldset class="classification-field tag-field">
+    <legend class="crm-label">Tags</legend>
+    @if (selectedTagNames().length) { <div class="selected-tags" aria-label="Selected tags">@for (tag of selectedTagNames(); track tag.id) { <span class="tag-chip">{{ tag.name }}<button type="button" [disabled]="disabled()" [attr.aria-label]="'Remove ' + tag.name" (click)="removeTag(tag.id)">×</button></span> }</div> }
+    @if (tags().length) {
+      <label class="visually-hidden" for="event-classification-tag-search">Search tags</label><input class="crm-control" id="event-classification-tag-search" type="search" placeholder="Search tags" [value]="tagSearch()" (input)="tagSearch.set($any($event.target).value)" [disabled]="disabled()" />
+      <div class="tag-options" role="group" aria-label="Matching tags">
+        @for (tag of filteredTags(); track tag.id) {
+          <label class="tag-option"><input type="checkbox" [checked]="tagSelected(tag.id)" [disabled]="disabled() || (!tag.is_active && !tagSelected(tag.id))" (change)="toggleTag(tag.id)" /><span>{{ tag.name }}{{ tag.is_active ? '' : ' (inactive)' }}</span></label>
+        } @empty { <p class="crm-help">No tags match your search.</p> }
+      </div>
+    } @else { <p class="crm-help">No active tags are available.</p> }
+    @if (canCreateTag() && !disabled()) {
+      <button class="crm-button crm-button--quiet inline-create-button" type="button" (click)="beginCreation('tag')">Create tag</button>
+    }
+  </fieldset>
+
+  @if (creationKind(); as kind) {
+    <app-crm-drawer [title]="'Add ' + kind" [description]="kind === 'category' ? 'Create a category to classify Events and Event Series.' : 'Create a tag to describe event topics and interests.'" [busy]="creationBusy()" [dirty]="!!creationName().trim() || !!creationDescription().trim()" (closed)="cancelCreation()">
+      <form id="event-classification-creation-form" class="drawer-form" (submit)="$event.preventDefault(); submitCreation()" [attr.aria-busy]="creationBusy()">
+        <label class="crm-field"><span class="crm-label">{{ kind === 'category' ? 'Category' : 'Tag' }} name <span aria-hidden="true">*</span></span><input class="crm-control" [id]="'new-' + kind + '-name'" [value]="creationName()" [attr.maxlength]="kind === 'category' ? 120 : 80" [attr.aria-invalid]="submitted() && !creationName().trim()" [placeholder]="kind === 'category' ? 'e.g. Networking' : 'e.g. Leadership'" (input)="creationName.set($any($event.target).value)" required /></label>
+        <label class="crm-field"><span class="crm-label">Description <span class="optional-label">(optional)</span></span><textarea class="crm-control" id="new-classification-description" rows="4" [placeholder]="kind === 'category' ? 'Briefly describe the types of events in this category.' : 'Briefly describe the topic or interest this tag represents.'" [value]="creationDescription()" (input)="creationDescription.set($any($event.target).value)"></textarea></label>
+        @if (creationError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
+      </form>
+<footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--neutral" type="button" [disabled]="creationBusy()" (click)="cancelCreation()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-classification-creation-form" [disabled]="creationBusy()" [attr.aria-busy]="creationBusy()">{{ creationBusy() ? 'Creating...' : 'Create and select' }}</button></footer>
+    </app-crm-drawer>
+  }
+</section>

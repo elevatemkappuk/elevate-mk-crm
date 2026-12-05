@@ -2,6 +2,10 @@ export type EventStatus = 'SCHEDULED' | 'POSTPONED' | 'COMPLETED' | 'CANCELLED';
 export type EventPublicationStatus = 'UNPUBLISHED' | 'SCHEDULED' | 'PUBLISHED';
 export type EventOrdering = 'name' | '-name' | 'start_at' | '-start_at' | 'updated_at' | '-updated_at';
 export type EventPageSize = 25 | 50 | 100;
+export type LocationSource = 'ONLINE' | 'REUSABLE_VENUE' | 'ONE_OFF_STRUCTURED' | 'LEGACY_UNSTRUCTURED';
+export interface LocationDetails { display_name?: string; address_line_1?: string; address_line_2?: string; town?: string; region?: string; postcode?: string; country_code?: string; latitude?: number | null; longitude?: number | null; directions?: string; parking?: string; accessibility_information?: string; arrival_instructions?: string; restricted_arrival_instructions?: string; }
+export interface LocationFreshness { record_id: number; eligible: boolean; changed: boolean; general_changed: boolean; restricted_changed: boolean | null; }
+export interface LocationRefreshPreview { record_id: number; revision: string | null; candidate_revision: string; changed: boolean; general_changed?: boolean; restricted_changed: boolean | null; snapshot?: Record<string, unknown>; }
 
 export interface EventDirectoryQuery {
   q: string;
@@ -10,6 +14,8 @@ export interface EventDirectoryQuery {
   format: EventRecord['format'] | '';
   visibility: EventRecord['visibility'] | '';
   category: number | null;
+  categories?: number[];
+  tags?: number[];
   series: number | null;
   from_date: string;
   to_date: string;
@@ -19,6 +25,7 @@ export interface EventDirectoryQuery {
 }
 
 export interface PaginatedEvents { count: number; next: string | null; previous: string | null; results: EventRecord[]; }
+export interface PaginatedEventSeries { count: number; next: string | null; previous: string | null; results: EventSeries[]; }
 
 export interface EventRecord {
   id: number;
@@ -35,6 +42,10 @@ export interface EventRecord {
   timezone: string;
   location_name?: string;
   format: 'IN_PERSON' | 'ONLINE';
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails;
+  venue_space?: number | null;
+  venue_space_name?: string | null;
   venue_snapshot?: Record<string, unknown>;
   series_title?: string | null;
   category_name?: string | null;
@@ -66,9 +77,12 @@ export interface EventWriteRequest {
   end_at?: string | null;
   timezone: string;
   location_name?: string;
-  format: 'IN_PERSON' | 'ONLINE';
-  visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
+  format?: 'IN_PERSON' | 'ONLINE';
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails | null;
+  visibility?: 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY';
   venue?: number | null;
+  venue_space?: number | null;
   category?: number | null;
   tags?: number[];
   online_platform?: string;
@@ -85,7 +99,11 @@ export interface EventSeries {
   category: number | null;
   tags: number[];
   venue: number | null;
-  venue_snapshot: Record<string, unknown>;
+  venue_space?: number | null;
+  venue_space_name?: string | null;
+  location_source?: LocationSource | null;
+  location_details?: LocationDetails;
+  venue_snapshot?: Record<string, unknown>;
   format: 'IN_PERSON' | 'ONLINE';
   online_platform: string;
   online_join_url?: string;
@@ -103,10 +121,17 @@ export interface EventSeries {
   updated_at: string;
 }
 
-export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active'>;
+export type EventSeriesWriteRequest = Omit<EventSeries, 'id' | 'public_id' | 'created_at' | 'updated_at' | 'is_active' | 'venue_snapshot' | 'venue_space_name'>;
 
 export interface EventCategory { id: number; name: string; slug: string; description: string; is_active: boolean; }
-export interface EventTag { id: number; name: string; slug: string; is_active: boolean; }
+export interface EventTag { id: number; name: string; slug: string; description: string; is_active: boolean; }
+export interface EventCategoryCreateRequest { name: string; slug: string; description: string; }
+export interface EventTagCreateRequest { name: string; slug: string; description?: string; }
+export interface EventCategoryUpdateRequest { name?: string; slug?: string; description?: string; }
+export interface EventTagUpdateRequest { name?: string; slug?: string; description?: string; }
+export interface EventTaxonomyMutationMeta { reason?: string; confirm?: boolean; expected_updated_at?: string | null; impact_token?: string; }
+export interface EventTaxonomyImpact { taxonomy_type: 'EventCategory' | 'EventTag'; id: number; updated_at: string; impact: { event_count: number; active_event_count: number; series_count: number; active_series_count: number; impact_token: string; [key: string]: unknown }; }
+export interface EventTaxonomyActivity { id: number; action: string; occurred_at: string; actor_id: number | null; provenance_source: string | null; changes: Record<string, { changed?: boolean }>; metadata: Record<string, unknown>; }
 export interface Venue { id: number; name: string; address_line_1: string; address_line_2: string; town: string; postcode: string; country_code: string; directions: string; accessibility_information: string; is_active: boolean; }
 
 export interface RecurrenceOccurrence {

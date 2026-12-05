@@ -1,0 +1,59 @@
+<section class="crm-page crm-page--workspace page">
+  <header class="crm-page-heading">
+    <div class="crm-page-heading__copy">
+      <h1 class="crm-page-heading__title">Venues</h1>
+      <p class="crm-page-heading__description">Manage venue records, spaces and operational details.</p>
+    </div>
+    @if (canCreate()) { <button class="crm-button crm-button--brand" type="button" (click)="addOpen.set(true)">Add venue</button> }
+  </header>
+
+  <section class="filters crm-filter-panel" aria-label="Venue directory filters">
+    <label class="crm-label search-field">Search <input class="crm-control" type="search" [value]="query().q" (input)="update({ q: $any($event.target).value })" placeholder="Name, town or postcode" /></label>
+    <label class="crm-label primary-filter">Status <select class="crm-control" [value]="query().lifecycle" (change)="update({ lifecycle: $any($event.target).value })"><option value="ACTIVE,INACTIVE">Active and inactive</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="ARCHIVED">Archived</option><option value="ACTIVE,INACTIVE,ARCHIVED">All statuses</option></select></label>
+    <label class="crm-label primary-filter page-size-filter">Page size <select class="crm-control" [value]="query().page_size" (change)="update({ page_size: +$any($event.target).value })"><option [value]="25">25</option><option [value]="50">50</option><option [value]="100">100</option></select></label>
+    <button class="crm-button crm-button--secondary filters-button" type="button" aria-haspopup="dialog" [attr.aria-expanded]="advancedFiltersOpen()" (click)="advancedFiltersOpen.set(true)">Advanced filters ({{ activeFilterCount() }})</button>
+  </section>
+
+  @if (loading()) {
+    <app-state-message title="Loading venues" message="Retrieving venue records." />
+  } @else if (error()) {
+    <app-state-message tone="error" title="Venues unavailable" [message]="error()!" />
+  } @else if (!response()?.results?.length) {
+    <app-state-message title="No venues found" message="No venues match the current filters." />
+  } @else {
+    <div class="directory-results">
+      <div class="results-meta" aria-live="polite"><span>{{ countLabel() }}</span><span>Page {{ query().page }} of {{ pageCount() }}</span></div>
+      <div class="crm-table-wrap">
+        <table class="crm-table" aria-label="Venues">
+          <caption class="visually-hidden">Venues and their current status</caption>
+          <thead><tr><th scope="col">Venue</th><th scope="col">Location</th>@if (canFacilityFilter()) { <th scope="col">Capacity</th> }<th scope="col">Status</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+          <tbody>
+            @for (venue of response()!.results; track venue.id) {
+              <tr class="venue-row" [crmClickableRow]="['/venues', venue.id]" [attr.aria-label]="'Open ' + venue.name">
+                <th scope="row"><span class="venue-identity"><span class="venue-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01" /></svg></span><span class="venue-identity__copy"><a class="row-link crm-focusable" [routerLink]="['/venues', venue.id]">{{ venue.name }}</a><small>{{ venue.town }}, {{ venue.postcode }}</small></span></span></th>
+                <td>{{ venue.town }}, {{ venue.postcode }}<small>{{ countryName(venue.country_code) }}</small></td>
+                @if (canFacilityFilter()) { <td>{{ venue.maximum_capacity ?? 'Not provided' }}</td> }
+                <td><app-status-badge [label]="statusLabel(venue.lifecycle_state)" [tone]="statusTone(venue)" /></td>
+                <td class="venue-row-action"><span class="row-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9 5 7 7-7 7" /></svg></span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nav class="crm-pagination" aria-label="Venue directory pagination"><button class="crm-button crm-button--secondary" type="button" [disabled]="query().page === 1" (click)="go(query().page - 1)">Previous</button><span>Page {{ query().page }} of {{ pageCount() }}</span><button class="crm-button crm-button--secondary" type="button" [disabled]="query().page >= pageCount()" (click)="go(query().page + 1)">Next</button></nav>
+    </div>
+  }
+</section>
+
+@if (advancedFiltersOpen()) {
+  <app-crm-drawer title="Venue filters" description="Refine the Venues directory." dialogId="venue-directory-filters" (closed)="advancedFiltersOpen.set(false)">
+    <div class="filter-drawer-form">
+      @if (canFacilityFilter()) {
+        <label class="crm-label">Facility search <input class="crm-control" type="search" [value]="facilitySearch()" (input)="facilitySearch.set($any($event.target).value)" placeholder="Search facility names" /></label>
+        <label class="crm-label">Facility <select class="crm-control" [value]="query().facility" (change)="selectFacility($any($event.target).value)"><option value="">All facilities</option>@for (facility of filteredFacilities(); track facility.id) { <option [value]="facility.slug">{{ facility.name }}</option> }</select></label>
+      }
+    </div>
+    <div drawerFooter class="crm-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clearAdvancedFilters()">Clear filters</button><button class="crm-button crm-button--secondary" type="button" (click)="advancedFiltersOpen.set(false)">Done</button></div>
+  </app-crm-drawer>
+}
+@if (addOpen()) { <app-venue-write-drawer (closed)="addOpen.set(false)" (saved)="venueCreated()" /> }

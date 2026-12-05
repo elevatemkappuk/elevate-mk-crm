@@ -1,0 +1,6 @@
+<input class="crm-control" [id]="id()" [value]="readonly() ? selectedName() : (query() || selectedName())" autocomplete="country-name" [readonly]="readonly()" [attr.aria-readonly]="readonly() ? 'true' : null" [attr.aria-describedby]="readonly() ? null : id() + '-help'" [attr.list]="readonly() ? null : id() + '-options'" (input)="onInput($event)" />
+@if (!readonly()) {
+  <datalist [id]="id() + '-options'">
+    @for (country of countries; track country.code) { <option [value]="country.name">{{ country.code }}</option> }
+  </datalist>
+}

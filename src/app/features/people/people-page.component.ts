@@ -25,6 +25,7 @@ import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-ba
 import { AddPersonDrawerComponent } from './add-person-drawer.component';
 import { audienceQueryFromPeopleDirectory, serializeAudiencePreviewQuery } from '../../core/marketing/audience-preview-query';
 import { redactPersonAfterAccessLoss } from '../../core/people/person-privacy';
+import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
 
 const VALID_PAGE_SIZES: PeoplePageSize[] = [25, 50, 100];
 
@@ -34,7 +35,7 @@ interface OrderingOption {
 }
 @Component({
   selector: 'app-people-page',
-  imports: [CommonModule, RouterLink, PeopleDirectoryFiltersComponent, StatusBadgeComponent, AddPersonDrawerComponent],
+  imports: [CommonModule, RouterLink, PeopleDirectoryFiltersComponent, StatusBadgeComponent, AddPersonDrawerComponent, CrmClickableRowDirective],
   templateUrl: './people-page.component.html',
   styleUrl: './people-page.component.css',
 })
@@ -165,20 +166,6 @@ export class PeoplePageComponent {
     return `${person.first_name} ${person.last_name}`.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   }
 
-  openPersonRow(event: MouseEvent, person: PersonListItem): void {
-    const target = event.target as Element;
-    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    // Keep native link behavior and allow future child controls to own their interactions.
-    if (target.closest('a,button,input,select,textarea,label,[role="button"],[role="link"],[contenteditable],[tabindex],[data-row-interactive]')) return;
-    if (target.ownerDocument.getSelection()?.toString()) return;
-    void this.router.navigate(['/people', person.id]);
-  }
-
-  activatePersonLink(event: KeyboardEvent, person: PersonListItem): void {
-    if (!['Enter', ' '].includes(event.key) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (!event.repeat) void this.router.navigate(['/people', person.id]);
-  }
 
   goToPage(page: number): void {
     if (page < 1 || page === this.queryState().page) {

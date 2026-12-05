@@ -4,6 +4,7 @@ import { Component, input } from '@angular/core';
 export interface DetailListItem {
   label: string;
   value: string | null | undefined;
+  href?: string | null;
 }
 
 @Component({
@@ -14,7 +15,7 @@ export interface DetailListItem {
       @for (item of items(); track item.label) {
         <div class="detail-row">
           <dt>{{ item.label }}</dt>
-          <dd>{{ displayValue(item.value) }}</dd>
+          <dd>@if (item.href) { <a class="detail-link" [href]="item.href" target="_blank" rel="noopener noreferrer">{{ displayValue(item.value) }}</a> } @else { {{ displayValue(item.value) }} }</dd>
         </div>
       }
     </dl>
@@ -27,6 +28,7 @@ export interface DetailListItem {
     dt, dd { margin: 0; }
     dt { font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); color: var(--crm-text-muted); }
     dd { line-height: var(--crm-leading); color: var(--crm-text-strong); overflow-wrap: anywhere; }
+    .detail-link { color: var(--crm-action); font-weight: var(--crm-weight-medium); overflow-wrap: anywhere; }
     @media (max-width: bp.$compact) { .detail-list { grid-template-columns: 1fr; } }
   `,
 })

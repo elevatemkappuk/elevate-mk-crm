@@ -43,10 +43,9 @@ let nextDrawerId = 0;
     h2:focus-visible { outline:2px solid var(--crm-focus-ring); outline-offset:4px; }
     .close { min-width:2.75rem; min-height:2.75rem; padding:.6rem; }
     svg { width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
-    .body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:1.5rem 1.5rem 0; }
+    .body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:1.5rem 1.5rem 0; }
     .drawer-footer { margin-top:auto; flex:none; box-sizing:border-box; padding:var(--crm-space-4) var(--crm-space-6); padding-bottom:var(--crm-space-6, 1.5rem); border-top:1px solid var(--crm-border); }
     .footer-content { display:flex; justify-content:flex-end; width:100%; }
-    .footer-content > * { display:flex; align-items:center; justify-content:flex-end; gap:var(--crm-space-3); width:100%; }
     footer:empty { display:none; }
     @media(max-width:42.5rem) { dialog { width:100%; border:0; } header { padding:1.25rem; } .body { padding:1.25rem 1.25rem 0; } }
   `,

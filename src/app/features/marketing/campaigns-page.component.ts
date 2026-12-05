@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { canManagePeople } from '../../core/auth/auth-access';
@@ -11,12 +11,13 @@ import { CampaignService } from '../../core/marketing/campaign.service';
 import { Campaign, CampaignLifecycle, campaignCriteriaSummary, campaignStatusLabel, campaignStatusTone, sanitizeCampaignForContactAccessLoss } from '../../core/marketing/campaign.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
 
 type LifecycleAction = 'archive' | 'restore';
 
 @Component({
   selector: 'app-campaigns-page',
-  imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent],
+  imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, CrmClickableRowDirective],
   template: `
     <section class="page">
       <header class="heading"><div><p class="eyebrow">Marketing</p><h1>Campaigns</h1><p class="intro">Review campaigns and prepare CRM recipient snapshots.</p></div>
@@ -28,7 +29,7 @@ type LifecycleAction = 'archive' | 'restore';
       @else if (errorMessage() && !campaigns().length) { <section class="state-card state-card-error" aria-live="polite"><p role="alert">{{ errorMessage() }}</p><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button></section> }
       @else if (!campaigns().length) { <section class="state-card" aria-live="polite"><h2>{{ lifecycle() === 'archived' ? 'No archived campaigns' : 'No active campaigns' }}</h2><p>{{ lifecycle() === 'archived' ? 'Archived Campaigns will appear here for historical review.' : 'Preview an audience to create the first Campaign.' }}</p></section> }
       @else { <section class="list-card"><div class="table-wrap"><table aria-label="Campaigns"><thead><tr><th scope="col">Name</th><th scope="col">Workflow status</th><th scope="col">Lifecycle</th><th scope="col">Recipients</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead><tbody>
-        @for (campaign of campaigns(); track campaign.id) { <tr class="campaign-row" tabindex="0" [attr.aria-label]="'Open ' + campaign.name" (click)="openCampaignRow($event, campaign)" (keydown)="openCampaignRowOnKeydown($event, campaign)"><td data-label="Name"><a class="row-action row-action--primary" [routerLink]="['/marketing/campaigns', campaign.id]" [queryParams]="{ lifecycle: lifecycle() }">{{ campaign.name }}</a><small>{{ criteriaSummaryLabel(campaign) }}</small></td><td data-label="Workflow status"><app-status-badge [label]="statusLabel(campaign)" [tone]="statusTone(campaign)" /></td><td data-label="Lifecycle"><span class="lifecycle-label">{{ lifecycleLabel(campaign) }}</span></td><td data-label="Recipients">{{ recipientSummary(campaign) }}</td><td data-label="Updated">{{ campaign.updated_at | date:'mediumDate' }}</td><td data-label="Actions" class="action-cell"><div class="action-group"><a class="row-action row-action--primary" [routerLink]="['/marketing/campaigns', campaign.id]" [queryParams]="{ lifecycle: lifecycle() }">Open</a>@if (lifecycle() === 'active' && campaign.can_archive) { <button class="row-action row-action--quiet lifecycle-action" type="button" [disabled]="lifecycleSubmittingId() !== null" (click)="requestLifecycleAction(campaign, 'archive')">Archive</button> } @if (lifecycle() === 'archived' && campaign.can_restore) { <button class="row-action row-action--quiet lifecycle-action" type="button" [disabled]="lifecycleSubmittingId() !== null" (click)="requestLifecycleAction(campaign, 'restore')">Restore</button> }</div></td></tr> }
+        @for (campaign of campaigns(); track campaign.id) { <tr class="campaign-row" [crmClickableRow]="['/marketing/campaigns', campaign.id]" [crmClickableRowQueryParams]="{ lifecycle: lifecycle() }" [attr.aria-label]="'Open ' + campaign.name"><td data-label="Name"><a class="row-action row-action--primary" [routerLink]="['/marketing/campaigns', campaign.id]" [queryParams]="{ lifecycle: lifecycle() }">{{ campaign.name }}</a><small>{{ criteriaSummaryLabel(campaign) }}</small></td><td data-label="Workflow status"><app-status-badge [label]="statusLabel(campaign)" [tone]="statusTone(campaign)" /></td><td data-label="Lifecycle"><span class="lifecycle-label">{{ lifecycleLabel(campaign) }}</span></td><td data-label="Recipients">{{ recipientSummary(campaign) }}</td><td data-label="Updated">{{ campaign.updated_at | date:'mediumDate' }}</td><td data-label="Actions" class="action-cell"><div class="action-group"><a class="row-action row-action--primary" [routerLink]="['/marketing/campaigns', campaign.id]" [queryParams]="{ lifecycle: lifecycle() }">Open</a>@if (lifecycle() === 'active' && campaign.can_archive) { <button class="row-action row-action--quiet lifecycle-action" type="button" [disabled]="lifecycleSubmittingId() !== null" (click)="requestLifecycleAction(campaign, 'archive')">Archive</button> } @if (lifecycle() === 'archived' && campaign.can_restore) { <button class="row-action row-action--quiet lifecycle-action" type="button" [disabled]="lifecycleSubmittingId() !== null" (click)="requestLifecycleAction(campaign, 'restore')">Restore</button> }</div></td></tr> }
       </tbody></table></div></section> }
       @if (successMessage()) { <p class="success-message" role="status">{{ successMessage() }}</p> }
       <app-confirmation-dialog
@@ -56,7 +57,6 @@ export class CampaignsPageComponent {
   private readonly service = inject(CampaignService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly staffAccess = inject(StaffAccessService);
   private campaignRequestEpoch = 0;
@@ -156,21 +156,6 @@ export class CampaignsPageComponent {
         this.load(false);
       },
     });
-  }
-
-  openCampaignRow(event: Event, campaign: Campaign): void {
-    if ((event.target as HTMLElement).closest('a,button')) return;
-    void this.openCampaign(campaign);
-  }
-
-  openCampaignRowOnKeydown(event: KeyboardEvent, campaign: Campaign): void {
-    if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
-    event.preventDefault();
-    void this.openCampaign(campaign);
-  }
-
-  private openCampaign(campaign: Campaign): Promise<boolean> {
-    return this.router.navigate(['/marketing/campaigns', campaign.id], { queryParams: { lifecycle: this.lifecycle() } });
   }
 
   collectionCountLabel(): string { const count = this.collectionCount() ?? 0; const noun = this.lifecycle() === 'archived' ? 'archived campaign' : 'active campaign'; return `${count} ${noun}${count === 1 ? '' : 's'}`; }

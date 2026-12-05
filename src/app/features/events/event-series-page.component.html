@@ -1,15 +1,18 @@
-<section class="crm-page page">
+<section class="crm-page crm-page--workspace page">
   <header class="crm-page-heading">
     <div class="crm-page-heading__copy">
-      <p class="eyebrow">Events</p>
       <h1 class="crm-page-heading__title">Event Series</h1>
-      <p class="crm-page-heading__description">Build recurring event schedules and apply their upcoming occurrences.</p>
+      <p class="crm-page-heading__description">Create and manage recurring events.</p>
     </div>
     <div class="crm-actions">
-      <a class="crm-button crm-button--quiet back-link" routerLink="/events"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>Back to events</span></a>
-      @if (canManage()) { <a class="crm-button crm-button--brand" routerLink="/event-series/new">Create series</a> }
+      @if (canManage()) { <a class="crm-button crm-button--primary" routerLink="/event-series/new"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Create series</a> }
     </div>
   </header>
+
+  <section class="filters crm-filter-panel" aria-label="Event Series directory filters">
+    <button class="crm-button crm-button--secondary filters-button" type="button" aria-haspopup="dialog" [attr.aria-expanded]="filtersOpen()" (click)="openFilters()">Filters ({{ activeFilterCount() }})</button>
+    @if (hasActiveFilters()) { <button class="crm-button crm-button--quiet" type="button" (click)="clearFilters()">Clear filters</button> }
+  </section>
 
   @if (loading()) {
     <app-state-message title="Loading Event Series" message="Retrieving recurring schedules..." />
@@ -17,27 +20,47 @@
     <app-state-message tone="error" title="Event Series unavailable" [message]="error() || ''">
       @if (canRead()) { <button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button> }
     </app-state-message>
-  } @else if (!series().length) {
-    <app-state-message title="No Event Series yet" message="Create a series to preview and generate recurring event occurrences." />
+  } @else if (!filteredSeries().length) {
+    <app-state-message [title]="series().length ? 'No Event Series match' : 'No Event Series yet'" [message]="series().length ? 'No series match the current filters.' : 'Create a series to preview and generate recurring event occurrences.'" />
   } @else {
-    <div class="directory-summary" aria-live="polite">{{ series().length }} series</div>
-    <app-crm-section-card title="Recurring schedules">
+    <div class="directory-summary" aria-live="polite">{{ filteredSeries().length }} {{ filteredSeries().length === 1 ? 'series' : 'series' }}</div>
       <div class="crm-table-wrap">
         <table class="crm-table" aria-label="Event Series">
           <caption class="visually-hidden">Recurring event schedules</caption>
-          <thead><tr><th scope="col">Series</th><th scope="col">First occurrence</th><th scope="col">Recurrence</th><th scope="col">Generation</th></tr></thead>
+          <thead><tr><th scope="col">Series</th><th scope="col">Category</th><th scope="col">Tags</th><th scope="col">First occurrence</th><th scope="col">Recurrence</th><th scope="col">Generation</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody>
-            @for (item of series(); track item.id) {
-              <tr>
-                <th scope="row"><a class="crm-focusable" [routerLink]="['/event-series', item.id]">{{ item.title }}</a></th>
-                <td>{{ item.first_start_at | date:'medium' }}</td>
+            @for (item of filteredSeries(); track item.id) {
+              <tr class="series-row" [crmClickableRow]="['/event-series', item.id]" [attr.aria-label]="'Open ' + item.title">
+                <th scope="row"><span class="series-identity"><span class="series-identity__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16" /><path d="M8 13h3M8 17h6" /></svg></span><a class="crm-focusable" [routerLink]="['/event-series', item.id]">{{ item.title }}</a></span></th>
+                <td>{{ categoryName(item.category) }}</td>
+                <td>@if (tagNames(item).length) { <span class="tag-list">@for (tag of tagNames(item).slice(0, 2); track tag) { <span class="crm-chip">{{ tag }}</span> } @if (tagNames(item).length > 2) { <span class="tag-rest">+{{ tagNames(item).length - 2 }} more</span> } </span> } @else { <span class="muted-value">—</span> }</td>
+                <td>@if (firstOccurrence(item); as occurrence) { <span class="date-cell">{{ occurrence.date }}<small>{{ occurrence.time }}</small></span> } @else { <span class="muted-value">Not set</span> }</td>
                 <td>{{ recurrenceLabel(item) }}</td>
-                <td>{{ item.generation_mode === 'FINITE' ? (item.generation_until | date:'mediumDate') : 'Rolling horizon' }}</td>
+                <td>{{ generationLabel(item) }}</td>
+                <td><app-status-badge [label]="item.is_active ? 'Active' : 'Inactive'" [tone]="statusTone(item)" /></td>
+                <td class="series-row-action"><a class="row-chevron crm-focusable" [routerLink]="['/event-series', item.id]" [attr.aria-label]="'Open ' + item.title" title="Open series"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg></a></td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-    </app-crm-section-card>
+      @if (response(); as pageData) {
+        @if (pageData.next || pageData.previous || pageData.count > pageSize()) {
+          <nav class="directory-pagination" aria-label="Event Series pages">
+            <span class="directory-pagination__summary">Page {{ page() }} of {{ totalPages() }} · {{ pageData.count }} total</span>
+            <label class="crm-label directory-pagination__size"><span>Page size</span><select class="crm-control" [value]="pageSize()" (change)="updatePageSize($any($event.target).value)">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label>
+            <div class="directory-pagination__actions"><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasPreviousPage()" (click)="goToPage(page() - 1)">Previous</button><button class="crm-button crm-button--secondary" type="button" [disabled]="!hasNextPage()" (click)="goToPage(page() + 1)">Next</button></div>
+          </nav>
+        }
+      }
   }
 </section>
+@if (filtersOpen()) {
+  <app-crm-drawer title="Event Series filters" description="Refine the Event Series directory." dialogId="event-series-directory-filters" (closed)="filtersOpen.set(false)">
+    <div class="filter-drawer-form">
+      <div class="classification-filter"><label class="crm-label" for="series-category-search">Categories</label><input id="series-category-search" class="crm-control" type="search" placeholder="Search categories..." [value]="categorySearch()" (input)="categorySearch.set($any($event.target).value)" />@if (filteredCategories().length) { <div class="filter-options">@for (category of filteredCategories(); track category.id) { <label><input type="checkbox" [checked]="pendingCategorySelected(category.id)" (change)="togglePendingCategory(category.id)" /> {{ category.name }}</label> }</div> } @else { <p class="crm-help">No categories available.</p> }</div>
+      <div class="classification-filter"><label class="crm-label" for="series-tag-search">Tags</label><input id="series-tag-search" class="crm-control" type="search" placeholder="Search tags..." [value]="tagSearch()" (input)="tagSearch.set($any($event.target).value)" />@if (filteredTags().length) { <div class="filter-options">@for (tag of filteredTags(); track tag.id) { <label><input type="checkbox" [checked]="pendingTagSelected(tag.id)" (change)="togglePendingTag(tag.id)" /> {{ tag.name }}</label> }</div> } @else { <p class="crm-help">No tags available.</p> }</div>
+    </div>
+    <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clearClassificationFilters()">Clear classifications</button><button class="crm-button crm-button--neutral" type="button" (click)="filtersOpen.set(false)">Cancel</button><button class="crm-button crm-button--primary" type="button" (click)="applyFilters()">Apply filters</button></div>
+  </app-crm-drawer>
+}

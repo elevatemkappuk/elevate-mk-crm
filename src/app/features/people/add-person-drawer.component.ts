@@ -10,6 +10,7 @@ import { PersonWritePageComponent } from './person-write-page.component';
       [busy]="writer()?.submitting() ?? false" [dirty]="writer()?.hasUnsavedEdits() ?? false"
       [closeBlocked]="writer()?.identityOverrideConfirmationOpen() ?? false" (closed)="closed.emit()">
       <app-person-write-page [drawer]="true" (cancelled)="requestClose()" (saved)="closed.emit()" />
+      <div drawerFooter class="crm-actions"><button class="crm-form-button crm-form-button--secondary" type="button" [disabled]="writer()?.submitting()" (click)="requestClose()">Cancel</button><button class="crm-form-button crm-form-button--primary" type="submit" form="person-editor-drawer" [disabled]="writer()?.submitting()" [attr.aria-busy]="writer()?.submitting()">{{ writer()?.submitting() ? 'Saving...' : 'Add person' }}</button></div>
     </app-crm-drawer>
   `,
 })

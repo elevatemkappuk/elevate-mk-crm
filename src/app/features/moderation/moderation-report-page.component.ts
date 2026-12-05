@@ -16,7 +16,7 @@ type ReviewAction = 'dismiss' | 'remove' | 'restore';
   imports: [CommonModule, DatePipe, RouterLink, ConfirmationDialogComponent],
   template: `
     <section class="page">
-      <a class="back-link" routerLink="/moderation">← Back to Moderation</a>
+      <a class="back-link" routerLink="/moderation">Back to Moderation</a>
       @if (loading()) { <section class="state-card" aria-live="polite"><p>Loading report...</p></section> }
       @else if (errorMessage() && !report()) { <section class="state-card state-card-error"><p role="alert">{{ errorMessage() }}</p><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button></section> }
       @else if (report(); as current) {

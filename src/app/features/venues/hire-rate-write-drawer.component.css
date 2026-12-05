@@ -1,0 +1,5 @@
+:host { display: block; }
+.drawer-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); padding-bottom: var(--crm-space-4); }
+.crm-field--full { grid-column: 1 / -1; }
+.optional-label { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-normal); }
+@media (max-width: 34rem) { .drawer-form { grid-template-columns: 1fr; } .crm-field--full { grid-column: auto; } }

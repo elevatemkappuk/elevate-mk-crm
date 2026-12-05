@@ -116,6 +116,113 @@ when the action meaning requires it and the exception is documented near the
 feature. Larger inconsistencies or redesign needs should be recorded for
 stakeholder review rather than addressed through local styling shortcuts.
 
+## CRM-wide partial-update and protected-field standard
+
+This is the default development standard for every CRM create/edit workflow that
+uses a partial update or sends an update-like payload. The API remains the
+authoritative owner of authorization, validation, lifecycle, concurrency and
+data preservation; client-side omission and field filtering are safety measures,
+not an alternative permission system.
+
+### Payload construction
+
+- Treat `PATCH` as a partial contract: an omitted field is unchanged unless the
+  API contract explicitly defines another meaning. Do not send a complete form
+  object, response DTO, or spread of unknown properties as an update payload.
+- Build each request from an explicit allowlist of fields writable by that
+  workflow. Keep identifiers, timestamps, audit metadata, derived projections,
+  lifecycle-managed values, snapshots, storage/provider values and other
+  server-managed fields out of client writes.
+- Preserve the distinction between omission and explicit clearing. Omit an
+  optional field when the user has not changed it and omission preserves the
+  existing value; send `null`, an empty string, an empty collection or another
+  clear value only when the API contract and UI action explicitly mean clear.
+- Do not round-trip protected or unavailable response fields merely because they
+  were present in a loaded record. Unknown, legacy and response-only fields must
+  remain excluded from the next write.
+
+### Capability and privacy boundaries
+
+- Construct capability-sensitive fields only when the current effective
+  capability permits the operation. On capability loss, remove protected draft
+  state, stop or invalidate protected reads, and ignore late responses that no
+  longer satisfy the current capability state.
+- A hidden or omitted field is not authorization. The API must reject an
+  unauthorized write and apply its own preservation/clearing rules. The CRM
+  must present the authoritative `401`, `403`, `404` or `409` outcome without
+  retrying through a weaker path or silently changing the requested operation.
+- For protected values that may be omitted by a less-privileged partial update,
+  document the backend preservation rule near the feature. A privileged clear
+  must be an explicit, authorized action rather than an incidental consequence
+  of a form reload or unrelated edit.
+
+### Submission and response handling
+
+- Prevent duplicate submissions, keep the authoritative request pending state,
+  and apply confirmation, reason, expected-version/revision or impact-token
+  requirements where the API contract requires them.
+- On success, treat the returned resource or an authoritative refresh as the
+  source of truth. Do not infer server-generated fields locally or report
+  success before the response is accepted.
+- On failure, retain safe user input where appropriate, show contextual
+  validation/authorization feedback, and avoid exposing raw payloads, tokens,
+  restricted values or internal error details in toasts or logs.
+
+### Verified source conventions
+
+The current source provides these implementation references for the standard:
+
+- `src/app/core/events/events.service.ts` types Event and Event Series updates
+  as `Partial<...>` PATCH requests; `event-location-contract.ts` emits only
+  controlled location fields, omits an empty reusable-location details override,
+  and never emits `venue_snapshot`.
+- `src/app/core/venues/venue-payload.ts` uses `buildVenuePayload` and
+  `buildSpacePayload` to allowlist writable fields and omit capability-protected
+  Venue/Space fields when the relevant capability is absent.
+- `src/app/core/catalogue/catalogue.service.ts` accepts partial catalogue
+  updates and appends only the explicit mutation metadata required by the API
+  contract.
+- `docs/people-domain-frontend.md` records that Person edits are limited to
+  Person-owned fields and that backend `401`, `403`, `404` and `409` responses
+  remain authoritative.
+
+These references are source-inspected conventions, not a claim that every
+existing CRM workflow has already been migrated to this standard. New or
+materially changed workflows must document any intentional exception beside
+their feature contract and add proportionate authorization, preservation and
+failure-path coverage before being described as verified.
+
+### Coverage reconciliation and intentional exceptions
+
+The accepted Change-Aware PATCH review covered the following CRM areas:
+
+| Area | Current treatment | Status |
+| --- | --- | --- |
+| Events and Event Series | Existing partial update services and the shared location contract; location snapshots and protected projections remain server-owned. Taxonomy, publication, media, lifecycle and recovery operations use their dedicated command contracts. | Implemented / Verified by the accepted H6 evidence |
+| Venues and Spaces | `buildVenueUpdatePayload` and `buildSpaceUpdatePayload` compare against the loaded baseline, allowlist writable fields, omit capability-protected fields, and suppress no-op PATCH requests. | Implemented / Verified by the accepted CRM regression and build evidence |
+| People | `buildPersonUpdatePayload` limits edits to Person-owned fields, distinguishes unchanged values from explicit clears, and suppresses no-op PATCH requests. | Implemented / Verified by the accepted CRM regression and build evidence |
+| Staff Management | Account and invitation workflows were accounted for; invitation, role, access and lifecycle operations remain specialized governed workflows rather than generic record PATCHes. | Reviewed; command-specific contracts retained |
+| Privacy Administration | Permission, role-default, proposal and governance changes retain confirmation, reason, authorization and audit contracts; they are not converted to generic partial updates. | Reviewed; specialized domain commands retained |
+| Marketing | Campaign updates and archive/restore actions retain their existing partial-update and domain-command boundaries. | Reviewed; existing contracts retained |
+| Catalogue management | Facility, facility-category and layout-type edits use explicit partial payloads; lifecycle, impact-preview and bulk-assignment operations retain their command, revision and impact-token contracts. | Reviewed; existing contracts retained |
+
+The following workflows are intentionally not generic field PATCHes: lifecycle
+transitions, archive/restore, publication and recovery, media replacement,
+taxonomy or catalogue mutations that require impact tokens, bulk facility
+assignment, permission/governance changes, and other operations whose meaning
+depends on confirmation, reason, expected version or server-side impact. These
+commands must continue to use their dedicated endpoint contracts and must not
+be reduced to form-diff payloads. The inventory records review coverage; it
+does not claim that every legacy workflow has been migrated beyond the source
+and regression evidence listed above.
+
+Security evidence limitation: the final OWASP review found no source-level
+High, Critical or Medium vulnerability in this PATCH strategy. Events-specific
+authorization-denial and failure-audit runtime evidence remains **Unverified**
+and is tracked in `elevate-mk-api/docs/EVENTS_TESTING.md`; this is a follow-up
+evidence item, not a finding that the accepted implementation bypasses backend
+authorization or audit controls.
+
 ## Page headings
 
 The shell and feature intro/action rows repeat a heading/action arrangement.
@@ -221,3 +328,42 @@ their form-owned actions. `dialogId` optionally supplies an ID for an opener's
 `aria-controls`; `--crm-drawer-width` can refine the desktop width (Filters uses
 34rem). Filter drafts intentionally use `dirty=false`, so safe close discards
 unapplied selections without the business-form discard confirmation.
+
+## Standard create/edit drawer reference
+
+The Staff invitation drawer is the authoritative reference for CRM create and edit drawers.
+Use `CrmDrawerComponent` for the header, close behavior, focus management, backdrop, scrollable
+body, fixed footer and unsaved-change confirmation. Project footer actions through
+`[drawerFooter]` and use the shared `crm-form-button crm-form-button--secondary` and
+`crm-form-button crm-form-button--primary` classes, with Cancel immediately before the primary
+action. Form bodies use `crm-field`, `crm-label`, `crm-control`, `crm-help`, shared validation
+messages and token-based spacing. Keep drawer forms single-column unless the established
+reference pattern or content complexity requires a responsive grid; feature-specific cards and
+button styling should not be introduced for drawer-only presentation.
+
+## Directory presentation
+
+CRM directories use the Events directory as the reference pattern: a shared
+page heading, responsive filter panel, optional advanced-filter drawer, record
+count and page indicator, `crm-table-wrap`/`crm-table`, status badges and a
+single chevron navigation affordance. User-facing record state is labelled
+“Status”; backend lifecycle field names and filter parameters remain unchanged.
+Operational status and publication status remain separate concepts for Events
+and Event Series. Directory filters must use existing backend contracts and
+only load operational selectors, such as facility definitions, when the
+operator has the corresponding read capability.
+
+## Detail workspace presentation
+
+Detail workspaces may use the Event-style `workspace-tabs` pattern when a record
+has independent overview, operational, media and activity areas. Tabs must be
+keyboard-operable, expose their selected state, remain responsive on narrow
+viewports, and may persist the selected tab through the route query string. A tab
+must not be used as an authorization boundary: protected tabs and data requests
+remain capability-aware, and protected state must be cleared when access is lost.
+
+Venue and Space workspaces are the current implementation reference for this
+pattern. Venue-specific tabs include Spaces and Contacts; Space workspaces retain
+parent Venue location as inherited context and do not expose a nested Spaces or
+independent Contacts tab. Operational editors should be scoped to the selected tab
+and should reuse `CrmDrawerComponent` for future form-drawer conversions.

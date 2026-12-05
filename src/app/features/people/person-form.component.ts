@@ -27,6 +27,7 @@ export class PersonFormComponent {
   readonly submitLabel = input('Save person');
   readonly sectionTitle = input('Personal details');
   readonly showActions = input(true);
+  readonly formId = input('');
   readonly pending = input(false);
   readonly emailError = input<string | null>(null);
   readonly mobileError = input<string | null>(null);

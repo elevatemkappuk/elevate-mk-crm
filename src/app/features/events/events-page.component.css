@@ -14,6 +14,8 @@
 .results-meta { display: flex; justify-content: space-between; gap: var(--crm-space-3); margin-bottom: var(--crm-space-3); color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
 .crm-pagination { margin-top: var(--crm-space-4); }
 .event-row, .event-row:hover, .event-row:focus-within, .event-row > * { background: var(--crm-surface); }
+.event-row { cursor: pointer; }
+.event-row:focus-visible { outline: 3px solid var(--crm-focus-ring); outline-offset: -3px; }
 .event-row th[scope="row"] { min-width: 15rem; }
 .event-identity { display: flex; align-items: center; gap: var(--crm-space-3); min-width: 0; }
 .event-identity__copy { display: grid; min-width: 0; gap: var(--crm-space-1); }
