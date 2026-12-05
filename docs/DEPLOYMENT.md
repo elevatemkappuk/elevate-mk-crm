@@ -352,6 +352,33 @@ remains unverified. See
 [`protected-media.service.ts`](../src/app/core/media/protected-media.service.ts)
 and [`api-config.ts`](../src/app/core/http/api-config.ts).
 
+This exact-origin allowlist applies to JavaScript binary media retrieval,
+including PDF.js and signed S3 responses. It does not apply to Venue or Space
+photograph previews: the approved design uses native `<img>` requests to the
+authenticated API `/preview/` endpoints with `crossorigin="use-credentials"`.
+The API streams files through Django and supplies `private, no-store` and
+`no-referrer` headers. The browser sends the CRM session cookie and renders the
+image only when the API allows the exact CRM origin and returns
+`Access-Control-Allow-Credentials: true` under its existing credentialed CORS
+configuration. This is not a new API contract or an S3 bucket CORS change. See the
+[API delivery matrix](../../elevate-mk-api/docs/EVENTS.md#protected-media-delivery-matrix)
+and [CRM Events evidence](events-frontend.md#venue-and-space-operational-controls).
+
+**Venue/Space browser evidence supplied for this stage — Verified:** an
+isolated synthetic Chrome check confirmed that an allowlisted-origin image
+request across localhost ports carried the HttpOnly session cookie and
+rendered. An unlisted synthetic origin produced `naturalWidth` 0 and no image
+render; its request may still be sent. Authenticated deployment and staging
+behavior remain **Unverified**.
+
+**Staging acceptance gate — Unverified:** the CRM is served from
+`https://elevate-mk-crm-staging.up.railway.app` and the API from
+`https://crm-api.staging.elevatemk.org`; these are cross-site origins. Verify
+the exact CRM origin in the API CORS allowlist and confirm that the API session
+cookie is sent and the image renders under current third-party-cookie policies
+in an authenticated staging browser. No storage-origin or S3 CORS change is
+part of this gate.
+
 Keep the two origin lists distinct: `MEDIA_STORAGE_ORIGINS` identifies storage
 destinations the CRM may fetch; the bucket's `AllowedOrigins` identifies the
 exact CRM browser origin allowed to read responses. The minimal local rule and

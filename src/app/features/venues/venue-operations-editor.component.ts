@@ -7,7 +7,6 @@ import { Observable } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { CatalogueService } from '../../core/catalogue/catalogue.service';
 import { FacilityCategory, FacilityDefinition as CatalogueFacility, LayoutType } from '../../core/catalogue/catalogue.types';
-import { ProtectedMediaService } from '../../core/media/protected-media.service';
 import { VenueService } from '../../core/venues/venue.service';
 import { FacilityDefinition, LifecycleState, VenueContact, VenueFacility, VenueHireRate, VenueLayoutCapacity, VenuePhoto, VenueSpaceFacility, VenueSpaceHireRate, VenueSpaceLayoutCapacity } from '../../core/venues/venue.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -50,7 +49,6 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly access = inject(StaffAccessService);
   private readonly service = inject(VenueService);
   private readonly catalogue = inject(CatalogueService);
-  private readonly media = inject(ProtectedMediaService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -117,22 +115,21 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   readonly photoAltText = signal('');
   readonly confirmAction = signal<ConfirmAction | null>(null);
   readonly confirmBusy = signal(false);
-  readonly photoSources = signal<Record<string, string>>({});
+  readonly photoPreviewErrors = signal<Record<string, boolean>>({});
+  readonly photoPreviewAttempts = signal<Record<string, number>>({});
   readonly bulkFacilityIds = signal<readonly number[]>([]);
   readonly bulkFacilityImpact = signal<{ requested_count: number; existing_active_count: number; removed_assignment_count: number; new_assignment_count: number; impact_token: string } | null>(null);
   readonly bulkFacilityReason = signal('');
   readonly bulkFacilityError = signal<string | null>(null);
   readonly bulkFacilityPhase = signal<'preparing' | 'adding' | 'restoring' | null>(null);
 
-  private readonly previewControllers = new Map<string, AbortController>();
-  private previewGeneration = 0;
 
   constructor() {}
 
   ngOnInit(): void {
     effect(() => {
       const ready = this.access.status() === 'ready' && this.canOpsRead();
-      if (!ready && (this.layouts().length || this.facilities().length || this.definitions().length || this.rates().length || this.contacts().length || this.photos().length || Object.keys(this.photoSources()).length)) this.clearProtectedState();
+      if (!ready && (this.layouts().length || this.facilities().length || this.definitions().length || this.rates().length || this.contacts().length || this.photos().length || Object.keys(this.photoPreviewErrors()).length)) this.clearProtectedState();
       if (!this.access.hasCapability('EVENTS_VENUE_CONTACT_READ') && this.contacts().length) this.contacts.set([]);
       if (!this.canOpsManage()) {
         this.confirmAction.set(null);
@@ -382,21 +379,20 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   cancelConfirm(): void { if (!this.confirmBusy()) this.confirmAction.set(null); }
 
   photoKey(photo: VenuePhoto): string { return `${this.spaceId() ?? 'venue'}:${photo.id}`; }
-  securePreview(photo: VenuePhoto): string { return photo.is_active ? this.photoSources()[this.photoKey(photo)] || '' : 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22100%22%3E%3Crect width=%22160%22 height=%22100%22 fill=%22%23f1f3f5%22/%3E%3Ctext x=%2280%22 y=%2255%22 text-anchor=%22middle%22 fill=%22%236b7280%22%3ERemoved%3C/text%3E%3C/svg%3E'; }
-  retryPhoto(photo: VenuePhoto): void { this.invalidatePhotoPreview(photo); this.loadPhotoPreviews([photo]); }
+  securePreview(photo: VenuePhoto): string { if (!photo.is_active) return 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22100%22%3E%3Crect width=%22160%22 height=%22100%22 fill=%22%23f1f3f5%22/%3E%3Ctext x=%2280%22 y=%2255%22 text-anchor=%22middle%22 fill=%22%236b7280%22%3ERemoved%3C/text%3E%3C/svg%3E'; const attempt = this.photoPreviewAttempts()[this.photoKey(photo)] || 0; const endpoint = this.spaceId() === null ? this.service.photoPreviewUrl(this.venueId(), photo.id) : this.service.spacePhotoPreviewUrl(this.venueId(), this.spaceId()!, photo.id); return `${endpoint}${attempt ? `?preview_attempt=${attempt}` : ''}`; }
+  photoPreviewFailed(photo: VenuePhoto): boolean { return this.photoPreviewErrors()[this.photoKey(photo)] === true; }
+  markPhotoPreviewFailed(photo: VenuePhoto): void { if (!this.canOpsRead() || !photo.is_active || !this.photos().some(item => item.id === photo.id && item.is_active)) return; const key = this.photoKey(photo); this.photoPreviewErrors.update(values => ({ ...values, [key]: true })); }
+  retryPhoto(photo: VenuePhoto): void { if (!this.canOpsRead() || !photo.is_active || !this.photos().some(item => item.id === photo.id && item.is_active)) return; const key = this.photoKey(photo); this.photoPreviewErrors.update(values => ({ ...values, [key]: false })); this.photoPreviewAttempts.update(values => ({ ...values, [key]: (values[key] || 0) + 1 })); }
   private applyPhotoCollection(values: VenuePhoto[]): void {
-    const retainedKeys = new Set(values.filter(photo => photo.is_active).map(photo => this.photoKey(photo)));
-    Object.keys(this.photoSources()).filter(key => !retainedKeys.has(key)).forEach(key => this.removePhotoSource(key));
-    Array.from(this.previewControllers.keys()).filter(key => !retainedKeys.has(key)).forEach(key => { this.previewControllers.get(key)?.abort(); this.previewControllers.delete(key); });
+    const retainedKeys = new Set(values.map(photo => this.photoKey(photo)));
+    this.photoPreviewErrors.update(current => Object.fromEntries(Object.entries(current).filter(([key]) => retainedKeys.has(key))));
+    this.photoPreviewAttempts.update(current => Object.fromEntries(Object.entries(current).filter(([key]) => retainedKeys.has(key))));
     this.photos.set(values);
-    this.loadPhotoPreviews(values);
   }
-  loadPhotoPreviews(photos: VenuePhoto[]): void { photos.filter(photo => photo.is_active).forEach(photo => { const key = this.photoKey(photo); if (this.photoSources()[key] || this.previewControllers.has(key)) return; const controller = new AbortController(); this.previewControllers.set(key, controller); const accessUrl = this.spaceId() === null ? this.service.photoAccessUrl(this.venueId(), photo.id) : this.service.spacePhotoAccessUrl(this.venueId(), this.spaceId()!, photo.id); const previewUrl = this.spaceId() === null ? this.service.photoPreviewUrl(this.venueId(), photo.id) : this.service.spacePhotoPreviewUrl(this.venueId(), this.spaceId()!, photo.id); this.media.load$(accessUrl, previewUrl, controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: bytes => { this.previewControllers.delete(key); if (controller.signal.aborted || !this.canOpsRead()) return; const url = URL.createObjectURL(new Blob([bytes], { type: photo.mime_type || 'image/jpeg' })); this.photoSources.update(values => ({ ...values, [key]: url })); }, error: () => { this.previewControllers.delete(key); if (!controller.signal.aborted) this.message.set('One or more photograph previews could not be loaded.'); } }); }); }
-  private invalidatePhotoPreview(photo: VenuePhoto): void { const key = this.photoKey(photo); this.previewControllers.get(key)?.abort(); this.previewControllers.delete(key); this.removePhotoSource(key); }
-  private removePhotoSource(key: string): void { const url = this.photoSources()[key]; if (url) URL.revokeObjectURL(url); this.photoSources.update(values => { const next = { ...values }; delete next[key]; return next; }); }
-  private clearPhotoSources(): void { this.previewGeneration++; this.previewControllers.forEach(controller => controller.abort()); this.previewControllers.clear(); Object.values(this.photoSources()).forEach(url => URL.revokeObjectURL(url)); this.photoSources.set({}); }
+  private invalidatePhotoPreview(photo: VenuePhoto): void { const key = this.photoKey(photo); this.photoPreviewErrors.update(values => ({ ...values, [key]: false })); this.photoPreviewAttempts.update(values => ({ ...values, [key]: (values[key] || 0) + 1 })); }
+  private clearPhotoPreviewState(): void { this.photoPreviewErrors.set({}); this.photoPreviewAttempts.set({}); }
   private revokeSelectedPhotoPreview(): void { const url = this.selectedPhotoPreviewUrl(); if (url) URL.revokeObjectURL(url); this.selectedPhotoPreviewUrl.set(null); }
-  private clearProtectedState(): void { this.clearPhotoSources(); this.closePhotoDrawer(); this.layouts.set([]); this.facilities.set([]); this.catalogueFacilities.set([]); this.facilityCategories.set([]); this.layoutTypes.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); this.facilitySelectionOpen.set(false); this.contactDrawerOpen.set(false); this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityError.set(null); }
+  private clearProtectedState(): void { this.clearPhotoPreviewState(); this.closePhotoDrawer(); this.layouts.set([]); this.facilities.set([]); this.catalogueFacilities.set([]); this.facilityCategories.set([]); this.layoutTypes.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); this.facilitySelectionOpen.set(false); this.contactDrawerOpen.set(false); this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityError.set(null); }
   private mutate(request: Observable<any>, success: string, after?: () => void, requiresOpsManage = true): void { if (requiresOpsManage ? !this.canOpsManage() : !this.canContactManage()) return; this.busy.set(true); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); after?.(); this.toast.success(success); this.refresh(); }, error: () => { this.busy.set(false); this.message.set('The requested operation could not be completed.'); this.toast.error('Operation failed'); } }); }
   private validationMessage(error: { error?: unknown }): string { const body = error?.error; if (body && typeof body === 'object') { const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string'); if (values.length) return values.join(' '); } return 'The requested operation could not be completed.'; }
   ngOnDestroy(): void { this.clearProtectedState(); }
