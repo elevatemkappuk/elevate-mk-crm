@@ -58,6 +58,7 @@ export class EventWritePageComponent implements OnDestroy {
   readonly discardOpen = signal(false);
   private readonly originalCategoryId = signal<number | null | undefined>(undefined);
   private readonly originalTagIds = signal<number[] | undefined>(undefined);
+  private readonly originalLocation = signal<EventLocationEditorValue | undefined>(undefined);
   private readonly pendingNavigation = signal<'events' | 'media' | null>(null);
   private requestVersion = 0;
   private catalogueRequestVersion = 0;
@@ -125,6 +126,7 @@ export class EventWritePageComponent implements OnDestroy {
         this.requestVersion += 1;
         if (this.eventId) {
           this.event.set(null);
+          this.originalLocation.set(undefined);
           this.loading.set(false);
           this.form.reset({ name: '', short_description: '', description_html: '', start_at: '', end_at: '', timezone: 'Europe/London', location_name: '', location_source: 'REUSABLE_VENUE', location_details: '', venue_space: null, format: 'IN_PERSON', online_platform: '', online_join_url: '', online_access_instructions: '', visibility: 'PUBLIC', venue: null, category: null, tags: [] });
         }
@@ -155,6 +157,7 @@ export class EventWritePageComponent implements OnDestroy {
         this.originalCategoryId.set(event.category ?? null);
         this.originalTagIds.set([...(event.tags ?? [])]);
         const location = locationEditorValueFromRecord(event, this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ'));
+        this.originalLocation.set(location);
         this.form.patchValue({
             name: event.name,
             short_description: event.short_description,
@@ -307,6 +310,7 @@ export class EventWritePageComponent implements OnDestroy {
     operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => {
         this.event.set(event);
+        this.originalLocation.set(locationEditorValueFromRecord(event, this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')));
         if (this.eventId && this.form.dirty) this.form.markAsPristine();
         const cover = this.eventId ? null : this.createCoverFile();
         if (cover) {
@@ -374,14 +378,16 @@ export class EventWritePageComponent implements OnDestroy {
       start_at: raw.start_at,
       end_at: raw.end_at || null,
       timezone: raw.timezone.trim(),
-      location_name: location.location_name,
-      format: location.format,
-      location_source: location.location_source,
-      ...(location.location_details === undefined ? {} : { location_details: location.location_details }),
       visibility: raw.visibility,
-      venue: location.venue,
-      venue_space: location.venue_space,
     };
+    if (!this.eventId || this.locationChanged(location)) {
+      request.location_name = location.location_name;
+      request.format = location.format;
+      request.location_source = location.location_source;
+      if (location.location_details !== undefined) request.location_details = location.location_details;
+      request.venue = location.venue;
+      request.venue_space = location.venue_space;
+    }
     const originalCategoryId = this.originalCategoryId();
     const originalTagIds = this.originalTagIds();
     if (!this.eventId || originalCategoryId === undefined || raw.category !== originalCategoryId) {
@@ -393,15 +399,20 @@ export class EventWritePageComponent implements OnDestroy {
       // so the edit can still save and removes only the unsupported value.
       request.tags = raw.tags.filter(id => this.tags().some(tag => tag.id === id && tag.is_active));
     }
-    if (this.canOnlineAccess() && (location.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
+    if (this.canOnlineAccess() && this.locationChanged(location) && (location.format === 'ONLINE' || this.event()?.format === 'ONLINE')) {
       request.online_platform = location.online_platform;
       request.online_join_url = location.online_join_url;
       request.online_access_instructions = location.online_access_instructions;
     }
-    if (this.eventId && !this.canOnlineAccess() && this.event()?.format === 'ONLINE') {
-      request.format = 'ONLINE';
-    }
     return request;
+  }
+
+  private locationChanged(current: ReturnType<typeof locationWriteFields>): boolean {
+    if (!this.eventId) return true;
+    const original = this.originalLocation();
+    if (!original) return false;
+    const baseline = locationWriteFields(original, this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_MANAGE'));
+    return JSON.stringify(current) !== JSON.stringify(baseline);
   }
 
   private sameIds(left: readonly number[], right: readonly number[]): boolean {

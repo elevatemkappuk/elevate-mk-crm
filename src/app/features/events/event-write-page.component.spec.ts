@@ -147,6 +147,52 @@ describe('EventWritePageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Legacy tag');
   });
 
+  it('omits unchanged location fields from category, tag and metadata edits across location variants', () => {
+    const variants: Array<[string, Partial<EventRecord>]> = [
+      ['reusable', {
+        format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7, location_name: 'Main room',
+        location_details: { directions: 'Use the east entrance.', restricted_arrival_instructions: 'Staff entrance.' },
+      }],
+      ['one-off', {
+        format: 'IN_PERSON', location_source: 'ONE_OFF_STRUCTURED', venue: null, venue_space: null, location_name: 'Temporary hall',
+        location_details: { address_line_1: '1 Market Street', country_code: 'GB', latitude: 51.5, longitude: -0.12 },
+      }],
+      ['online', {
+        format: 'ONLINE', location_source: 'ONLINE', venue: null, venue_space: null, location_details: {},
+        online_platform: 'Teams', online_join_url: 'https://example.test/join', online_access_instructions: 'Use the event link.',
+      }],
+      ['legacy', {
+        format: 'IN_PERSON', location_source: 'LEGACY_UNSTRUCTURED', venue: null, venue_space: null, location_name: 'Historic hall',
+        location_details: { display_name: 'Historic hall' },
+      }],
+    ];
+    const locationKeys = ['location_name', 'format', 'location_source', 'location_details', 'venue', 'venue_space', 'online_platform', 'online_join_url', 'online_access_instructions'];
+
+    for (const [label, location] of variants) {
+      for (const operation of ['category', 'tag', 'metadata'] as const) {
+        service.get.mockReturnValueOnce(of({ ...eventRecord, ...location, category: 2, tags: [3] }));
+        service.listTags.mockReturnValueOnce(of([{ id: 31, name: 'Updated tag', slug: 'updated-tag', description: '', is_active: true }]));
+        fixture.destroy();
+        fixture = TestBed.createComponent(EventWritePageComponent);
+        fixture.detectChanges();
+        const page = fixture.componentInstance;
+        if (operation === 'category') page.form.controls.category.setValue(9);
+        if (operation === 'tag') page.form.controls.tags.setValue([31]);
+        if (operation === 'metadata') page.form.controls.name.setValue(`${label} metadata update`);
+        page.form.markAsDirty();
+        service.update.mockClear();
+        page.submit();
+
+        const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+        expect(payload).toBeDefined();
+        for (const key of locationKeys) expect(payload).not.toHaveProperty(key);
+        if (operation === 'category') expect(payload).toEqual(expect.objectContaining({ category: 9 }));
+        if (operation === 'tag') expect(payload).toEqual(expect.objectContaining({ tags: [31] }));
+        if (operation === 'metadata') expect(payload).toEqual(expect.objectContaining({ name: `${label} metadata update` }));
+      }
+    }
+  });
+
   it('preserves reusable location details on unrelated edits by omitting an empty override payload', () => {
     const page = fixture.componentInstance;
     page.form.markAsPristine();
@@ -207,7 +253,7 @@ describe('EventWritePageComponent', () => {
     expect(payload).not.toHaveProperty('venue_snapshot');
   });
 
-  it('rehydrates and reopens a legacy location while preserving its writable display name', () => {
+  it('rehydrates a legacy location without resubmitting unchanged location state for metadata edits', () => {
     service.get.mockReturnValueOnce(of({
       ...eventRecord,
       location_name: 'Historic community hall',
@@ -224,11 +270,12 @@ describe('EventWritePageComponent', () => {
     page.submit();
 
     const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
-    expect(payload).toEqual(expect.objectContaining({ location_name: 'Historic community hall', location_source: 'LEGACY_UNSTRUCTURED', location_details: { display_name: 'Historic community hall' }, venue: null, venue_space: null }));
+    expect(payload).toEqual(expect.objectContaining({ name: 'Reopened legacy event' }));
+    expect(payload).not.toHaveProperty('location_details');
     expect(payload).not.toHaveProperty('venue_snapshot');
   });
 
-  it('reopens a one-off location with a privacy-safe projection and preserves controlled details', () => {
+  it('rehydrates a one-off location with a privacy-safe projection without resubmitting unchanged location state', () => {
     access.hasCapability.mockImplementation((capability: string) => capability !== 'EVENTS_LOCATION_RESTRICTED_READ' && capability !== 'EVENTS_LOCATION_RESTRICTED_MANAGE');
     service.get.mockReturnValueOnce(of({
       ...eventRecord,
@@ -251,11 +298,12 @@ describe('EventWritePageComponent', () => {
     page.submit();
 
     const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
-    expect(payload).toEqual(expect.objectContaining({ format: 'IN_PERSON', location_name: 'Temporary hall', location_source: 'ONE_OFF_STRUCTURED', location_details: { display_name: 'Temporary hall', address_line_1: '1 Market Street' }, venue: null, venue_space: null }));
+    expect(payload).toEqual(expect.objectContaining({ name: 'Updated one-off event' }));
+    expect(payload).not.toHaveProperty('location_details');
     expect(payload).not.toHaveProperty('venue_snapshot');
   });
 
-  it('reopens an online location with its join fields and preserves the controlled payload shape', () => {
+  it('rehydrates an online location without resubmitting unchanged join or location fields', () => {
     service.get.mockReturnValueOnce(of({
       ...eventRecord,
       format: 'ONLINE',
@@ -274,7 +322,9 @@ describe('EventWritePageComponent', () => {
     page.submit();
 
     const payload = service.update.mock.calls.at(-1)?.[1] as Record<string, unknown>;
-    expect(payload).toEqual(expect.objectContaining({ format: 'ONLINE', location_source: 'ONLINE', location_details: {}, venue: null, venue_space: null, online_platform: 'Teams', online_join_url: 'https://example.test/join' }));
+    expect(payload).toEqual(expect.objectContaining({ name: 'Updated online event' }));
+    expect(payload).not.toHaveProperty('location_details');
+    expect(payload).not.toHaveProperty('online_join_url');
     expect(payload).not.toHaveProperty('venue_snapshot');
   });
 

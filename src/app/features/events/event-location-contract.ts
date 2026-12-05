@@ -59,6 +59,16 @@ function projectedDetails(record: LocationRecord, snapshot: Record<string, unkno
   return details as LocationDetails;
 }
 
+function directDetails(record: LocationRecord, restrictedAllowed: boolean): LocationDetails {
+  const details: Record<string, unknown> = {};
+  const direct = asRecord(record.location_details);
+  for (const field of LOCATION_DETAIL_FIELDS) {
+    if (field in direct) details[field] = direct[field];
+  }
+  if (!restrictedAllowed) delete details['restricted_arrival_instructions'];
+  return details as LocationDetails;
+}
+
 export function locationEditorValueFromRecord(record: LocationRecord, restrictedAllowed: boolean): EventLocationEditorValue {
   const snapshot = asRecord(record.venue_snapshot);
   const source = sourceOf(record, snapshot);
@@ -67,7 +77,9 @@ export function locationEditorValueFromRecord(record: LocationRecord, restricted
   const online = record.format === 'ONLINE' || source === 'ONLINE';
   const details = source === 'ONE_OFF_STRUCTURED' || source === 'LEGACY_UNSTRUCTURED'
     ? projectedDetails(record, snapshot, restrictedAllowed)
-    : {};
+    : source === 'REUSABLE_VENUE'
+      ? directDetails(record, restrictedAllowed)
+      : {};
   const displayName = text(record.location_name) || text(details.display_name) || text(snapshot['display_name']);
 
   return {
@@ -111,6 +123,20 @@ export function locationWriteFields(value: EventLocationEditorValue, restrictedM
     for (const field of validFields) {
       const detail = value.location_details?.[field];
       if (detail !== undefined && detail !== null && (field !== 'restricted_arrival_instructions' || restrictedManageAllowed)) details[field] = detail as never;
+    }
+
+    const latitude: unknown = details.latitude;
+    const longitude: unknown = details.longitude;
+    const normalizedLatitude = latitude === null || latitude === undefined || latitude === '' ? null : Number(latitude);
+    const normalizedLongitude = longitude === null || longitude === undefined || longitude === '' ? null : Number(longitude);
+    const hasLatitude = normalizedLatitude !== null && Number.isFinite(normalizedLatitude);
+    const hasLongitude = normalizedLongitude !== null && Number.isFinite(normalizedLongitude);
+    if (hasLatitude && hasLongitude) {
+      details.latitude = normalizedLatitude;
+      details.longitude = normalizedLongitude;
+    } else {
+      delete details.latitude;
+      delete details.longitude;
     }
   }
   const locationDetails = online || source === 'ONE_OFF_STRUCTURED' || source === 'LEGACY_UNSTRUCTURED' || Object.keys(details).length > 0

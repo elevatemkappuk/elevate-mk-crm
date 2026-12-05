@@ -106,6 +106,34 @@ describe('event location contract projections', () => {
     expect(fields).toEqual(expect.objectContaining({ location_source: 'REUSABLE_VENUE', location_details: { directions: 'Use the east entrance.' } }));
   });
 
+  it('rehydrates explicit reusable override details without importing venue snapshot address data', () => {
+    const value = locationEditorValueFromRecord({
+      format: 'IN_PERSON', location_source: 'REUSABLE_VENUE', venue: 12, venue_space: 7,
+      location_details: { directions: 'Use the east entrance.', restricted_arrival_instructions: 'Staff entrance.' },
+      venue_snapshot: { address_line_1: '1 Market Street', town: 'Milton Keynes', overrides: { parking: 'Rear car park.' } },
+    }, false);
+
+    expect(value.location_details).toEqual({ directions: 'Use the east entrance.' });
+    expect(value.location_details).not.toHaveProperty('address_line_1');
+    expect(value.location_details).not.toHaveProperty('parking');
+  });
+
+  it('normalizes coordinates as a finite pair and drops empty or partial values', () => {
+    const paired = locationWriteFields({
+      format: 'IN_PERSON', location_source: 'ONE_OFF_STRUCTURED', venue: null, venue_space: null,
+      location_name: 'Temporary hall', location_details: { latitude: '51.5' as never, longitude: '-0.12' as never },
+      online_platform: '', online_join_url: '', online_access_instructions: '',
+    });
+    expect(paired.location_details).toEqual({ latitude: 51.5, longitude: -0.12 });
+
+    const partial = locationWriteFields({
+      format: 'IN_PERSON', location_source: 'ONE_OFF_STRUCTURED', venue: null, venue_space: null,
+      location_name: 'Temporary hall', location_details: { latitude: '' as never, longitude: -0.12 },
+      online_platform: '', online_join_url: '', online_access_instructions: '',
+    });
+    expect(partial.location_details).toEqual({});
+  });
+
   it('strips restricted location details unless restricted-location management is granted', () => {
     const value = {
       format: 'IN_PERSON' as const, location_source: 'ONE_OFF_STRUCTURED' as const, venue: null, venue_space: null,
