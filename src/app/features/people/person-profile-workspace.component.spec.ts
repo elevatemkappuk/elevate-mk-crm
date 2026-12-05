@@ -143,10 +143,7 @@ describe('Person profile workspace', () => {
     (host.querySelector('[aria-label="Edit personal details"]') as HTMLElement).click(); await settle();
     writer().personForm()!.form.controls.first_name.setValue('Amara');
     writer().personForm()!.submit(); await settle();
-    expect(service.updatePerson).toHaveBeenCalledExactlyOnceWith(11, {
-      first_name: 'Amara', last_name: 'Amoah', primary_email: 'ama@example.com', mobile: '077000001',
-      location: 'Milton Keynes', age_range: '', gender: '',
-    });
+    expect(service.updatePerson).toHaveBeenCalledExactlyOnceWith(11, { first_name: 'Amara' });
     host.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
     await settle();
     expect(host.querySelector('dialog')).not.toBeNull();

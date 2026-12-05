@@ -1,4 +1,4 @@
-import { buildSpacePayload, buildVenueDuplicatePayload, buildVenuePayload } from './venue-payload';
+import { buildSpacePayload, buildSpaceUpdatePayload, buildVenueDuplicatePayload, buildVenuePayload, buildVenueUpdatePayload } from './venue-payload';
 
 const venue = (overrides: Partial<Parameters<typeof buildVenuePayload>[0]> = {}) => ({
   name: 'Hall', address_line_1: '1 Main Street', address_line_2: '', town: 'Milton Keynes', postcode: 'MK1 1AA', country_code: 'GB',
@@ -21,6 +21,15 @@ describe('venue payload construction', () => {
     const value = buildVenuePayload(venue({ maximum_capacity: 250 }), false, false, false);
     expect(value).not.toHaveProperty('maximum_capacity');
   });
+  it('sends only changed Venue fields while preserving explicit clears', () => {
+    const baseline = venue({ directions: 'Use the south entrance', parking: 'Staff parking', maximum_capacity: 250 });
+    expect(buildVenueUpdatePayload(venue({ directions: '', parking: '', maximum_capacity: 250 }), baseline, true, false)).toEqual({ directions: '', parking: '' });
+    expect(buildVenueUpdatePayload(baseline, baseline, true, false)).toEqual({});
+  });
+  it('keeps capability-filtered Venue fields out of a diff', () => {
+    const baseline = venue({ parking: 'Staff parking', restricted_arrival_instructions: 'Call reception' });
+    expect(buildVenueUpdatePayload(venue({ ...baseline, parking: '', restricted_arrival_instructions: '' }), baseline, false, false)).toEqual({});
+  });
   it('limits duplicate detection to its supported fields', () => {
     expect(buildVenueDuplicatePayload(buildVenuePayload(venue(), true, true), null)).toEqual({ name: 'Hall', address_line_1: '1 Main Street', address_line_2: '', town: 'Milton Keynes', postcode: 'MK1 1AA', exclude_id: null });
   });
@@ -31,5 +40,10 @@ describe('venue payload construction', () => {
   it('preserves supported optional Space creation fields and nullable capacity semantics', () => {
     const value = buildSpacePayload({ name: 'Meeting room', code: '', floor: 'Ground floor', room_number: '', maximum_capacity: null, description: 'Flexible room', accessibility_information: '', arrival_instructions: '', restricted_arrival_instructions: '', internal_notes: '' }, false, false);
     expect(value).toMatchObject({ name: 'Meeting room', floor: 'Ground floor', description: 'Flexible room', maximum_capacity: null });
+  });
+  it('sends only changed Space fields and preserves explicit clears', () => {
+    const baseline = { name: 'Meeting room', code: 'MR-1', floor: 'Ground floor', room_number: '1', maximum_capacity: 20, description: 'Flexible room', accessibility_information: 'Step-free', arrival_instructions: 'Ask reception', restricted_arrival_instructions: 'Call ahead', internal_notes: 'Staff note' };
+    expect(buildSpaceUpdatePayload({ ...baseline, description: '', internal_notes: '' }, baseline, true, false)).toEqual({ description: '', internal_notes: '' });
+    expect(buildSpaceUpdatePayload(baseline, baseline, true, true)).toEqual({});
   });
 });
