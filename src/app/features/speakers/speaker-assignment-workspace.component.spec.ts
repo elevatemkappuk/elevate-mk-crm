@@ -1,0 +1,59 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { SpeakerService } from '../../core/speakers/speaker.service';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { SpeakerAssignmentWorkspaceComponent } from './speaker-assignment-workspace.component';
+
+describe('SpeakerAssignmentWorkspaceComponent', () => {
+  let service: Record<string, ReturnType<typeof vi.fn>>;
+
+  beforeEach(async () => {
+    service = {
+      listAssignments: vi.fn(() => of([])), list: vi.fn(() => of({ results: [] })), assign: vi.fn(() => of({})),
+      updateAssignment: vi.fn(() => of({})), removeAssignment: vi.fn(() => of({})), reinstateAssignment: vi.fn(() => of({})),
+      photoPreviewUrl: vi.fn(() => '/media/speaker/1'),
+    };
+    await TestBed.configureTestingModule({
+      imports: [SpeakerAssignmentWorkspaceComponent],
+      providers: [
+        { provide: SpeakerService, useValue: service },
+        { provide: StaffAccessService, useValue: { hasCapability: () => true } },
+      ],
+    }).compileComponents();
+  });
+
+  it('uses the complete approved role labels and defaults new assignments to Speaker', () => {
+    const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
+    expect(component.role()).toBe('SPEAKER');
+    expect(component.label('KEYNOTE')).toBe('Keynote Speaker');
+    expect(component.label('GUEST')).toBe('Guest Speaker');
+    expect(component.label('WORKSHOP_LEADER')).toBe('Workshop Leader');
+  });
+
+  it('loads an initial candidate page when the add drawer opens and preserves selected value state', () => {
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.parentType = 'event';
+    component.parentId = 12;
+    component.openAssign();
+    expect(component.drawerOpen()).toBe(true);
+    expect(service['list']).toHaveBeenCalledWith(expect.objectContaining({ q: '', page: 1, page_size: 25, ordering: 'name' }));
+    const speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace' } as any;
+    component.select(speaker);
+    expect(component.selectedId()).toBe(7);
+    expect(component.selectedLabel()).toBe('Ada Lovelace');
+    component.clearSelection();
+    expect(component.selectedId()).toBeNull();
+    fixture.destroy();
+  });
+
+  it('keeps removed assignments out of ordinary assignment submission', () => {
+    const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
+    const speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace' } as any;
+    component.assignments.set([{ id: 3, speaker, primary_role: 'SPEAKER', revision: 2, active: false } as any]);
+    component.selectedId.set(7);
+    component.assign();
+    expect(service['assign']).not.toHaveBeenCalled();
+  });
+});
