@@ -68,7 +68,30 @@ describe('SpeakerWritePageComponent', () => {
     component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Biography');
+    expect(fixture.nativeElement.textContent).not.toContain('First name');
+    expect(fixture.nativeElement.textContent).not.toContain('Professional headline');
     expect(fixture.nativeElement.textContent).not.toContain('Professional information');
     expect(fixture.nativeElement.textContent).not.toContain('Professional links');
+  });
+
+  it('submits only the biography field for biography editing', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: 'Mathematician', job_title: 'Author', company_or_organisation: 'Analytical Engines', industry: { id: 1, name: 'Technology' }, areas_of_expertise: [], biography: 'Existing biography', linkedin_url: 'https://linkedin.example/ada', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.section = 'biography';
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    component.form.controls.biography.setValue('Updated biography');
+    component.submit();
+    expect(speakerService.update).toHaveBeenCalledWith(7, { biography: 'Updated biography', expected_revision: 2 });
+  });
+
+  it('does not submit an empty PATCH when a focused section is unchanged', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: null, areas_of_expertise: [], biography: 'Existing biography', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.section = 'links';
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    component.submit();
+    expect(speakerService.update).not.toHaveBeenCalled();
   });
 });
