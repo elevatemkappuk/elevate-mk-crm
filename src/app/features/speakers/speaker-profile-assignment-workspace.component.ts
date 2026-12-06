@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
 import { EventsService } from '../../core/events/events.service';
 import { EventRecord, EventSeries } from '../../core/events/events.types';
+import { eventTemporalPresentation } from '../../core/events/event-temporal-status';
 import { SpeakerService } from '../../core/speakers/speaker.service';
 import { Speaker, SpeakerAssignment, SpeakerRole } from '../../core/speakers/speaker.types';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
@@ -33,8 +34,8 @@ export class SpeakerProfileAssignmentWorkspaceComponent implements OnChanges {
   activeCount(type: 'EVENT' | 'EVENT_SERIES'): number { return this.active(type).length; }
   removed(): SpeakerAssignment[] { return this.assignments().filter(item => !item.active); }
   roleLabel(role: string): string { return this.roles.find(item => item.value === role)?.label ?? role; }
-  statusLabel(item: SpeakerAssignment): string { return item.assignment_type === 'EVENT' ? ({ SCHEDULED: 'Scheduled', POSTPONED: 'Postponed', COMPLETED: 'Completed', CANCELLED: 'Cancelled' } as Record<string, string>)[item.status ?? ''] ?? 'Not scheduled' : item.status === 'ACTIVE' ? 'Active' : 'Inactive'; }
-  statusTone(item: SpeakerAssignment): StatusBadgeTone { return item.assignment_type === 'EVENT' ? ({ SCHEDULED: 'info', POSTPONED: 'warning', COMPLETED: 'success', CANCELLED: 'error' } as Record<string, StatusBadgeTone>)[item.status ?? ''] ?? 'neutral' : item.status === 'ACTIVE' ? 'success' : 'muted'; }
+  statusLabel(item: SpeakerAssignment): string { return item.assignment_type === 'EVENT' ? eventTemporalPresentation(item).label : item.status === 'ACTIVE' ? 'Active' : 'Inactive'; }
+  statusTone(item: SpeakerAssignment): StatusBadgeTone { return item.assignment_type === 'EVENT' ? eventTemporalPresentation(item).tone : item.status === 'ACTIVE' ? 'success' : 'muted'; }
   parentLabel(type: 'EVENT' | 'EVENT_SERIES'): string { return type === 'EVENT' ? 'Event' : 'Event Series'; }
   openAssign(type: ParentType): void { if (!this.canManage(type)) return; this.drawerType.set(type); this.drawerSearch.set(''); this.selectedParentId.set(null); this.selectedResourceName.set(''); this.selectedRole.set('SPEAKER'); this.eventOptions.set([]); this.seriesOptions.set([]); this.lookupError.set(null); this.dropdownOpen.set(true); this.highlightedIndex.set(-1); this.drawerLoading.set(true); this.search$.next(''); }
   closeDrawer(): void { this.drawerType.set(null); this.drawerLoading.set(false); this.dropdownOpen.set(false); }

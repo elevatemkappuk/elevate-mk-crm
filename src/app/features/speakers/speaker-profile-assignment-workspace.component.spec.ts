@@ -183,6 +183,44 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('.action-menu')).toBeNull();
   });
 
+  it('keeps resource names as links without redundant navigation chevrons', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+    component.assignments.set([
+      { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED' } as any,
+      { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 2, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'ACTIVE' } as any,
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.assignment-link')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.assignment-table .icon-button[aria-label^="View "]')).toHaveLength(2);
+  });
+
+  it('preserves explicit Event lifecycle and Event Series status presentation', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.statusLabel({ assignment_type: 'EVENT', status: 'SCHEDULED' } as any)).toBe('Scheduled');
+    expect(component.statusLabel({ assignment_type: 'EVENT', status: 'COMPLETED' } as any)).toBe('Completed');
+    expect(component.statusLabel({ assignment_type: 'EVENT', status: 'CANCELLED' } as any)).toBe('Cancelled');
+    expect(component.statusLabel({ assignment_type: 'EVENT_SERIES', status: 'ACTIVE' } as any)).toBe('Active');
+    expect(component.statusLabel({ assignment_type: 'EVENT_SERIES', status: 'INACTIVE' } as any)).toBe('Inactive');
+  });
+
+  it('renders a Past badge for a scheduled Event whose end timestamp has passed', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+    fixture.detectChanges();
+    component.assignments.set([
+      { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Past Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2025-03-20T19:00:00Z', end_at: '2025-03-20T22:00:00Z', timezone: 'Europe/London', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any,
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.assignment-table app-status-badge')?.textContent).toContain('Past');
+  });
+
   it('renders aligned visible Actions headers for assignment tables', () => {
     const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
     const component = fixture.componentInstance;

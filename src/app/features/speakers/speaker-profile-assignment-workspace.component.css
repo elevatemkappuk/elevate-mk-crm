@@ -20,7 +20,7 @@
 .assignment-table thead th:last-child .visually-hidden { position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 .assignment-table a.assignment-link, .assignment-table a.assignment-link:visited { display: inline-flex; align-items: center; gap: var(--crm-space-2); color: var(--crm-action); font-weight: var(--crm-weight-medium); text-decoration: none; }
 .assignment-link:hover { text-decoration: underline; }
-.assignment-link svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; flex-shrink: 0; }
+.assignment-link svg { display: none; }
 .row-actions { white-space: nowrap; text-align: right; }
 .row-actions .icon-button + .icon-button { margin-left: var(--crm-space-2); }
 .removed-list { display: grid; gap: var(--crm-space-3); }
