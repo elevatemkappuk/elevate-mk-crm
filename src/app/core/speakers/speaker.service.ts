@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../http/api-config';
-import { PaginatedSpeakerActivity, PaginatedSpeakerPrivacyActivity, PaginatedSpeakers, Speaker, SpeakerAssignment, SpeakerCreateRequest, SpeakerDirectoryQuery, SpeakerLifecycleResponse, SpeakerPhotograph } from './speaker.types';
+import { PaginatedSpeakerActivity, PaginatedSpeakerPrivacyActivity, PaginatedSpeakers, ParentSpeakerAssignment, Speaker, SpeakerAssignment, SpeakerAssignmentCreateRequest, SpeakerCreateRequest, SpeakerDirectoryQuery, SpeakerLifecycleResponse, SpeakerPhotograph, SpeakerRole } from './speaker.types';
 
 @Injectable({ providedIn: 'root' })
 export class SpeakerService {
@@ -18,5 +18,11 @@ export class SpeakerService {
   privacyActivity(id: number): Observable<PaginatedSpeakerPrivacyActivity> { return this.http.get<PaginatedSpeakerPrivacyActivity>(`${this.base}/${id}/privacy/activity/`); }
   uploadPhoto(id: number, file: File, expected_revision: number): Observable<SpeakerPhotograph & { speaker_revision: number }> { const data = new FormData(); data.append('file', file); data.append('expected_revision', String(expected_revision)); return this.http.post<SpeakerPhotograph & { speaker_revision: number }>(`${this.base}/${id}/photo/`, data); }
   removePhoto(id: number, expected_revision: number): Observable<unknown> { return this.http.delete<{ photograph: null; revision: number }>(`${this.base}/${id}/photo/`, { body: { expected_revision } }); }
+  listAssignments(parentType: 'event' | 'event-series', parentId: number, includeRemoved = true): Observable<ParentSpeakerAssignment[]> { return this.http.get<ParentSpeakerAssignment[]>(`${this.assignmentBase(parentType, parentId)}/`, { params: new HttpParams().set('include_removed', String(includeRemoved)) }); }
+  assign(parentType: 'event' | 'event-series', parentId: number, payload: SpeakerAssignmentCreateRequest): Observable<ParentSpeakerAssignment> { return this.http.post<ParentSpeakerAssignment>(`${this.assignmentBase(parentType, parentId)}/`, payload); }
+  updateAssignment(parentType: 'event' | 'event-series', parentId: number, assignmentId: number, primary_role: SpeakerRole, expected_revision: number): Observable<ParentSpeakerAssignment> { return this.http.patch<ParentSpeakerAssignment>(`${this.assignmentBase(parentType, parentId)}/${assignmentId}/`, { primary_role, expected_revision }); }
+  removeAssignment(parentType: 'event' | 'event-series', parentId: number, assignmentId: number, expected_revision: number): Observable<unknown> { return this.http.delete(`${this.assignmentBase(parentType, parentId)}/${assignmentId}/`, { body: { expected_revision } }); }
+  reinstateAssignment(parentType: 'event' | 'event-series', parentId: number, assignmentId: number, expected_revision: number): Observable<ParentSpeakerAssignment> { return this.http.post<ParentSpeakerAssignment>(`${this.assignmentBase(parentType, parentId)}/${assignmentId}/reinstate/`, { expected_revision }); }
   photoPreviewUrl(speakerId: number, retry = 0): string { return `${this.base}/${speakerId}/photo/preview/${retry ? `?preview_attempt=${retry}` : ''}`; }
+  private assignmentBase(parentType: 'event' | 'event-series', parentId: number): string { return `${inject(API_CONFIG).apiBaseUrl}/${parentType}/${parentId}/speakers`; }
 }

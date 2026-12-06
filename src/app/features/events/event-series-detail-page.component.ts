@@ -21,13 +21,14 @@ import { EventMediaWorkspaceComponent } from './event-media-workspace.component'
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { eventActivityTimeline } from './events-activity-presentation';
+import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
 import { overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
 
-type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'activity';
+type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'speakers' | 'activity';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })
@@ -50,7 +51,7 @@ export class EventSeriesDetailPageComponent {
   readonly activeTab = signal<SeriesDetailTab>('overview');
   readonly tabs: Array<{ id: SeriesDetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'recurrence', label: 'Recurrence preview' }, { id: 'activity', label: 'Activity history' },
+    { id: 'recurrence', label: 'Recurrence preview' }, { id: 'speakers', label: 'Speakers' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
   readonly editingMedia = signal<EventMedia | null>(null);
@@ -191,7 +192,7 @@ export class EventSeriesDetailPageComponent {
   selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
   private initialTabFromRoute(): SeriesDetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'recurrence' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'recurrence' || requested === 'speakers' || requested === 'activity' ? requested : 'overview';
   }
   loadActivity(): void {
     if (!this.canRead() || this.activityInFlight) return;

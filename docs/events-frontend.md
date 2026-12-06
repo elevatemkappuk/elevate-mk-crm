@@ -627,6 +627,27 @@ Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts)
 [`write-environment.mjs`](../scripts/write-environment.mjs), and
 [`environment.development.ts`](../src/environments/environment.development.ts).
 
+## Speaker Management V1 Phase 7 — Event assignment workspace
+
+The Event and Event Series detail workspaces expose a shared Speaker assignment
+surface. It uses the backend assignment routes for existing Speaker assignment,
+role changes, soft removal, and reinstatement, preserving server-authoritative
+role ordering and mandatory assignment revisions. Existing Speaker search is
+restricted to active, unrestricted directory results; previously removed
+assignments are surfaced for explicit reinstatement.
+
+Inline Speaker creation reuses the existing Speaker form and submits the
+backend's atomic assignment payload, including duplicate-review confirmation.
+Speaker photos use the authenticated native preview route, and links open the
+central Speaker profile. Event mutations require `EVENTS_EDIT`; Event Series
+mutations require `EVENTS_SERIES_MANAGE`; inline creation additionally requires
+`EVENTS_CREATE`. Capability loss is handled by the shared workspace and the API
+remains authoritative for authorization, privacy and revision conflicts.
+
+Phase 7 CRM regression coverage is implemented but not executed, consistent
+with the deferred test-execution policy. Angular build and specification
+TypeScript compilation pass; existing CSS budget warnings remain unrelated.
+
 ## Current Event location contract
 
 Event and Event Series create/edit workflows use the shared

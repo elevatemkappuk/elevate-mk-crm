@@ -21,16 +21,17 @@ import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer
 import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
 import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
+import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
 import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
-type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
+type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -48,7 +49,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly activeTab = signal<DetailTab>('overview');
   readonly tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'publication', label: 'Publication' }, { id: 'activity', label: 'Activity history' },
+    { id: 'publication', label: 'Publication' }, { id: 'speakers', label: 'Speakers' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly media = signal<EventMedia[]>([]);
   readonly mediaState = signal<'loading' | 'success' | 'error'>('loading');
@@ -172,7 +173,7 @@ export class EventDetailPageComponent implements OnDestroy {
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'publication' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'activity' ? requested : 'overview';
   }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
