@@ -39,4 +39,15 @@ describe('SpeakerDetailPageComponent actions menu', () => {
     expect(menu.querySelector('.actions-menu__help')).toBeNull();
     expect(menu.querySelectorAll('.action-icon')).toHaveLength(2);
   });
+
+  it('routes an upload failure retry to upload rather than preview recovery', () => {
+    const fixture = TestBed.createComponent(SpeakerDetailPageComponent);
+    const component = fixture.componentInstance;
+    component.photoErrorKind.set('upload');
+    const retryUpload = vi.spyOn(component, 'retryPhotoUpload');
+
+    component.retryPhoto();
+
+    expect(retryUpload).toHaveBeenCalledOnce();
+  });
 });
