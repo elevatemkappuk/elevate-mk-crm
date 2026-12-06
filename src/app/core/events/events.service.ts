@@ -22,6 +22,7 @@ export class EventsService {
     return this.http.get<PaginatedEvents>(`${this.baseUrl}/`, { params });
   }
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
+  getSeries(id: number): Observable<EventSeries> { return this.http.get<EventSeries>(`${this.seriesUrl}/${id}/`); }
   listActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.baseUrl}/${id}/activity/`); }
   listSeriesActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.seriesUrl}/${id}/activity/`); }
   create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
