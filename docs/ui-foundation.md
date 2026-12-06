@@ -396,6 +396,30 @@ their form-owned actions. `dialogId` optionally supplies an ID for an opener's
 34rem). Filter drafts intentionally use `dirty=false`, so safe close discards
 unapplied selections without the business-form discard confirmation.
 
+## Shared CRM sidebar and navigation
+
+`StaffCrmShellPageComponent` and `crm-navigation.ts` are the authoritative CRM
+navigation architecture. Keep branding and the collapse control stationary;
+only the navigation list scrolls vertically. The sidebar and navigation must
+use `min-width: 0`, hidden horizontal overflow and token-based focus/scrollbar
+styling so short viewports and keyboard focus remain usable without page-level
+horizontal overflow.
+
+Expanded navigation shows the existing module hierarchy, group labels, active
+route highlighting and one expanded module at a time. Collapsed desktop
+navigation is icon-only: labels, group headings, chevrons and child containers
+are removed from layout so hidden links cannot receive focus. Each icon retains
+an accessible name and tooltip. Activating a grouped module while collapsed
+expands the sidebar and opens that module; route changes continue to restore the
+active module. Mobile navigation remains the existing modal drawer behavior.
+
+Use the existing `/branding/logo.png` asset without CSS cropping or invented
+replacement artwork. No compact logo asset currently exists, so collapsed mode
+uses the complete approved logo at a compact readable size; adding a dedicated
+brand mark requires separate asset approval. The collapse control must expose an
+accessible name and expanded state, and sidebar transitions must honor reduced
+motion.
+
 ## Standard create/edit drawer reference
 
 The Staff invitation drawer is the authoritative reference for CRM create and edit drawers.

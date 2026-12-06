@@ -8,7 +8,7 @@
       <p>Staff CRM</p>
     </div>
     <button class="collapse-button" type="button" [attr.aria-label]="collapsed() ? 'Expand navigation' : 'Collapse navigation'" [attr.title]="collapsed() ? 'Expand navigation' : 'Collapse navigation'" (click)="setCollapsed(!collapsed())">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="collapsed() ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'" /></svg><span>Collapse navigation</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="collapsed() ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'" /></svg><span>{{ collapsed() ? 'Expand navigation' : 'Collapse navigation' }}</span>
     </button>
     <button class="drawer-close" type="button" (click)="closeMenu()" aria-label="Close navigation menu">Close</button>
     <nav class="nav" aria-label="Staff CRM navigation">

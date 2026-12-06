@@ -30,6 +30,10 @@ errors, and do not add global HTTP-error toasts or duplicate notifications.
 Validation and helper messages must never alter the dimensions or alignment of
 neighbouring form controls. Use established shared form field wrappers, layout
 utilities, design tokens and validation components.
+Use `StaffCrmShellPageComponent` and `crm-navigation.ts` for CRM navigation;
+do not create feature-local sidebars. Preserve the stationary-brand,
+scrollable-navigation split, collapsed icon-only accessibility, active-group
+behavior, route persistence and mobile drawer behavior.
 Preserve backend authorization, privacy boundaries, API contracts, keyboard
 accessibility, responsive behavior and the separate TypeScript, HTML,
 CSS/SCSS and component-test file convention. Larger visual inconsistencies,
