@@ -697,3 +697,15 @@ locations submit their structured details, while Online locations clear physical
 assignments. This is source-inspected and covered by the final CRM suite, but
 browser/runtime authorization and operational deployment verification remain
 unverified.
+
+## Postponement and rescheduling
+
+The Event detail workspace uses the shared confirmation dialog for postponement
+with a mandatory staff reason. A postponed Event retains its original schedule
+for history, displays an independent Postponed lifecycle indicator and exposes
+Reschedule event only when both `EVENTS_EDIT` and `EVENTS_CANCEL` are available.
+Rescheduling reuses the Event write drawer scheduling controls in a focused mode
+for replacement start, end, timezone and reason, then refreshes the detail
+workspace and activity history. Publication state remains independent of the
+lifecycle display; no client-side completion or publication transition is
+inferred from dates.
