@@ -517,6 +517,19 @@ requires explicit confirmation after a backend duplicate-review response.
 Speaker detail/edit, media mutation, privacy, audit and assignment management
 UI remain outside this phase.
 
+### Speaker detail workspace
+
+**Status: Implemented / Unverified; automated frontend tests remain deferred
+for final hardening.** The CRM now provides `/speakers/:id` with Overview,
+Assignments and History sections, capability-aware profile editing, dedicated
+photograph upload/replacement/removal, archive/restore, privacy restriction
+commands and protected privacy activity presentation. Profile edits use a
+change-aware explicit PATCH with the current Speaker revision; photograph,
+lifecycle and privacy operations remain dedicated revision-protected commands.
+Persisted photographs continue to use authenticated native API previews and
+temporary local previews are revoked when replaced or destroyed. Event and
+Event Series assignment mutation remains deferred to Phase 7.
+
 **Approved / Implemented deployment boundary; runtime Unverified:** exact HTTPS storage
 origins are configured using `environment.mediaStorageOrigins` and the build
 variable `MEDIA_STORAGE_ORIGINS`, defaulting to `[]` in production. A verified

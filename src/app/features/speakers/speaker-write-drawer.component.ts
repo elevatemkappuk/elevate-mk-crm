@@ -1,7 +1,7 @@
-import { Component, output, viewChild } from '@angular/core';
+import { Component, input, output, viewChild } from '@angular/core';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { Speaker } from '../../core/speakers/speaker.types';
 import { SpeakerWritePageComponent } from './speaker-write-page.component';
 
 @Component({ selector: 'app-speaker-write-drawer', standalone: true, imports: [CrmDrawerComponent, SpeakerWritePageComponent], templateUrl: './speaker-write-drawer.component.html' })
-export class SpeakerWriteDrawerComponent { readonly writer = viewChild(SpeakerWritePageComponent); readonly sheet = viewChild(CrmDrawerComponent); readonly closed = output<void>(); readonly saved = output<Speaker>(); requestClose(): void { this.sheet()?.requestClose(); } }
+export class SpeakerWriteDrawerComponent { readonly writer = viewChild(SpeakerWritePageComponent); readonly sheet = viewChild(CrmDrawerComponent); readonly closed = output<void>(); readonly saved = output<Speaker>(); readonly speaker = input<Speaker | null>(null); requestClose(): void { this.sheet()?.requestClose(); } }

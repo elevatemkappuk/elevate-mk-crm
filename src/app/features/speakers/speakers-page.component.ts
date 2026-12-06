@@ -35,4 +35,6 @@ export class SpeakersPageComponent {
   markPhotoFailed(speaker: Speaker): void { this.photoFailures.update(values => ({ ...values, [speaker.id]: (values[speaker.id] ?? 0) + 1 })); }
   retryPhoto(speaker: Speaker): void { this.photoFailures.update(values => ({ ...values, [speaker.id]: (values[speaker.id] ?? 0) + 1 })); }
   speakerCreated(): void { this.addOpen.set(false); this.load(this.query()); }
+  openSpeaker(id: number): void { void this.router.navigate(['/speakers', id], { queryParams: serializeSpeakerDirectoryQuery(this.query()) }); }
+  openSpeakerFromEvent(event: Event): void { const row = (event.target as HTMLElement).closest('tr'); const index = row ? Array.from(row.parentElement?.children ?? []).indexOf(row) : -1; const item = index >= 0 ? this.response()?.results[index] : null; if (item) this.openSpeaker(item.id); }
 }
