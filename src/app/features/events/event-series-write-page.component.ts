@@ -153,7 +153,7 @@ export class EventSeriesWritePageComponent {
     request.online_access_instructions = this.canOnlineAccess() ? location.online_access_instructions : '';
     this.service.createSeries(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: series => { this.saving.set(false); this.toast.success('Event Series created', 'Preview the schedule before applying occurrences.'); void this.router.navigate(['/event-series', series.id]); },
-      error: () => { this.saving.set(false); this.error.set('The Event Series could not be saved. Check the recurrence boundary and your permissions.'); },
+      error: () => { this.saving.set(false); this.error.set(null); this.toast.error('Event Series could not be saved', 'Check the recurrence boundary and your permissions, then try again.'); },
     });
   }
 

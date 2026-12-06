@@ -3,6 +3,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { SpeakerService } from '../../core/speakers/speaker.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { ToastService } from '../../shared/ui/toast.service';
 import { SpeakerAssignmentWorkspaceComponent } from './speaker-assignment-workspace.component';
 
 describe('SpeakerAssignmentWorkspaceComponent', () => {
@@ -19,6 +20,7 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
       providers: [
         { provide: SpeakerService, useValue: service },
         { provide: StaffAccessService, useValue: { hasCapability: () => true } },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
   });

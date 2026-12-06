@@ -13,9 +13,13 @@ export interface Toast {
 export class ToastService {
   readonly toasts = signal<readonly Toast[]>([]);
   private nextId = 1;
+  private readonly visibleKeys = new Set<string>();
 
   show(tone: ToastTone, title: string, description?: string, durationMs = 5000): void {
+    const key = `${tone}|${title}|${description ?? ''}`;
+    if (this.visibleKeys.has(key)) return;
     const toast = { id: this.nextId++, tone, title, description } satisfies Toast;
+    this.visibleKeys.add(key);
     this.toasts.update(items => [...items, toast]);
     globalThis.setTimeout(() => this.dismiss(toast.id), durationMs);
   }
@@ -26,6 +30,8 @@ export class ToastService {
   error(title: string, description?: string): void { this.show('error', title, description, 8000); }
 
   dismiss(id: number): void {
+    const toast = this.toasts().find(item => item.id === id);
+    if (toast) this.visibleKeys.delete(`${toast.tone}|${toast.title}|${toast.description ?? ''}`);
     this.toasts.update(items => items.filter(item => item.id !== id));
   }
 }

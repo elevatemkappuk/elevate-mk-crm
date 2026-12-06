@@ -307,6 +307,73 @@ auto-dismisses after a short period; errors remain visible longer. The placement
 focus styling, contrast, responsive layout, and keyboard-accessible dismissal are
 shared by the container and must not be reimplemented per feature.
 
+### Application notification and error standard
+
+Use `ToastService` for one authoritative, short-lived outcome of a user-initiated
+mutation. Use `success` only after the API confirms the operation; use `warning`
+for a completed operation with a material follow-up; use `error` when the
+operation was not completed; and use `info` for non-error operational guidance.
+Feature components provide the business context, while the shared service owns
+stacking, dismissal, duration and duplicate suppression. Do not create feature
+toasts, snackbars or global HTTP-error toasts.
+
+Mutation failures should use a safe error toast and preserve unsaved input. Form
+validation must also remain beside the relevant control with `aria-invalid` and
+`aria-describedby`; a toast is not a replacement for inline validation. Keep
+page-level error states for initial loads, unavailable resources and failures
+that prevent the page from functioning, with retry actions where appropriate.
+
+Consumers should pass plain-language messages only. `parseApiValidationError`
+normalizes field and non-field API validation, authentication, permission,
+not-found, conflict, rate-limit, network and unexpected-server outcomes. It
+filters technical implementation details and returns a safe fallback when no
+user-actionable message is available. Never display raw response objects,
+constraint names, stack traces, credentials, tokens or sensitive data.
+
+Notifications use the application shell's `ToastContainerComponent`, which
+provides the shared live region, accessible dismissal, semantic icon/colour
+pairing, responsive placement and automatic expiry. Do not move focus to a toast
+or duplicate its message in a standalone mutation banner. Important validation
+and corrective dialog messages must remain available after the toast expires.
+
+### Adoption audit
+
+The shared service and shell host are authoritative. Source inspection confirms
+shared-toast usage in Events, Event Series, Speakers, Venues, Staff Management,
+Privacy Administration and Legal Holds, including the principal mutation paths
+covered by those areas. People, Marketing, Imports and some legacy
+administration/catalogue drawers still contain feature-local mutation feedback;
+they are migration follow-ups and must not introduce new notification patterns.
+This audit is not a claim that those legacy paths have already been converted.
+
+## Shared form layout and validation standard
+
+Use the shared field structure in this order: an associated label with a required
+indicator where applicable, the native or established CRM control, optional
+staff-facing helper text, and an inline validation message. Use `crm-field`,
+`crm-label`, `crm-control`, `crm-help` and `crm-error` with the existing design
+tokens; do not create feature-local control or error styles.
+
+`.crm-field` top-aligns its contents so a conditional helper or validation
+message expands only its own grid item. Form grids may grow vertically, but
+validation must never stretch or reposition the controls in neighboring columns.
+Keep equivalent controls on the shared control height, use the existing spacing
+tokens, and allow long messages to wrap naturally. Do not use fixed error heights
+or truncate actionable messages. Collapse multi-column grids at the established
+responsive breakpoint and preserve field order.
+
+Every invalid control must retain the shared error border, expose
+`aria-invalid="true"`, and associate its inline message through
+`aria-describedby`. Cross-field errors belong under the most relevant control.
+Keep unsaved values, clear resolved errors on correction, and use an error toast
+for a failed submission without replacing the persistent inline message.
+
+Helper text must explain what staff should enter or what the action does. Do not
+mention missing dependencies, internal sanitization, database constraints,
+framework limitations or development configuration. Shared drawers and dialogs
+retain their fixed header, scrollable body, fixed footer, focus management and
+busy guards while using the same field structure.
+
 Privacy Administration now uses this standard for confirmed permission changes,
 role-default changes, proposal approvals, rejections, cancellations, and pending
 approval submissions. Other screens that still use page-local feedback, including

@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { EventsService } from '../../core/events/events.service';
 import { SpeakerService } from '../../core/speakers/speaker.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { ToastService } from '../../shared/ui/toast.service';
 import { SpeakerProfileAssignmentWorkspaceComponent } from './speaker-profile-assignment-workspace.component';
 
 describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
@@ -18,6 +19,7 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
         { provide: SpeakerService, useValue: service },
         { provide: EventsService, useValue: { list: () => of({ results: [] }), listSeries: () => of({ results: [] }) } },
         { provide: StaffAccessService, useValue: { hasCapability: (capability: string) => capability === 'EVENTS_READ' || capability === 'EVENTS_EDIT' || capability === 'EVENTS_SERIES_MANAGE', status: () => 'ready' } },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
   });

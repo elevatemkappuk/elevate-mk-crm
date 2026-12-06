@@ -346,22 +346,22 @@ export class EventDetailPageComponent implements OnDestroy {
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();
       if (!mediaId) return this.finishConfirmation();
-      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
+      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.toast.error('Media not removed', 'The media item could not be removed.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'cancelSchedule') {
       const scheduleId = this.confirmScheduleId();
       if (!scheduleId) return this.finishConfirmation();
-      this.service.cancelSchedule(this.id, scheduleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Publication schedule cancelled'); this.load(); }, error: () => { this.operationError.set('The publication schedule could not be cancelled.'); this.confirmBusy.set(false); } });
+      this.service.cancelSchedule(this.id, scheduleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Publication schedule cancelled'); this.load(); }, error: () => { this.toast.error('Publication schedule not cancelled', 'The publication schedule could not be cancelled.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'delete') {
-      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.operationError.set('The draft could not be deleted. The API may require a different lifecycle state.'); this.confirmBusy.set(false); } });
+      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.toast.error('Draft not deleted', 'The draft could not be deleted. The current lifecycle state may not allow this action.'); this.confirmBusy.set(false); } });
       return;
     }
     this.service.transition(this.id, action, this.confirmReason().trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => { this.event.set(event); this.finishConfirmation(); this.toast.success(this.actionSuccessTitle(action)); this.load(); },
-      error: () => { this.operationError.set('The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
+      error: () => { this.toast.error('Event action failed', 'The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
     });
   }
 
@@ -379,7 +379,7 @@ export class EventDetailPageComponent implements OnDestroy {
     }
     this.service.schedulePublication(this.id, raw.action, executeAt, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.saving.set(false); this.scheduleForm.reset({ action: raw.action, execute_at: '' }); this.toast.success('Publication scheduled'); this.load(); },
-      error: (error: HttpErrorResponse) => { this.saving.set(false); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to schedule publication.' : 'The publication schedule could not be saved.'); },
+      error: (error: HttpErrorResponse) => { this.saving.set(false); const message = error.status === 401 || error.status === 403 ? 'You do not have permission to schedule publication.' : 'The publication schedule could not be saved.'; this.scheduleError.set(null); this.toast.error('Publication schedule not saved', message); },
     });
   }
 

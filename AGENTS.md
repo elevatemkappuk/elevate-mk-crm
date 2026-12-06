@@ -22,6 +22,14 @@ documented confirmation, reason, revision and impact-token contracts.
 
 Reuse the existing shared components, CSS classes and `--crm-` design tokens.
 Do not create feature-local colour systems or duplicate dialog/toast patterns.
+Use `ToastService` and the shell `ToastContainerComponent` for authoritative
+mutation outcomes. Keep success/error/warning messages plain-language and
+safe; preserve inline field validation and persistent page-level loading errors.
+Use `parseApiValidationError` for API failures, never expose raw technical
+errors, and do not add global HTTP-error toasts or duplicate notifications.
+Validation and helper messages must never alter the dimensions or alignment of
+neighbouring form controls. Use established shared form field wrappers, layout
+utilities, design tokens and validation components.
 Preserve backend authorization, privacy boundaries, API contracts, keyboard
 accessibility, responsive behavior and the separate TypeScript, HTML,
 CSS/SCSS and component-test file convention. Larger visual inconsistencies,

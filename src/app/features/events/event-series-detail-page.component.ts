@@ -222,7 +222,7 @@ export class EventSeriesDetailPageComponent {
     this.applying.set(true); this.operationError.set(null);
     this.service.generateOccurrences(this.id, this.generationLimit()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: events => { if (!this.canRead() || !this.canManage() || this.access.status() !== 'ready') return; this.applying.set(false); this.toast.success('Occurrences applied', `${events.length} new occurrence${events.length === 1 ? '' : 's'} generated.`); this.load(); },
-      error: () => { this.applying.set(false); this.operationError.set('Occurrences could not be generated. Check the series boundary and your permissions.'); },
+      error: () => { this.applying.set(false); this.toast.error('Occurrences not generated', 'Check the series boundary and your permissions, then try again.'); },
     });
   }
 
