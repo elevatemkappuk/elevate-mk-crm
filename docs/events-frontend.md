@@ -33,6 +33,16 @@ and `/event-series/:id` routes with list, create, preview, and
 occurrence-generation pages. These workflows are **Implemented / Unverified**
 until final hardening and browser acceptance are complete.
 
+Speaker detail pages now expose an **Events & Series** workspace rather than a
+read-only Assignments view. It reuses the existing Speaker assignment API and
+mutation contracts to list active and removed Event/Event Series assignments,
+assign an existing Speaker from the profile, change roles, remove relationships,
+and reinstate eligible removed relationships. Event mutations require
+`EVENTS_EDIT`; Event Series mutations require `EVENTS_SERIES_MANAGE`; reads
+remain under `EVENTS_READ`. Archived or privacy-restricted Speakers retain
+history but cannot receive new assignments or reinstatements. Browser acceptance
+and automated test execution remain deferred for final hardening.
+
 The Events directory integration now follows the People and Staff directory
 patterns: full-width workspace layout, shared filter controls, server-backed
 search/filter/sort/date query parameters, result counts, pagination, shared

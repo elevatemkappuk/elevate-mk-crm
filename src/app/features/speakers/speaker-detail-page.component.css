@@ -33,7 +33,7 @@
 .workspace-tabs button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
 .workspace-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .65fr); gap: var(--crm-space-4); align-items: start; min-width: 0; }
 .workspace-main, .workspace-side, .history-grid { display: grid; gap: var(--crm-space-4); align-content: start; min-width: 0; }
-.history-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.history-grid { grid-template-columns: 1fr; }
 .section-action { display: flex; justify-content: flex-end; margin-bottom: var(--crm-space-3); }
 .detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: 0; }
 .detail-list__wide { grid-column: 1 / -1; }
