@@ -1,0 +1,62 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { PeopleService } from '../../core/people/people.service';
+import { SpeakerService } from '../../core/speakers/speaker.service';
+import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { SpeakerWritePageComponent } from './speaker-write-page.component';
+
+describe('SpeakerWritePageComponent', () => {
+  let speakerService: { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; assign: ReturnType<typeof vi.fn> };
+  beforeEach(async () => {
+    speakerService = { create: vi.fn(() => of({ id: 42 })), update: vi.fn(() => of({})), assign: vi.fn(() => of({})) };
+    await TestBed.configureTestingModule({
+      imports: [SpeakerWritePageComponent],
+      providers: [
+        { provide: PeopleService, useValue: { getIndustries: () => of([{ id: 1, name: 'Technology' }]), getSkills: () => of([{ id: 4, name: 'Research' }, { id: 5, name: 'Leadership' }]) } },
+        { provide: SpeakerService, useValue: speakerService },
+        { provide: StaffAccessService, useValue: { hasCapability: () => true } },
+      ],
+    }).compileComponents();
+  });
+
+  it('preserves unique selected skill identifiers while the selector changes', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.setSkills([5, 4, 5]);
+    expect(component.form.controls.areas_of_expertise.value).toEqual([5, 4]);
+    expect(component.form.dirty).toBe(true);
+  });
+
+  it('initializes an edit baseline with normalized skill identifiers', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: { id: 1, name: 'Technology' }, areas_of_expertise: [{ id: 5, name: 'Leadership' }, { id: 4, name: 'Research' }, { id: 4, name: 'Research' }], biography: 'Plain text', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    expect(component.form.getRawValue().areas_of_expertise).toEqual([4, 5]);
+    expect(component.form.getRawValue().first_name).toBe('Ada');
+    expect(component.form.pristine).toBe(true);
+  });
+
+  it('renders only the compact quick-create fields and sends a minimal payload', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.form.patchValue({ first_name: 'Ada', last_name: 'Lovelace', professional_headline: 'Mathematician', job_title: 'Researcher', company_or_organisation: 'Analytical Engines', industry: '1', areas_of_expertise: [4], biography: 'Private profile text', linkedin_url: 'https://linkedin.example/ada', website_url: 'https://example.com' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Industry');
+    expect(fixture.nativeElement.textContent).not.toContain('Biography');
+    component.submit();
+    expect(speakerService.create).toHaveBeenCalledWith({ first_name: 'Ada', last_name: 'Lovelace', professional_headline: 'Mathematician', job_title: 'Researcher', company_or_organisation: 'Analytical Engines' });
+  });
+
+  it('keeps the complete profile fields available in full-profile mode', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.presentation = 'full-profile';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Industry');
+    expect(fixture.nativeElement.textContent).toContain('Biography');
+    expect(fixture.nativeElement.textContent).toContain('Professional links');
+  });
+});

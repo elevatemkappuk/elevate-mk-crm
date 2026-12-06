@@ -1,1 +1,14 @@
-:host { display: block; } .speaker-form { display: grid; gap: var(--crm-space-5); } .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); } .form-grid__wide { grid-column: 1 / -1; } .skills { border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); padding: var(--crm-space-4); } .skills-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-2); } .duplicate-review { border: 1px solid var(--crm-border); border-left: 4px solid var(--crm-warning); padding: var(--crm-space-4); } .duplicate-review h2 { margin-top: 0; font-size: var(--crm-font-lg); } .duplicate-review small { display: block; color: var(--crm-text-muted); } .form-error { color: var(--crm-danger); } @media (max-width: 680px) { .form-grid, .skills-grid { grid-template-columns: 1fr; } .form-grid__wide { grid-column: auto; } }
+:host { display: block; }
+.speaker-form { display: grid; gap: var(--crm-space-6); padding-bottom: var(--crm-space-4); }
+.quick-create-note { margin: 0; padding: var(--crm-space-3) var(--crm-space-4); color: var(--crm-text-secondary); background: var(--crm-surface-subtle); border-radius: var(--crm-radius-md); font-size: var(--crm-font-sm); line-height: 1.45; }
+.form-section { display: grid; gap: var(--crm-space-4); }
+.form-section h2 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-lg); line-height: 1.3; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); }
+.form-grid__wide { grid-column: 1 / -1; }
+.form-help { display: block; margin: .35rem 0 0; color: var(--crm-text-secondary); font-size: var(--crm-font-sm); line-height: 1.4; }
+.form-help--error { color: var(--crm-danger); }
+.duplicate-review { display: grid; gap: var(--crm-space-3); border: 1px solid var(--crm-border); border-left: 4px solid var(--crm-warning); padding: var(--crm-space-4); }
+.duplicate-review h2 { margin: 0; font-size: var(--crm-font-lg); }
+.duplicate-review p, .duplicate-review ul { margin: 0; }
+.duplicate-review small { display: block; color: var(--crm-text-secondary); }
+@media (max-width: 680px) { .form-grid--two, .form-grid { grid-template-columns: 1fr; } .form-grid__wide { grid-column: auto; } }
