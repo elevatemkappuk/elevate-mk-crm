@@ -11,9 +11,11 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { Observable } from 'rxjs';
 import { FilterMultiselectComponent } from '../people/filter-multiselect.component';
 
+export type SpeakerEditSection = 'professional' | 'biography' | 'links';
+
 @Component({ selector: 'app-speaker-write-page', standalone: true, imports: [CommonModule, ReactiveFormsModule, FilterMultiselectComponent], templateUrl: './speaker-write-page.component.html', styleUrl: './speaker-write-page.component.css' })
 export class SpeakerWritePageComponent implements OnChanges, AfterViewInit {
-  @Input() drawer = false; @Input() speaker: Speaker | null = null; @Input() presentation: 'quick-create' | 'full-profile' = 'quick-create'; @Input() assignmentContext: { parentType: 'event' | 'event-series'; parentId: number; primary_role: any } | null = null; @Output() cancelled = new EventEmitter<void>(); @Output() saved = new EventEmitter<Speaker>(); @Output() assignmentSaved = new EventEmitter<ParentSpeakerAssignment>();
+  @Input() drawer = false; @Input() speaker: Speaker | null = null; @Input() presentation: 'quick-create' | 'full-profile' = 'quick-create'; @Input() section: SpeakerEditSection | null = null; @Input() assignmentContext: { parentType: 'event' | 'event-series'; parentId: number; primary_role: any } | null = null; @Output() cancelled = new EventEmitter<void>(); @Output() saved = new EventEmitter<Speaker>(); @Output() assignmentSaved = new EventEmitter<ParentSpeakerAssignment>();
   private readonly fb = inject(FormBuilder); private readonly service = inject(SpeakerService); private readonly people = inject(PeopleService); private readonly access = inject(StaffAccessService); private readonly destroyRef = inject(DestroyRef);
   @ViewChild('firstNameInput') private firstNameInput?: ElementRef<HTMLInputElement>;
   readonly form = this.fb.nonNullable.group({ first_name: ['', [Validators.required, Validators.maxLength(150)]], last_name: ['', [Validators.required, Validators.maxLength(150)]], professional_headline: ['', Validators.maxLength(255)], job_title: ['', Validators.maxLength(255)], company_or_organisation: ['', Validators.maxLength(255)], industry: [''], areas_of_expertise: [[] as number[]], biography: [''], linkedin_url: [''], website_url: [''] });

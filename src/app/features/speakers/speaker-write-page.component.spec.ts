@@ -59,4 +59,16 @@ describe('SpeakerWritePageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Biography');
     expect(fixture.nativeElement.textContent).toContain('Professional links');
   });
+
+  it('supports focused section presentation without exposing unrelated profile sections', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: null, areas_of_expertise: [], biography: 'Existing biography', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.section = 'biography';
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Biography');
+    expect(fixture.nativeElement.textContent).not.toContain('Professional information');
+    expect(fixture.nativeElement.textContent).not.toContain('Professional links');
+  });
 });
