@@ -8,8 +8,10 @@ import { SpeakerAssignmentWorkspaceComponent } from './speaker-assignment-worksp
 
 describe('SpeakerAssignmentWorkspaceComponent', () => {
   let service: Record<string, ReturnType<typeof vi.fn>>;
+  let capabilities: Set<string>;
 
   beforeEach(async () => {
+    capabilities = new Set(['EVENTS_READ', 'EVENTS_EDIT', 'EVENTS_SERIES_MANAGE', 'EVENTS_CREATE']);
     service = {
       listAssignments: vi.fn(() => of([])), list: vi.fn(() => of({ results: [] })), assign: vi.fn(() => of({})),
       updateAssignment: vi.fn(() => of({})), removeAssignment: vi.fn(() => of({})), reinstateAssignment: vi.fn(() => of({})),
@@ -19,7 +21,7 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
       imports: [SpeakerAssignmentWorkspaceComponent],
       providers: [
         { provide: SpeakerService, useValue: service },
-        { provide: StaffAccessService, useValue: { hasCapability: () => true } },
+        { provide: StaffAccessService, useValue: { hasCapability: (capability: string) => capabilities.has(capability) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -85,5 +87,17 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(component.role()).toBe('HOST');
     component.switchMode(false);
     expect(component.createMode()).toBe(false);
+  });
+
+  it('does not expose new Speaker creation without both read and create capabilities', () => {
+    capabilities.delete('EVENTS_READ');
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.parentType = 'event';
+    component.parentId = 12;
+    expect(component.canCreate()).toBe(false);
+    capabilities.add('EVENTS_READ');
+    capabilities.delete('EVENTS_CREATE');
+    expect(component.canCreate()).toBe(false);
   });
 });

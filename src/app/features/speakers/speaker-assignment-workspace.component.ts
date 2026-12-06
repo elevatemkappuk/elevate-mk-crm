@@ -22,7 +22,7 @@ export class SpeakerAssignmentWorkspaceComponent implements OnChanges {
   constructor() { this.search$.pipe(debounceTime(250), distinctUntilChanged(), switchMap(q => this.lookup(q === '__clear__' ? '' : q)), takeUntilDestroyed(this.destroyRef)).subscribe(value => { this.candidates.set(Array.isArray(value) ? value : value.results); this.drawerLoading.set(false); }); }
   private lookup(query: string) { return this.service.list({ q: query.trim(), lifecycle: 'active', privacy: 'unrestricted', industry: '', skill: '', event: '', event_series: '', ordering: 'name', page: 1, page_size: 25 }).pipe(catchError(() => of({ results: [] } as any))); }
   ngOnChanges(changes: SimpleChanges): void { if (changes['parentId'] || changes['parentType']) this.load(); }
-  canManage(): boolean { return this.parentActive && this.access.hasCapability(this.parentType === 'event' ? 'EVENTS_EDIT' : 'EVENTS_SERIES_MANAGE'); }
+  canManage(): boolean { return this.parentActive && this.access.hasCapability('EVENTS_READ') && this.access.hasCapability(this.parentType === 'event' ? 'EVENTS_EDIT' : 'EVENTS_SERIES_MANAGE'); }
   canCreate(): boolean { return this.canManage() && this.access.hasCapability('EVENTS_CREATE'); }
   active(): ParentSpeakerAssignment[] { return this.assignments().filter(item => item.active); } removed(): ParentSpeakerAssignment[] { return this.assignments().filter(item => !item.active); }
   label(role: string): string { return this.roles.find(item => item.value === role)?.label ?? role; }
