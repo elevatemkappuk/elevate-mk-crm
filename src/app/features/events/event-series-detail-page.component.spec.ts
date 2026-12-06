@@ -148,7 +148,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
 
     page.downloadResource(resource);
 
-    expect(events.seriesMediaPreviewData).toHaveBeenCalledWith(9, 18);
+    expect(events.seriesMediaPreviewData).toHaveBeenCalledWith(9, 18, expect.any(AbortSignal));
     expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
     expect(click).toHaveBeenCalledTimes(1);
     expect(page.mediaDownloadingId()).toBeNull();

@@ -233,9 +233,12 @@ email, telephone, notes and primary designation. Space contacts are not
 exposed because contacts belong to the parent Venue.
 
 The editor uses the existing `VenueService` nested routes for Venue and Space
-operations, `ConfirmationDialogComponent` for destructive state changes,
-`ProtectedMediaService` for photograph previews, and runtime capability and
-lifecycle checks immediately before mutation dispatch. Active definitions are
+operations, `ConfirmationDialogComponent` for destructive state changes, and
+runtime capability and lifecycle checks immediately before mutation dispatch.
+The approved photograph preview design is a native `<img>` whose source is the
+authenticated Venue or Space `/preview/` endpoint; this route is separate from
+the JavaScript binary retrieval used for Event/Event Series document previews.
+Active definitions are
 the only assignable definitions; inactive records remain visible for authorized
 maintenance. Backend validation remains authoritative for capacity, currency,
 primary-contact conflicts, ownership and lifecycle integrity.
@@ -279,18 +282,55 @@ Location values are read from the server-managed snapshot for historical
 display; persisted Venue and Space identifiers remain the only basis for
 navigation. The API-owned navigation and freshness endpoints are read
 independently, so a metadata failure does not hide the primary Overview.
-Freshness warnings do not refresh or mutate snapshots. Protected cover previews
-continue to use the existing media access flow and capability checks.
+Freshness warnings do not refresh or mutate snapshots. Event and Event Series
+protected cover previews continue to use the existing binary media access flow
+and capability checks.
 
 ## Security behavior
 
-Venue and Space photograph previews use `ProtectedMediaService`: each preview
-obtains a fresh API access grant, validates the API/preview pairing, keeps API
-cookies off storage-origin requests, disables caching and redirects, and stores
-only short-lived in-memory object URLs. Permission loss aborts pending requests,
-revokes object URLs, clears protected collections and closes pending protected
-dialogs. Late responses are ignored when the current read or management
-capabilities no longer permit the operation.
+Venue and Space photograph previews use native browser image requests to the
+authenticated API `/preview/` endpoint with
+`crossorigin="use-credentials"`. The API source returns the image inline with
+`Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`; the
+browser sends the CRM session cookie. The browser renders the response only
+when the exact CRM origin is allowed by existing API credentialed CORS and the
+response includes `Access-Control-Allow-Credentials: true`. This is not a new
+API contract. It does not use S3 bucket CORS or the CRM storage-origin allowlist.
+API authorization remains authoritative. The preview requires the active photo
+to belong to the requested Venue or Space and the caller to hold the required
+read capabilities. An active photo under an archived Venue or Space is still
+previewable when ownership and capability checks pass; parent archive state is
+not a preview denial condition.
+
+**Browser evidence supplied for this stage — Verified:** an isolated synthetic
+Chrome check confirmed that an `<img crossorigin="use-credentials">` request
+from the exact allowlisted CRM localhost origin to the API on a different port
+carried the HttpOnly session cookie and rendered. From an unlisted synthetic
+origin, Chrome reported `naturalWidth` 0 and blocked rendering; the request may
+still be sent. This does not verify authenticated deployment or staging. Those
+environments remain **Unverified**. **CRM source implementation —
+Verified by inspection:** Venue detail, Space detail, and the shared Venue/Space
+operations editor bind active-photo `<img>` elements directly to their
+authenticated `/preview/` endpoint URLs. Failure and retry state is handled in
+the components without replacing the image request with a JavaScript binary
+fetch. This source evidence does not establish authenticated deployment or
+staging behavior.
+
+The exact HTTPS `MEDIA_STORAGE_ORIGINS` allowlist remains required for the
+separate JavaScript binary media flow, including PDF.js and signed S3 retrieval.
+It does not govern native Venue/Space `<img>` previews; API credentialed CORS
+does. On capability loss, the CRM clears protected Venue/Space data; the API
+checks authorization on each image request. Already rendered browser pixels
+cannot be recalled by the server. Deployment cookie behavior remains
+unverified outside the isolated synthetic check.
+
+**Staging acceptance gate — Unverified:** the CRM staging site is
+`https://elevate-mk-crm-staging.up.railway.app` and its API is
+`https://crm-api.staging.elevatemk.org`, which are cross-site. Confirm the exact
+CRM origin is allowed by the staging API's credentialed CORS configuration and
+verify the HttpOnly API session cookie is sent under current third-party-cookie
+policies with an authenticated staging browser run. Until then, staging image
+rendering is not accepted as verified.
 
 Venue and Space write payloads are constructed from explicitly authorized
 fields. Operational, contact and restricted-location values are cleared from

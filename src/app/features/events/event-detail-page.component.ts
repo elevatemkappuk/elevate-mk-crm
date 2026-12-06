@@ -82,6 +82,7 @@ export class EventDetailPageComponent implements OnDestroy {
   private activityStale = true;
   private accessRecoveryPending = false;
   private mediaDownloadVersion = 0;
+  private readonly mediaRequests = new Set<AbortController>();
   private readonly pdfLoaders = new Map<number, DocumentPreviewLoader>();
   private readonly pdfRequests = new Set<AbortController>();
   readonly composerPurpose = signal<EventMedia['purpose'] | null>(null);
@@ -121,7 +122,7 @@ export class EventDetailPageComponent implements OnDestroy {
         this.event.set(null);
         if (this.media().length) this.media.set([]);
         this.mediaDownloadingId.set(null);
-        this.mediaDownloadVersion++;
+        this.mediaDownloadVersion++; this.cancelMediaRequests();
         if (this.schedules().length) this.schedules.set([]);
         if (this.activity().length) this.activity.set([]);
         this.activityRequestVersion++;
@@ -226,6 +227,7 @@ export class EventDetailPageComponent implements OnDestroy {
   openMediaPreview(item: EventMedia): void { if (!this.canRead()) return; this.cancelPdfRequests(); this.previewError.set(false); this.previewMedia.set(item); }
   closeMediaPreview(): void { this.cancelPdfRequests(); this.previewMedia.set(null); }
   private cancelPdfRequests(): void { for (const request of this.pdfRequests) request.abort(); this.pdfRequests.clear(); }
+  private cancelMediaRequests(): void { for (const request of this.mediaRequests) request.abort(); this.mediaRequests.clear(); }
   moveMedia(item: EventMedia, direction: 'up' | 'down'): void {
     if (!this.canManageMedia() || this.mediaBusyId() !== null || item.purpose !== 'GALLERY') return;
     const ordered = this.media().filter(value => value.purpose === 'GALLERY').sort((a, b) => a.display_order - b.display_order || a.id - b.id);
@@ -263,17 +265,20 @@ export class EventDetailPageComponent implements OnDestroy {
   downloadResource(item: EventMedia): void {
     if (!this.canRead() || this.access.status() !== 'ready' || item.purpose !== 'RESOURCE' || item.source_type !== 'UPLOAD' || this.mediaDownloadingId() !== null) return;
     const downloadVersion = ++this.mediaDownloadVersion;
+    const controller = new AbortController();
+    this.mediaRequests.add(controller);
     this.mediaDownloadingId.set(item.id);
-    this.service.mediaPreviewData(this.id, item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.mediaPreviewData(this.id, item.id, controller.signal).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => {
         if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
         try { downloadProtectedMedia(data, item.original_filename || item.title || 'event-resource', item.mime_type); }
         catch { this.toast.error('Download failed', 'The resource could not be prepared for download.'); }
-        finally { this.mediaDownloadingId.set(null); }
+        finally { this.mediaRequests.delete(controller); this.mediaDownloadingId.set(null); }
       },
       error: () => {
         if (downloadVersion !== this.mediaDownloadVersion || !this.canRead() || this.access.status() !== 'ready') return;
         this.mediaDownloadingId.set(null);
+        this.mediaRequests.delete(controller);
         this.toast.error('Download unavailable', 'This resource could not be retrieved with your current access.');
       },
     });
@@ -512,5 +517,5 @@ export class EventDetailPageComponent implements OnDestroy {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }
-  ngOnDestroy(): void { this.cancelPdfRequests(); this.pdfLoaders.clear(); this.clearSelectedFile(); }
+  ngOnDestroy(): void { this.cancelPdfRequests(); this.cancelMediaRequests(); this.pdfLoaders.clear(); this.clearSelectedFile(); }
 }

@@ -8,6 +8,13 @@ accessibility, loading guards, toast feedback and historical presentation.
 For any CRM create/edit workflow that uses PATCH or an update-like payload,
 also follow the **CRM-wide partial-update and protected-field standard** in
 [`docs/ui-foundation.md`](docs/ui-foundation.md#crm-wide-partial-update-and-protected-field-standard).
+
+For protected media work, follow the canonical cross-repository standard in
+`../elevate-mk-api/docs/MEDIA_DELIVERY.md` and the CRM delivery evidence in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Use native browser rendering for
+ordinary images and videos where the approved API preview contract supports it;
+retain exact-origin, credential-free signed binary retrieval for PDF.js and
+protected document downloads.
 Build explicit writable-field payloads, preserve omission versus explicit
 clearing, and keep server-managed and capability-protected fields out of
 client writes. Feature-specific command endpoints remain governed by their

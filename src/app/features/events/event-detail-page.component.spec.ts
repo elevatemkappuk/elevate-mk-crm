@@ -117,7 +117,7 @@ describe('EventDetailPageComponent', () => {
 
     page.downloadResource(resource);
 
-    expect(events.mediaPreviewData).toHaveBeenCalledWith(5, 12);
+    expect(events.mediaPreviewData).toHaveBeenCalledWith(5, 12, expect.any(AbortSignal));
     expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
     expect(click).toHaveBeenCalledTimes(1);
     expect(page.mediaDownloadingId()).toBeNull();
