@@ -28,6 +28,14 @@
 .removed-list { display: grid; gap: .75rem; }
 .removed-list summary { cursor: pointer; color: var(--crm-link, #17677f); font-weight: 600; }
 .drawer-form { display: grid; gap: 1rem; }
+.speaker-mode-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.speaker-mode-card { display: flex; align-items: flex-start; gap: .7rem; min-height: 5.5rem; padding: .9rem; border: 1px solid var(--crm-border, #cbd7df); border-radius: var(--crm-radius-md, .5rem); background: var(--crm-surface, #fff); color: var(--crm-text-strong, #17344d); text-align: left; cursor: pointer; }
+.speaker-mode-card svg { width: 1.35rem; height: 1.35rem; flex: 0 0 1.35rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; color: var(--crm-action, #17677f); }
+.speaker-mode-card span { display: grid; gap: .25rem; }
+.speaker-mode-card small { color: var(--crm-text-muted, #60758a); }
+.speaker-mode-card--selected { border-color: var(--crm-action, #17677f); background: var(--crm-surface-subtle, #eef4f7); box-shadow: 0 0 0 1px var(--crm-action, #17677f); }
+.speaker-mode-card:focus-visible { outline: 2px solid var(--crm-focus-ring, #17677f); outline-offset: 2px; }
+.drawer-role { margin-top: 1rem; }
 .combobox { position: relative; display: flex; align-items: center; }
 .combobox input { width: 100%; padding-right: 4.5rem; }
 .combobox-clear, .combobox-toggle { position: absolute; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--crm-text-muted, #60758a); cursor: pointer; }
@@ -38,8 +46,11 @@
 .resource-option:last-child { border-bottom: 0; }
 .resource-option:hover, .resource-option:focus-visible, .resource-option--selected { background: var(--crm-surface-subtle, #eef4f7); }
 .resource-option > span:first-child { display: grid; gap: .15rem; min-width: 0; }
+.candidate-identity { display: flex !important; align-items: center; gap: .65rem; }
+.candidate-avatar { width: 2rem; height: 2rem; flex: 0 0 2rem; border-radius: 50%; object-fit: cover; }
+.candidate-avatar--fallback { display: grid; place-items: center; background: var(--crm-shell-accent, #ffd766); color: var(--crm-text, #17344d); font-size: .75rem; font-weight: 700; }
 .resource-option small { color: var(--crm-text-muted, #60758a); }
 .resource-option:disabled { cursor: not-allowed; opacity: .6; }
 .options-message { padding: .8rem; color: var(--crm-text-muted, #60758a); }
 .create-inline-link { justify-self: start; border: 0; padding: 0; background: transparent; color: var(--crm-link, #17677f); cursor: pointer; font-weight: 600; }
-@media (max-width: 700px) { .workspace-heading { align-items: stretch; flex-direction: column; } .speaker-assignment-table { min-width: 48rem; } .crm-table-wrap { overflow-x: auto; } }
+@media (max-width: 700px) { .workspace-heading { align-items: stretch; flex-direction: column; } .speaker-assignment-table { min-width: 48rem; } .crm-table-wrap { overflow-x: auto; } .speaker-mode-cards { grid-template-columns: 1fr; } }

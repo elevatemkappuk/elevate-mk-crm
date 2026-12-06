@@ -48,6 +48,21 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     fixture.destroy();
   });
 
+  it('clears the selected speaker, reopens the list and preserves the primary role', () => {
+    const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
+    component.role.set('HOST');
+    component.selectedId.set(7);
+    component.selectedSpeaker.set({ id: 7, first_name: 'Ada', last_name: 'Lovelace' } as any);
+    component.search.set('Ada');
+    component.dropdownOpen.set(false);
+    component.clearSelection();
+    expect(component.selectedId()).toBeNull();
+    expect(component.selectedSpeaker()).toBeNull();
+    expect(component.search()).toBe('');
+    expect(component.dropdownOpen()).toBe(true);
+    expect(component.role()).toBe('HOST');
+  });
+
   it('keeps removed assignments out of ordinary assignment submission', () => {
     const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
     const speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace' } as any;
@@ -55,5 +70,18 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     component.selectedId.set(7);
     component.assign();
     expect(service['assign']).not.toHaveBeenCalled();
+  });
+
+  it('supports capability-aware mode switching while preserving the selected role', () => {
+    const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
+    component.parentType = 'event-series';
+    component.parentId = 12;
+    component.role.set('HOST');
+    component.openAssign();
+    component.switchMode(true);
+    expect(component.createMode()).toBe(true);
+    expect(component.role()).toBe('HOST');
+    component.switchMode(false);
+    expect(component.createMode()).toBe(false);
   });
 });

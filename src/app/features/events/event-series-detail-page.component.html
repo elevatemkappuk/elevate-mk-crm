@@ -57,7 +57,7 @@
       </app-crm-section-card>
     }
 
-    @if (activeTab() === 'speakers') { <app-speaker-assignment-workspace parentType="event-series" [parentId]="item.id" [parentActive]="item.is_active" /> }
+    @if (activeTab() === 'speakers') { <app-speaker-assignment-workspace parentType="event-series" [parentId]="item.id" [parentName]="item.title" [parentActive]="item.is_active" /> }
 
     @if (activeTab() === 'activity') {
       <app-crm-section-card title="Activity history">
