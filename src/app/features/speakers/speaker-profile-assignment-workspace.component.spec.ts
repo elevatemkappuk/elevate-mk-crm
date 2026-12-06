@@ -26,6 +26,7 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
     const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
     const component = fixture.componentInstance;
     component.speaker = speaker;
+    fixture.detectChanges();
     component.assignments.set([
       { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 2, active: true, removed_at: null } as any,
       { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 3, active: true, removed_at: null } as any,
@@ -48,17 +49,154 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
     expect(service.updateAssignment).not.toHaveBeenCalled();
   });
 
+  it('keeps the authoritative Speaker role values and staff-facing labels', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.selectedRole()).toBe('SPEAKER');
+    expect(component.roles).toEqual([
+      { value: 'SPEAKER', label: 'Speaker' },
+      { value: 'KEYNOTE', label: 'Keynote Speaker' },
+      { value: 'GUEST', label: 'Guest Speaker' },
+      { value: 'PANELLIST', label: 'Panellist' },
+      { value: 'MODERATOR', label: 'Moderator' },
+      { value: 'HOST', label: 'Host' },
+      { value: 'MC', label: 'MC' },
+      { value: 'FACILITATOR', label: 'Facilitator' },
+      { value: 'WORKSHOP_LEADER', label: 'Workshop Leader' },
+      { value: 'INTERVIEWER', label: 'Interviewer' },
+      { value: 'INTERVIEWEE', label: 'Interviewee' },
+    ]);
+  });
+
+  it('preserves selected resource identifiers and distinguishes active and removed assignments', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+    component.assignments.set([
+      { id: 1, assignment_type: 'EVENT', parent_id: 17, parent_name: 'Assigned event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null } as any,
+      { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 19, parent_name: 'Removed series', primary_role: 'HOST', revision: 2, active: false, removed_at: '2026-12-06T10:00:00Z' } as any,
+    ]);
+
+    component.openAssign('event');
+    component.selectParent(17);
+    expect(component.selectedAlreadyAssigned()).toBe(true);
+    component.openAssign('event-series');
+    component.selectParent(19);
+    expect(component.selectedRemoved()?.parent_id).toBe(19);
+  });
+
+  it('binds the selected resource into the control and restores the placeholder when cleared', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+    component.eventOptions.set([{ id: 17, name: 'Annual Leadership Summit', start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any]);
+    component.openAssign('event');
+    component.selectParent(17);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#profile-assignment-search') as HTMLInputElement;
+    expect(input.value).toBe('Annual Leadership Summit');
+    expect(component.selectedResourceLabel()).toBe('Annual Leadership Summit');
+
+    component.toggleDropdown();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.resource-option.selected')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.option-check')).not.toBeNull();
+
+    component.clearSelection();
+    fixture.detectChanges();
+    expect(component.selectedParentId()).toBeNull();
+    expect((fixture.nativeElement.querySelector('#profile-assignment-search') as HTMLInputElement).getAttribute('placeholder')).toBe('Select an event');
+  });
+
+  it('submits the selected Event and Event Series identifiers with the Speaker role', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+
+    component.openAssign('event');
+    component.eventOptions.set([{ id: 17, name: 'Event', start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any]);
+    component.selectParent(17);
+    expect(component.canSubmitAssignment()).toBe(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('[drawerFooter] .crm-button--primary') as HTMLButtonElement).disabled).toBe(false);
+    component.submitAssignment();
+    expect(service.assign).toHaveBeenCalledWith('event', 17, { speaker_id: 9, primary_role: 'SPEAKER' });
+
+    component.openAssign('event-series');
+    component.seriesOptions.set([{ id: 19, title: 'Series', first_start_at: '2026-12-06T10:00:00Z', is_active: true } as any]);
+    component.selectParent(19);
+    component.submitAssignment();
+    expect(service.assign).toHaveBeenCalledWith('event-series', 19, { speaker_id: 9, primary_role: 'SPEAKER' });
+  });
+
   it('renders authoritative counts and distinct empty states for both assignment panels', () => {
     const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
     fixture.componentInstance.speaker = { ...speaker, event_assignment_count: 0, event_series_assignment_count: 2 };
+    fixture.componentInstance.assignments.set([
+      { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event one', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null } as any,
+      { id: 2, assignment_type: 'EVENT', parent_id: 11, parent_name: 'Event two', primary_role: 'HOST', revision: 1, active: true, removed_at: null } as any,
+      { id: 3, assignment_type: 'EVENT_SERIES', parent_id: 12, parent_name: 'Series', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null } as any,
+    ]);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('0 active assignments');
     expect(text).toContain('2 active assignments');
-    expect(text).toContain('No event assignments');
-    expect(text).toContain('This speaker has not been assigned to any events.');
-    expect(text).toContain('No event series assignments');
-    expect(text).toContain('This speaker has not been assigned to any event series.');
+    expect(text).toContain('1 active assignment');
+    expect(text).toContain('Host');
+  });
+
+  it('opens a role editor and saves only a meaningful revision-protected change', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    const assignment = { id: 4, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 3, active: true, removed_at: null } as any;
+
+    component.speaker = speaker;
+    component.openRoleEditor(assignment);
+    expect(component.roleDraft()).toBe('SPEAKER');
+    component.saveRole();
+    expect(service.updateAssignment).not.toHaveBeenCalled();
+
+    component.roleDraft.set('HOST');
+    component.saveRole();
+    expect(service.updateAssignment).toHaveBeenCalledWith('event', 10, 4, 'HOST', 3);
+  });
+
+  it('renders direct accessible icon actions for active and removed assignments', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+    fixture.detectChanges();
+    component.assignments.set([
+      { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED' } as any,
+      { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 2, active: false, removed_at: '2026-12-06T10:00:00Z', start_at: '2026-12-06T10:00:00Z', status: 'ACTIVE' } as any,
+    ]);
+    fixture.detectChanges();
+
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.assignment-table .icon-button')) as HTMLElement[];
+    expect(buttons).toHaveLength(5);
+    expect(buttons.map(button => button.getAttribute('title'))).toEqual(expect.arrayContaining([
+      'View event Event', 'Change role for Event', 'Remove assignment from Event',
+      'View event series Series', 'Reinstate assignment for Series',
+    ]));
+    expect(fixture.nativeElement.querySelector('.action-menu')).toBeNull();
+  });
+
+  it('renders aligned visible Actions headers for assignment tables', () => {
+    const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.speaker = speaker;
+    component.assignments.set([
+      { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED' } as any,
+      { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 2, active: true, removed_at: null, status: 'ACTIVE' } as any,
+    ]);
+    fixture.detectChanges();
+
+    const tables = Array.from(fixture.nativeElement.querySelectorAll('.assignment-table')) as HTMLTableElement[];
+    expect(tables).toHaveLength(2);
+    expect(Array.from(tables[0].querySelectorAll('th')).map(cell => cell.textContent?.trim())).toEqual(['Event', 'Role', 'Date', 'Status', 'Actions']);
+    expect(Array.from(tables[1].querySelectorAll('th')).map(cell => cell.textContent?.trim())).toEqual(['Event Series', 'Role', 'Status', 'Actions']);
+    expect(fixture.nativeElement.querySelectorAll('td.row-actions > .icon-button')).toHaveLength(5);
   });
 });

@@ -6,7 +6,7 @@ import { PaginatedSpeakerActivity, PaginatedSpeakerPrivacyActivity, PaginatedSpe
 
 @Injectable({ providedIn: 'root' })
 export class SpeakerService {
-  private readonly http = inject(HttpClient); private readonly base = `${inject(API_CONFIG).apiBaseUrl}/speakers`;
+  private readonly http = inject(HttpClient); private readonly apiConfig = inject(API_CONFIG); private readonly base = `${this.apiConfig.apiBaseUrl}/speakers`;
   list(query: SpeakerDirectoryQuery): Observable<PaginatedSpeakers> { let params = new HttpParams().set('lifecycle', query.lifecycle).set('privacy', query.privacy).set('ordering', query.ordering).set('page', String(query.page)).set('page_size', String(query.page_size)); for (const [key, value] of [['q', query.q], ['industry', query.industry], ['skill', query.skill], ['event', query.event], ['event_series', query.event_series] ] as const) if (value !== '' && value !== null) params = params.set(key, String(value)); return this.http.get<PaginatedSpeakers>(`${this.base}/`, { params }); }
   create(payload: SpeakerCreateRequest): Observable<Speaker> { return this.http.post<Speaker>(`${this.base}/`, payload); }
   get(id: number): Observable<Speaker> { return this.http.get<Speaker>(`${this.base}/${id}/`); }
@@ -24,5 +24,5 @@ export class SpeakerService {
   removeAssignment(parentType: 'event' | 'event-series', parentId: number, assignmentId: number, expected_revision: number): Observable<unknown> { return this.http.delete(`${this.assignmentBase(parentType, parentId)}/${assignmentId}/`, { body: { expected_revision } }); }
   reinstateAssignment(parentType: 'event' | 'event-series', parentId: number, assignmentId: number, expected_revision: number): Observable<ParentSpeakerAssignment> { return this.http.post<ParentSpeakerAssignment>(`${this.assignmentBase(parentType, parentId)}/${assignmentId}/reinstate/`, { expected_revision }); }
   photoPreviewUrl(speakerId: number, retry = 0): string { return `${this.base}/${speakerId}/photo/preview/${retry ? `?preview_attempt=${retry}` : ''}`; }
-  private assignmentBase(parentType: 'event' | 'event-series', parentId: number): string { return `${inject(API_CONFIG).apiBaseUrl}/${parentType}/${parentId}/speakers`; }
+  private assignmentBase(parentType: 'event' | 'event-series', parentId: number): string { return `${this.apiConfig.apiBaseUrl}/${parentType === 'event' ? 'events' : 'event-series'}/${parentId}/speakers`; }
 }
