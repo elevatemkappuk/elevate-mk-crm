@@ -1,0 +1,14 @@
+export type SpeakerLifecycle = 'active' | 'archived' | 'all';
+export type SpeakerPrivacy = 'restricted' | 'unrestricted' | 'all';
+export type SpeakerOrdering = 'name' | '-name' | 'created' | '-created';
+export type SpeakerPageSize = 25 | 50 | 100;
+
+export interface SpeakerOption { id: number; name: string; }
+export interface SpeakerPhotograph { id: number; mime_type: string; file_size: number; width: number; height: number; revision: number; updated_at: string; preview_url: string; }
+export interface Speaker { id: number; first_name: string; last_name: string; professional_headline: string; job_title: string; company_or_organisation: string; industry: SpeakerOption | null; areas_of_expertise: SpeakerOption[]; is_archived: boolean; privacy_restricted: boolean; revision: number; event_assignment_count: number; event_series_assignment_count: number; photograph: SpeakerPhotograph | null; }
+export interface PaginatedSpeakers { count: number; next: string | null; previous: string | null; results: Speaker[]; }
+export interface SpeakerDirectoryQuery { q: string; lifecycle: SpeakerLifecycle; privacy: SpeakerPrivacy; industry: number | ''; skill: number | ''; event: number | ''; event_series: number | ''; ordering: SpeakerOrdering; page: number; page_size: SpeakerPageSize; }
+export interface SpeakerCreateRequest { first_name: string; last_name: string; professional_headline?: string; job_title?: string; company_or_organisation?: string; industry?: number | null; areas_of_expertise?: number[]; biography?: string; linkedin_url?: string; website_url?: string; confirm_distinct?: boolean; duplicate_confirmation?: string; }
+export interface SpeakerDuplicateCandidate { id: number; first_name: string; last_name: string; company_or_organisation: string; job_title: string; is_archived: boolean; match_basis: string[]; }
+export interface SpeakerDuplicateReview { code: 'DUPLICATE_REVIEW_REQUIRED'; detail: string; candidates: SpeakerDuplicateCandidate[]; confirmation_token: string; }
+

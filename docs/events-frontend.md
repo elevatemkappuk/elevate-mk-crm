@@ -503,6 +503,20 @@ close-during-load is now verified with synthetic browser responses as described
 below. Live authorization/revocation and broader late-response scenarios remain
 unverified.
 
+### Speaker directory
+
+**Status: Implemented / Unverified; automated frontend tests remain deferred
+for final hardening.** The CRM provides the lazy-loaded `/speakers` route within
+Events, guarded by `EVENTS_READ`. The directory uses the backend Speaker list
+contract for search, lifecycle/privacy, industry/expertise, Event/Event Series
+assignment filters, ordering and pagination; query state is URL-backed.
+Photographs use the Phase 4 authenticated API preview route with native
+`use-credentials` rendering, initials fallback and retry state. `EVENTS_CREATE`
+gates the reusable creation drawer, which submits approved create fields and
+requires explicit confirmation after a backend duplicate-review response.
+Speaker detail/edit, media mutation, privacy, audit and assignment management
+UI remain outside this phase.
+
 **Approved / Implemented deployment boundary; runtime Unverified:** exact HTTPS storage
 origins are configured using `environment.mediaStorageOrigins` and the build
 variable `MEDIA_STORAGE_ORIGINS`, defaulting to `[]` in production. A verified
