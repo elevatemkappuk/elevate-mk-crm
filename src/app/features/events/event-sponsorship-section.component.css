@@ -1,0 +1,6 @@
+.help-copy, .recognition-row p { color: var(--crm-text-muted); }
+.recognition-list { display: grid; gap: var(--crm-space-3); }
+.recognition-row { border-top: 1px solid var(--crm-border); padding-top: var(--crm-space-3); }
+.arrangement-list { display: grid; gap: var(--crm-space-2); margin-top: var(--crm-space-2); }
+.arrangement-row { display: flex; justify-content: space-between; align-items: center; gap: var(--crm-space-3); padding: var(--crm-space-2); background: var(--crm-surface-subtle); border-radius: var(--crm-radius-sm); }
+@media (max-width: 680px) { .arrangement-row { align-items: flex-start; flex-direction: column; } }

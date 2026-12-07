@@ -1,0 +1,6 @@
+.page { max-width: var(--crm-content-wide); margin: 0 auto; }
+.filters { display: grid; grid-template-columns: minmax(14rem, 2fr) repeat(3, minmax(9rem, 1fr)) auto; align-items: end; gap: var(--crm-space-3); margin: var(--crm-space-6) 0; }
+.supporting { color: var(--crm-text-muted); font-size: var(--crm-font-size-sm); }
+.crm-pagination { display: flex; justify-content: center; align-items: center; gap: var(--crm-space-4); margin-top: var(--crm-space-5); }
+@media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filters .crm-button { justify-self: start; } }
+@media (max-width: 680px) { .filters { grid-template-columns: 1fr; } .crm-table { min-width: 46rem; } }

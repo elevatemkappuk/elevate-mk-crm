@@ -71,5 +71,6 @@
   }
 </section>
 
+@if (series(); as sponsorSeries) { <app-event-sponsorship-section [eventSeriesId]="sponsorSeries.id" /> }
 @if (confirmGeneration()) { <app-confirmation-dialog [open]="true" title="Apply occurrences?" message="This will create the previewed Event records up to the selected limit. Existing occurrences are protected by the API and will not be silently duplicated." confirmLabel="Apply occurrences" actionVariant="primary" [busy]="applying()" (confirmed)="applyOccurrences()" (cancelled)="cancelApplyOccurrences()" /> }
 @if (confirmMediaId() !== null) { @if (confirmedMedia(); as mediaItem) { <app-confirmation-dialog [open]="true" title="Remove media?" [message]="'Remove ' + mediaDisplayName(mediaItem) + ' from this Event Series? It will no longer be part of the Series active media. This does not permanently delete the stored file.'" confirmLabel="Remove media" actionVariant="destructive" [busy]="mediaRemovalBusy()" (confirmed)="confirmMediaRemoval()" (cancelled)="cancelMediaRemoval()" /> } }

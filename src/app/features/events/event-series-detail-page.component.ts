@@ -22,13 +22,14 @@ import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { eventActivityTimeline } from './events-activity-presentation';
 import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
+import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
 import { overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
 
 type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'speakers' | 'activity';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, EventSponsorshipSectionComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })

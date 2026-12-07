@@ -1,0 +1,5 @@
+.page { max-width: var(--crm-content-wide); margin: 0 auto; }
+.supporting { display: inline-block; color: var(--crm-text-muted); font-size: var(--crm-font-size-sm); margin-top: var(--crm-space-1); }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-2); }
+.correction-editor { max-width: 40rem; margin: var(--crm-space-5) auto; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); display: grid; gap: var(--crm-space-3); }
+@media (max-width: 680px) { .crm-table { min-width: 60rem; } }

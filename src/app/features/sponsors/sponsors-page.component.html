@@ -1,0 +1,33 @@
+<section class="page">
+  <header class="page-header">
+    <div><p class="eyebrow">Partnerships</p><h1>Sponsors</h1><p class="intro">Manage sponsor identities and their partnership history.</p></div>
+    @if (canManage()) { <a class="crm-button crm-button--brand" routerLink="/sponsors/new">Add Sponsor</a> }
+  </header>
+
+  <section class="controls" aria-label="Sponsor directory filters">
+    <form class="search-form" (ngSubmit)="submitSearch()">
+      <label class="search-field"><span>Search sponsors</span><input name="q" type="search" [value]="query().q" (input)="query.update(value => ({ ...value, q: $any($event.target).value }))" placeholder="Name, organisation or website" /></label>
+      <button type="submit" class="crm-button crm-button--primary">Search</button>
+      @if (query().q) { <button type="button" class="crm-button crm-button--quiet" (click)="clearSearch()">Clear</button> }
+    </form>
+    <label><span>Type</span><select [value]="query().sponsor_type" (change)="updateQuery({ sponsor_type: $any($event.target).value })"><option value="">All types</option><option value="ORGANIZATION">Organisation</option><option value="INDIVIDUAL">Individual</option></select></label>
+    <label><span>Classification</span><select [value]="query().classification" (change)="updateQuery({ classification: $any($event.target).value })">@for (option of classifications; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
+    <label><span>Records</span><select [value]="query().lifecycle" (change)="updateQuery({ lifecycle: $any($event.target).value })"><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></label>
+    <label><span>Order by</span><select [value]="query().ordering" (change)="updateQuery({ ordering: $any($event.target).value })">@for (option of orderings; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
+    <label><span>Page size</span><select [value]="query().page_size" (change)="updateQuery({ page_size: parsePageSize($any($event.target).value) })">@for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }</select></label>
+  </section>
+
+  @if (loading()) { <section class="state-card" aria-live="polite"><p>Loading sponsors...</p></section> }
+  @else if (errorMessage()) { <section class="state-card state-card-error" role="alert"><p>{{ errorMessage() }}</p><button type="button" class="crm-button crm-button--secondary" (click)="load()">Retry</button></section> }
+  @else if (!response() || response()!.results.length === 0) { <section class="state-card"><p>{{ query().q || query().classification ? 'No sponsors match these filters.' : 'No sponsors are available yet.' }}</p></section> }
+  @else {
+    <section class="results-card">
+      <div class="results-meta"><strong>{{ response()!.count }} sponsor{{ response()!.count === 1 ? '' : 's' }}</strong><span>Page {{ query().page }} of {{ totalPages() }}</span></div>
+      <div class="table-wrap"><table aria-label="Sponsor directory"><thead><tr><th scope="col">Sponsor</th><th scope="col">Type</th><th scope="col">Classification</th><th scope="col">Website</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead><tbody>
+        @for (sponsor of response()!.results; track sponsor.id) { <tr><td data-label="Sponsor"><a class="row-link" [routerLink]="['/sponsors', sponsor.id]">{{ displayName(sponsor) }}</a></td><td data-label="Type">{{ sponsor.sponsor_type === 'ORGANIZATION' ? 'Organisation' : 'Individual' }}</td><td data-label="Classification"><app-status-badge [label]="classificationLabel(sponsor.classification)" [tone]="classificationTones[sponsor.classification]" /></td><td data-label="Website">{{ sponsor.website_url || '-' }}</td><td data-label="Status"><app-status-badge [label]="sponsor.is_archived ? 'Archived' : 'Active'" [tone]="sponsor.is_archived ? 'muted' : 'success'" /></td><td data-label="Open"><a class="row-link" [routerLink]="['/sponsors', sponsor.id]">View<span class="visually-hidden"> {{ displayName(sponsor) }}</span></a></td></tr> }
+      </tbody></table></div>
+      <nav class="pagination" aria-label="Sponsor directory pagination"><button type="button" class="crm-button crm-button--secondary" [disabled]="!response()!.previous" (click)="goToPage(query().page - 1)">Previous</button><button type="button" class="crm-button crm-button--secondary" [disabled]="!response()!.next" (click)="goToPage(query().page + 1)">Next</button></nav>
+    </section>
+  }
+</section>
+

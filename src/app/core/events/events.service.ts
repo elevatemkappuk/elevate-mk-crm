@@ -34,6 +34,9 @@ export class EventsService {
   transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
     return this.http.post<EventRecord>(`${this.baseUrl}/${id}/${action}/`, reason ? { reason } : {});
   }
+  complete(id: number, payload: { confirm_completion: true; justification: string; actual_end_at?: string | null }): Observable<EventRecord> {
+    return this.http.post<EventRecord>(`${this.baseUrl}/${id}/complete/`, payload);
+  }
   listSchedules(id: number): Observable<PublicationSchedule[]> { return this.http.get<PublicationSchedule[]>(`${this.baseUrl}/${id}/publication-schedules/`); }
   schedulePublication(id: number, action: 'PUBLISH' | 'UNPUBLISH', executeAt: string, idempotencyKey: string): Observable<PublicationSchedule> {
     return this.http.post<PublicationSchedule>(`${this.baseUrl}/${id}/publication-schedules/`, { action, execute_at: executeAt, idempotency_key: idempotencyKey });

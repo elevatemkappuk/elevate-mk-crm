@@ -1,0 +1,54 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { API_CONFIG } from '../http/api-config';
+import { SponsorsService } from './sponsors.service';
+
+describe('SponsorsService', () => {
+  let service: SponsorsService;
+  let http: HttpTestingController;
+  const base = '/api/v1';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_CONFIG, useValue: { apiBaseUrl: base } }],
+    });
+    service = TestBed.inject(SponsorsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('serializes the supported directory query contract', () => {
+    service.list({ q: 'acme', sponsor_type: 'ORGANIZATION', classification: '', lifecycle: 'active', ordering: '-name', page: 2, page_size: 50 }).subscribe();
+    const request = http.expectOne(request => request.url === `${base}/sponsors/`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('q')).toBe('acme');
+    expect(request.request.params.get('sponsor_type')).toBe('ORGANIZATION');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('page_size')).toBe('50');
+    request.flush({ count: 0, next: null, previous: null, results: [] });
+  });
+
+  it('sends arrangement document replacement with both protected revisions', () => {
+    const file = new File(['%PDF-1.7'], 'replacement.pdf', { type: 'application/pdf' });
+    service.updateArrangementDocument(12, 8, { expected_revision: 3, expected_arrangement_revision: 9, original_filename: 'signed-agreement.pdf', file }).subscribe();
+    const request = http.expectOne(`${base}/sponsors/arrangements/12/documents/8/`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body.get('expected_revision')).toBe('3');
+    expect(request.request.body.get('expected_arrangement_revision')).toBe('9');
+    expect(request.request.body.get('original_filename')).toBe('signed-agreement.pdf');
+    expect(request.request.body.get('file')).toBe(file);
+    request.flush({ id: 8 });
+  });
+
+  it('sends only backend-supported historical correction fields', () => {
+    service.correctHistoricalRecognition(4, { expected_revision: 6, justification: 'Verified the archived Event record.', public_recognition_authorized: true, recognition_withdrawn: false }).subscribe();
+    const request = http.expectOne(`${base}/historical-sponsor-recognitions/4/correct/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ expected_revision: 6, justification: 'Verified the archived Event record.', public_recognition_authorized: true, recognition_withdrawn: false });
+    request.flush({ id: 4, revision: 7, public_recognition_authorized: true, recognition_withdrawn: false });
+  });
+});
+

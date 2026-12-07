@@ -1,0 +1,20 @@
+.page { max-width: var(--crm-content-wide); margin: 0 auto; }
+.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: var(--crm-space-5) 0; }
+.card { background: var(--crm-surface); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); padding: var(--crm-space-5); margin-top: var(--crm-space-4); }
+.card h2 { margin-top: 0; }
+.status-row { display: flex; gap: var(--crm-space-2); flex-wrap: wrap; }
+.workflow-card { max-width: 60rem; }
+.form-grid, .child-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-3); align-items: end; }
+.form-grid__wide { grid-column: 1 / -1; }
+.inline-form { display: grid; gap: var(--crm-space-3); }
+.child-list, .document-list { display: grid; gap: var(--crm-space-2); padding: 0; list-style: none; }
+.child-row, .document-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--crm-space-3); border-top: 1px solid var(--crm-border); padding: var(--crm-space-3) 0; }
+.document-actions { display: flex; flex-wrap: wrap; gap: var(--crm-space-2); }
+.document-management__row { display: flex; justify-content: space-between; align-items: center; gap: var(--crm-space-3); padding: var(--crm-space-3) 0; border-top: 1px solid var(--crm-border); }
+.document-editor { max-width: 54rem; }
+.document-preview-card { max-width: 70rem; }
+.child-row span, .document-list small { display: block; color: var(--crm-text-muted); font-size: var(--crm-font-size-sm); margin-top: var(--crm-space-1); }
+.compact-control { max-width: 12rem; }
+.child-form { margin-top: var(--crm-space-4); }
+@media (max-width: 900px) { .summary-grid, .form-grid, .child-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .summary-grid, .form-grid, .child-form { grid-template-columns: 1fr; } .form-grid__wide { grid-column: auto; } .child-row, .document-list li { align-items: flex-start; flex-direction: column; } .compact-control { max-width: none; width: 100%; } }

@@ -711,3 +711,26 @@ for replacement start, end, timezone and reason, then refreshes the detail
 workspace and activity history. Publication state remains independent of the
 lifecycle display; no client-side completion or publication transition is
 inferred from dates.
+
+## Sponsor Management Phase 6 CRM workflows
+
+Sponsor arrangement, agreement-document and historical-recognition screens use
+the shared Sponsor service contracts. Agreement documents are private CRM
+resources: preview and download use protected media routes, replacement and
+metadata updates submit current document and arrangement revisions, and
+archived arrangements or insufficient capabilities do not expose mutation
+controls. Revision conflicts are presented as controlled toast errors.
+
+Event and Event Series sponsorship panels require `EVENTS_READ` for contextual
+reads and use the backend's deduplicated sponsor projection, arrangement
+provenance, inheritance exclusion and recognition suppression state. Suppression
+changes recognition eligibility only; it does not remove the underlying
+commercial relationship or independently authorized direct recognition.
+
+Historical recognition correction is an explicit `CRM_ADMIN` workflow. The form
+submits only backend-supported correction fields, a current revision and a
+written justification; preserved historical facts are not replaced with current
+Sponsor information when evidence is unavailable. Capability loss clears
+contextual and historical protected state and late responses cannot repopulate
+it. Browser/UAT authorization and protected-media checks remain deployment
+verification responsibilities.

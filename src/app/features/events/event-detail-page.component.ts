@@ -25,6 +25,8 @@ import { EventWriteDrawerComponent } from './event-write-drawer.component';
 import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
+import { EventCompletionSectionComponent } from './event-completion-section.component';
+import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
 import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
@@ -32,7 +34,7 @@ type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -93,6 +95,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly editingMedia = signal<EventMedia | null>(null);
   readonly previewMedia = signal<EventMedia | null>(null);
   readonly previewError = signal(false);
+  onCompletionChanged(item: EventRecord): void { this.event.set(item); this.loadActivity(); }
 
   readonly mediaForm = this.fb.nonNullable.group({
     source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],

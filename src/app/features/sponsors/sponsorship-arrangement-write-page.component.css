@@ -1,0 +1,7 @@
+.page { max-width: var(--crm-content-wide); margin: 0 auto; }
+.write-form { margin-top: var(--crm-space-6); max-width: 72rem; }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-4); }
+.form-grid__wide { grid-column: 1 / -1; }
+.crm-actions--end { margin-top: var(--crm-space-6); justify-content: flex-end; }
+@media (max-width: 900px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .form-grid { grid-template-columns: 1fr; } .form-grid__wide { grid-column: auto; } }

@@ -1,0 +1,172 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { API_CONFIG } from '../http/api-config';
+import {
+  PaginatedResponse,
+  Sponsor,
+  SponsorActivityEvent,
+  SponsorBranding,
+  SponsorDirectoryQuery,
+  SponsorLifecyclePayload,
+  SponsorWritePayload,
+  ArrangementChild,
+  ArrangementChildKind,
+  ArrangementChildWritePayload,
+  ArrangementDocument,
+  ArrangementDocumentUpdatePayload,
+  HistoricalRecognitionMutationPayload,
+  RecognitionMutationPayload,
+  SponsorshipArrangement,
+  SponsorshipArrangementQuery,
+  ContextualRecognition,
+  HistoricalRecognition,
+} from './sponsors.types';
+
+@Injectable({ providedIn: 'root' })
+export class SponsorsService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${inject(API_CONFIG).apiBaseUrl}/sponsors`;
+
+  list(query: SponsorDirectoryQuery): Observable<PaginatedResponse<Sponsor>> {
+    let params = new HttpParams()
+      .set('lifecycle', query.lifecycle)
+      .set('ordering', query.ordering)
+      .set('page', String(query.page))
+      .set('page_size', String(query.page_size));
+    if (query.q.trim()) params = params.set('q', query.q.trim());
+    if (query.sponsor_type) params = params.set('sponsor_type', query.sponsor_type);
+    if (query.classification) params = params.set('classification', query.classification);
+    return this.http.get<PaginatedResponse<Sponsor>>(`${this.baseUrl}/`, { params });
+  }
+
+  get(id: number): Observable<Sponsor> {
+    return this.http.get<Sponsor>(`${this.baseUrl}/${id}/`);
+  }
+
+  create(payload: SponsorWritePayload): Observable<Sponsor> {
+    return this.http.post<Sponsor>(`${this.baseUrl}/`, payload);
+  }
+
+  update(id: number, payload: SponsorWritePayload & { expected_revision: number }): Observable<Sponsor> {
+    return this.http.patch<Sponsor>(`${this.baseUrl}/${id}/`, payload);
+  }
+
+  changeLifecycle(id: number, payload: SponsorLifecyclePayload): Observable<Sponsor> {
+    return this.http.post<Sponsor>(`${this.baseUrl}/${id}/lifecycle/`, payload);
+  }
+
+  activity(id: number, page = 1): Observable<PaginatedResponse<SponsorActivityEvent>> {
+    return this.http.get<PaginatedResponse<SponsorActivityEvent>>(`${this.baseUrl}/${id}/activity/`, {
+      params: new HttpParams().set('page', String(page)).set('page_size', '25'),
+    });
+  }
+
+  branding(id: number, status: 'active' | 'inactive' | 'all' = 'all'): Observable<SponsorBranding[]> {
+    return this.http.get<SponsorBranding[]>(`${this.baseUrl}/${id}/branding/`, { params: new HttpParams().set('status', status) });
+  }
+
+  uploadBranding(id: number, file: File, expectedRevision: number, altText = ''): Observable<SponsorBranding> {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('expected_revision', String(expectedRevision));
+    body.append('alt_text', altText);
+    return this.http.post<SponsorBranding>(`${this.baseUrl}/${id}/branding/`, body);
+  }
+
+  updateBranding(id: number, brandingId: number, payload: { expected_revision: number; expected_sponsor_revision?: number; alt_text?: string; file?: File }): Observable<SponsorBranding> {
+    const body = new FormData();
+    body.append('expected_revision', String(payload.expected_revision));
+    if (payload.expected_sponsor_revision !== undefined) body.append('expected_sponsor_revision', String(payload.expected_sponsor_revision));
+    if (payload.alt_text !== undefined) body.append('alt_text', payload.alt_text);
+    if (payload.file) body.append('file', payload.file);
+    return this.http.patch<SponsorBranding>(`${this.baseUrl}/${id}/branding/${brandingId}/`, body);
+  }
+
+  removeBranding(id: number, brandingId: number, expectedRevision: number, expectedSponsorRevision?: number): Observable<SponsorBranding> {
+    const body = new FormData();
+    body.append('expected_revision', String(expectedRevision));
+    if (expectedSponsorRevision !== undefined) body.append('expected_sponsor_revision', String(expectedSponsorRevision));
+    return this.http.delete<SponsorBranding>(`${this.baseUrl}/${id}/branding/${brandingId}/`, { body });
+  }
+
+  arrangements(query: SponsorshipArrangementQuery = {}): Observable<PaginatedResponse<SponsorshipArrangement>> {
+    let params = new HttpParams();
+    Object.entries(query).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value)); });
+    return this.http.get<PaginatedResponse<SponsorshipArrangement>>(`${this.baseUrl}/arrangements/`, { params });
+  }
+
+  arrangement(id: number): Observable<SponsorshipArrangement> { return this.http.get<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/`); }
+
+  createArrangement(payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/`, payload); }
+  updateArrangement(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.patch<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/`, payload); }
+  confirmArrangement(id: number, expectedRevision: number): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/confirm/`, { expected_revision: expectedRevision }); }
+  amendArrangement(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/amend/`, payload); }
+  changeArrangementLifecycle(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/lifecycle/`, payload); }
+  renewArrangement(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/renew/`, payload); }
+
+  arrangementChildren(id: number, kind: ArrangementChildKind): Observable<PaginatedResponse<ArrangementChild>> {
+    return this.http.get<PaginatedResponse<ArrangementChild>>(`${this.baseUrl}/arrangements/${id}/${kind}/`, { params: new HttpParams().set('page_size', '100') });
+  }
+
+  createArrangementChild(id: number, kind: ArrangementChildKind, payload: ArrangementChildWritePayload): Observable<ArrangementChild> {
+    return this.http.post<ArrangementChild>(`${this.baseUrl}/arrangements/${id}/${kind}/`, payload);
+  }
+
+  updateArrangementChild(id: number, kind: ArrangementChildKind, childId: number, payload: ArrangementChildWritePayload): Observable<ArrangementChild> {
+    return this.http.patch<ArrangementChild>(`${this.baseUrl}/arrangements/${id}/${kind}/${childId}/`, payload);
+  }
+
+  arrangementDocuments(id: number, status: 'active' | 'inactive' | 'all' = 'all'): Observable<ArrangementDocument[]> {
+    return this.http.get<ArrangementDocument[]>(`${this.baseUrl}/arrangements/${id}/documents/`, { params: new HttpParams().set('status', status) });
+  }
+
+  uploadArrangementDocument(id: number, file: File, expectedRevision: number): Observable<ArrangementDocument> {
+    const body = new FormData(); body.append('file', file); body.append('expected_revision', String(expectedRevision));
+    return this.http.post<ArrangementDocument>(`${this.baseUrl}/arrangements/${id}/documents/`, body);
+  }
+
+  updateArrangementDocument(id: number, documentId: number, payload: ArrangementDocumentUpdatePayload): Observable<ArrangementDocument> {
+    const body = new FormData();
+    body.append('expected_revision', String(payload.expected_revision));
+    if (payload.expected_arrangement_revision !== undefined) body.append('expected_arrangement_revision', String(payload.expected_arrangement_revision));
+    if (payload.original_filename !== undefined) body.append('original_filename', payload.original_filename);
+    if (payload.file) body.append('file', payload.file);
+    return this.http.patch<ArrangementDocument>(`${this.baseUrl}/arrangements/${id}/documents/${documentId}/`, body);
+  }
+
+  removeArrangementDocument(id: number, documentId: number, expectedRevision: number, expectedArrangementRevision?: number): Observable<ArrangementDocument> {
+    const body = new FormData(); body.append('expected_revision', String(expectedRevision));
+    if (expectedArrangementRevision !== undefined) body.append('expected_arrangement_revision', String(expectedArrangementRevision));
+    return this.http.delete<ArrangementDocument>(`${this.baseUrl}/arrangements/${id}/documents/${documentId}/`, { body });
+  }
+
+  setEventRecognitionExclusion(eventId: number, arrangementId: number, payload: RecognitionMutationPayload, restore = false): Observable<{ id: number; revision: number; is_active: boolean }> {
+    return this.http.post<{ id: number; revision: number; is_active: boolean }>(`${inject(API_CONFIG).apiBaseUrl}/events/${eventId}/sponsorship-arrangements/${arrangementId}/exclusion${restore ? '/restore' : ''}/`, payload);
+  }
+
+  setEventRecognitionSuppression(eventId: number, arrangementId: number, payload: RecognitionMutationPayload, restore = false): Observable<{ id: number; revision: number; is_active: boolean }> {
+    return this.http.post<{ id: number; revision: number; is_active: boolean }>(`${inject(API_CONFIG).apiBaseUrl}/events/${eventId}/sponsorship-arrangements/${arrangementId}/suppression${restore ? '/restore' : ''}/`, payload);
+  }
+
+  authorizeHistoricalRecognition(id: number, payload: HistoricalRecognitionMutationPayload, withdraw = false): Observable<HistoricalRecognition> {
+    return this.http.post<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/${withdraw ? 'withdraw' : 'retrospective'}/`, payload);
+  }
+
+  correctHistoricalRecognition(id: number, payload: HistoricalRecognitionMutationPayload & { public_recognition_authorized?: boolean; recognition_withdrawn?: boolean }): Observable<HistoricalRecognition> {
+    return this.http.post<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/correct/`, payload);
+  }
+
+  eventSponsorships(eventId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/events/${eventId}/sponsorships/`); }
+
+  eventSeriesSponsorships(seriesId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/event-series/${seriesId}/sponsorships/`); }
+
+  historicalRecognitions(eventId?: number, sponsorId?: number): Observable<HistoricalRecognition[]> {
+    let params = new HttpParams(); if (eventId !== undefined) params = params.set('event_id', String(eventId)); if (sponsorId !== undefined) params = params.set('sponsor_id', String(sponsorId));
+    return this.http.get<HistoricalRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/`, { params });
+  }
+
+  historicalRecognition(id: number): Observable<HistoricalRecognition> { return this.http.get<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/`); }
+}
+
