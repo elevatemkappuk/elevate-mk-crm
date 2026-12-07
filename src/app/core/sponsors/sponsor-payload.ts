@@ -1,7 +1,7 @@
 import { Sponsor, SponsorDraft, SponsorWriteField, SponsorWritePayload } from './sponsors.types';
 
 export const SPONSOR_WRITE_FIELDS: readonly SponsorWriteField[] = [
-  'sponsor_type', 'first_name', 'last_name', 'organization_name', 'website_url',
+  'sponsor_type', 'first_name', 'last_name', 'organization_name', 'website_url', 'linkedin_url',
   'description', 'industry', 'location', 'individual_email', 'individual_phone',
   'organization_contact_email', 'organization_contact_phone', 'organization_representative_name',
   'organization_representative_job_title', 'organization_representative_email',

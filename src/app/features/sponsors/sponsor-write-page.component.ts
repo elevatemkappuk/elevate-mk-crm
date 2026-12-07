@@ -13,7 +13,7 @@ import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { Sponsor, SponsorDraft, SponsorDuplicateConflict, SponsorType, SponsorWritePayload } from '../../core/sponsors/sponsors.types';
 
 const EMPTY_DRAFT: SponsorDraft = {
-  sponsor_type: 'ORGANIZATION', first_name: '', last_name: '', organization_name: '', website_url: '', description: '',
+  sponsor_type: 'ORGANIZATION', first_name: '', last_name: '', organization_name: '', website_url: '', linkedin_url: '', description: '',
   industry: '', location: '', individual_email: '', individual_phone: '', organization_contact_email: '', organization_contact_phone: '',
   organization_representative_name: '', organization_representative_job_title: '', organization_representative_email: '', organization_representative_phone: '',
 };

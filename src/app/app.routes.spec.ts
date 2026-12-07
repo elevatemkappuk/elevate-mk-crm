@@ -111,6 +111,18 @@ describe('app routes', () => {
     }
   });
 
+  it('scopes the empty-path Sponsor Management shell to Sponsor URLs without a parent capability guard', () => {
+    const crmShell = routes.find(route => route.path === '' && route.children?.some(child => child.path === 'dashboard'));
+    const sponsorShell = crmShell?.children?.find(child => child.path === '' && child.children?.some(nested => nested.path === 'sponsor-management'));
+    const childPaths = sponsorShell?.children?.map(child => child.path) ?? [];
+
+    expect(sponsorShell).toBeDefined();
+    expect(sponsorShell?.canActivate).toBeUndefined();
+    expect(childPaths).toEqual(expect.arrayContaining(['sponsor-management', 'sponsors/dashboard', 'sponsors', 'sponsorship-arrangements', 'historical-sponsor-recognitions']));
+    expect(childPaths).not.toContain('people');
+    expect(childPaths).not.toContain('events');
+  });
+
   async function stabilize(harness: RouterTestingHarness) {
     await harness.fixture.whenStable();
     harness.detectChanges();

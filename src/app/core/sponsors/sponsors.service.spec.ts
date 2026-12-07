@@ -31,6 +31,13 @@ describe('SponsorsService', () => {
     request.flush({ count: 0, next: null, previous: null, results: [] });
   });
 
+  it('requests the backend-authoritative Sponsor reporting projection for a custom period', () => {
+    service.dashboard('custom', undefined, '2026-04-01', '2026-04-30').subscribe();
+    const request = http.expectOne(`${base}/sponsors/dashboard/?period=custom&start_date=2026-04-01&end_date=2026-04-30`);
+    expect(request.request.method).toBe('GET');
+    request.flush({});
+  });
+
   it('sends arrangement document replacement with both protected revisions', () => {
     const file = new File(['%PDF-1.7'], 'replacement.pdf', { type: 'application/pdf' });
     service.updateArrangementDocument(12, 8, { expected_revision: 3, expected_arrangement_revision: 9, original_filename: 'signed-agreement.pdf', file }).subscribe();

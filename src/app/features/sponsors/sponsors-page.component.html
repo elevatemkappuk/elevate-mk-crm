@@ -1,8 +1,5 @@
 <section class="page">
-  <header class="page-header">
-    <div><p class="eyebrow">Partnerships</p><h1>Sponsors</h1><p class="intro">Manage sponsor identities and their partnership history.</p></div>
-    @if (canManage()) { <a class="crm-button crm-button--brand" routerLink="/sponsors/new">Add Sponsor</a> }
-  </header>
+  @if (canManage()) { <div class="crm-actions sponsor-page-actions"><a class="crm-button crm-button--brand" routerLink="/sponsors/new">Add Sponsor</a></div> }
 
   <section class="controls" aria-label="Sponsor directory filters">
     <form class="search-form" (ngSubmit)="submitSearch()">

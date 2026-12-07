@@ -15,6 +15,7 @@ export interface Sponsor {
   industry: string;
   location: string;
   website_url: string;
+  linkedin_url: string;
   individual_email: string | null;
   individual_phone: string | null;
   organization_contact_email: string | null;
@@ -37,6 +38,7 @@ export type SponsorWriteField =
   | 'last_name'
   | 'organization_name'
   | 'website_url'
+  | 'linkedin_url'
   | 'description'
   | 'industry'
   | 'location'

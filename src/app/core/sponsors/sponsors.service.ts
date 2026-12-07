@@ -23,6 +23,7 @@ import {
   ContextualRecognition,
   HistoricalRecognition,
 } from './sponsors.types';
+import type { SponsorDashboardData, SponsorDashboardPeriod } from './sponsor-dashboard.types';
 
 @Injectable({ providedIn: 'root' })
 export class SponsorsService {
@@ -39,6 +40,13 @@ export class SponsorsService {
     if (query.sponsor_type) params = params.set('sponsor_type', query.sponsor_type);
     if (query.classification) params = params.set('classification', query.classification);
     return this.http.get<PaginatedResponse<Sponsor>>(`${this.baseUrl}/`, { params });
+  }
+
+  dashboard(period: SponsorDashboardPeriod = 'current_year', year?: number, startDate?: string, endDate?: string): Observable<SponsorDashboardData> {
+    let params = new HttpParams().set('period', period);
+    if (period === 'selected_year' && year !== undefined) params = params.set('year', String(year));
+    if (period === 'custom' && startDate && endDate) params = params.set('start_date', startDate).set('end_date', endDate);
+    return this.http.get<SponsorDashboardData>(`${this.baseUrl}/dashboard/`, { params });
   }
 
   get(id: number): Observable<Sponsor> {
