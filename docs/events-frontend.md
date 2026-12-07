@@ -1,7 +1,9 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Source-inspected UI integration; automated frontend tests remain
-deferred for final hardening.** This document records source and historical build evidence
+Status: **Implemented; H7 final-hardening evidence reconciled.** The current
+frontend suite passed **885/885**, with zero failures or skipped tests; the
+application and specification TypeScript checks, production build, and diff
+check also passed. This document records source and historical build evidence
 for the current committed Events workspace; no commit or
 deployment is implied.
 The API contract and authorization rules are authoritative in

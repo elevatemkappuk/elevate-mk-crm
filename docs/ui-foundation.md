@@ -1,5 +1,16 @@
 # CRM visual foundation
 
+## H6/H7 permission-aware action visibility
+
+The application-wide action visibility correction is implemented in the current
+CRM source and covered by the supplied H7 frontend baseline. Detail headers,
+row actions, section action groups, and projected menus must hide their trigger,
+panel, separators, and layout space when no effective-capability-authorized and
+lifecycle-applicable action exists. Authorized read-only View actions remain
+available. Open menus must close when capability or lifecycle changes remove the
+last action. This is a presentation/exposure rule; backend authorization remains
+authoritative.
+
 This foundation establishes shared presentation only. Routes, API models, permission checks,
 feature state, and workflows remain owned by their existing implementations.
 
