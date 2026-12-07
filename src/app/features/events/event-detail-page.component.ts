@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, OnDestroy, signal, untracked, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -37,6 +37,7 @@ type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'activity';
   styleUrl: './event-detail-page.component.css',
 })
 export class EventDetailPageComponent implements OnDestroy {
+  @ViewChild('actionsMenu') private actionsMenu?: ElementRef<HTMLDetailsElement>;
   private readonly service = inject(EventsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -111,6 +112,13 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
   readonly canReschedule = () => !!this.event() && this.event()!.status === 'POSTPONED' && this.access.hasCapability('EVENTS_EDIT') && this.access.hasCapability('EVENTS_CANCEL') && !this.event()!.is_archived;
+  readonly hasAvailableActions = () => {
+    const current = this.event();
+    return (!!current && this.canPublish() && (current.publication_status === 'UNPUBLISHED' || current.publication_status === 'PUBLISHED'))
+      || (!!current && this.canCancel() && current.status === 'SCHEDULED')
+      || this.canArchive() || this.canRestore() || this.canDelete();
+  };
+  closeActionsMenu(): void { if (this.actionsMenu) this.actionsMenu.nativeElement.open = false; }
 
   constructor() {
     this.activeTab.set(this.initialTabFromRoute());
@@ -147,6 +155,7 @@ export class EventDetailPageComponent implements OnDestroy {
         untracked(() => this.load());
       }
     });
+    effect(() => { this.event(); this.canPublish(); this.canCancel(); this.canArchive(); this.canRestore(); this.canDelete(); if (!this.hasAvailableActions()) untracked(() => this.closeActionsMenu()); });
     this.load();
   }
 

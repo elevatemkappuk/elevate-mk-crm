@@ -90,6 +90,27 @@ notification purposes.
 
 ## Workflow interaction standard
 
+### Permission-aware action visibility
+
+Every action menu, action group, and contextual action container must be
+rendered only when at least one action is both authorized by the effective
+capabilities and applicable to the record's current lifecycle state. Consumers
+must evaluate their existing capability and lifecycle predicates; role names
+must not be used as a substitute for effective authorization.
+
+When no action remains, omit the trigger, menu/panel, separators, and their
+layout space. A read-only View or navigation action remains available when the
+backend-authorized projection provides it. If capability or record state
+changes while a menu is open, close the menu and remove it when the available
+action set becomes empty. Backend authorization remains authoritative; this is
+an interaction and exposure rule, not a client-side permission system.
+
+Use this convention for detail headers, table rows, section action groups and
+projected menus. Shared menu infrastructure should accept or derive the
+already-filtered action set where available; feature consumers with projected
+markup must apply the same zero/one/many action rule without leaving empty
+containers.
+
 Selectable directories use semantic tables with keyboard-operable rows, visible
 focus, a clear accessible row label and a single chevron navigation affordance.
 Selecting a row opens a read-only or editable detail view appropriate to the
