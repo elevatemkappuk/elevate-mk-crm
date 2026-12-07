@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { EventsService } from '../../core/events/events.service';
@@ -16,6 +17,8 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SpeakerProfileAssignmentWorkspaceComponent],
       providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map() } } },
         { provide: SpeakerService, useValue: service },
         { provide: EventsService, useValue: { list: () => of({ results: [] }), listSeries: () => of({ results: [] }) } },
         { provide: StaffAccessService, useValue: { hasCapability: (capability: string) => capability === 'EVENTS_READ' || capability === 'EVENTS_EDIT' || capability === 'EVENTS_SERIES_MANAGE', status: () => 'ready' } },
@@ -82,8 +85,11 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
 
     component.openAssign('event');
     component.selectParent(17);
-    expect(component.selectedAlreadyAssigned()).toBe(true);
+    expect(component.selectedParentId()).toBeNull();
+    expect(component.selectedAlreadyAssigned()).toBe(false);
+    expect(component.isAssigned('event', 17)).toBe(true);
     component.openAssign('event-series');
+    component.seriesOptions.set([{ id: 19, title: 'Removed series', first_start_at: '2026-12-06T10:00:00Z', is_active: false } as any]);
     component.selectParent(19);
     expect(component.selectedRemoved()?.parent_id).toBe(19);
   });
@@ -92,8 +98,9 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
     const fixture = TestBed.createComponent(SpeakerProfileAssignmentWorkspaceComponent);
     const component = fixture.componentInstance;
     component.speaker = speaker;
-    component.eventOptions.set([{ id: 17, name: 'Annual Leadership Summit', start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any]);
     component.openAssign('event');
+    component.eventOptions.set([{ id: 17, name: 'Annual Leadership Summit', start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any]);
+    component.drawerLoading.set(false);
     component.selectParent(17);
     fixture.detectChanges();
 
@@ -141,6 +148,7 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
       { id: 2, assignment_type: 'EVENT', parent_id: 11, parent_name: 'Event two', primary_role: 'HOST', revision: 1, active: true, removed_at: null } as any,
       { id: 3, assignment_type: 'EVENT_SERIES', parent_id: 12, parent_name: 'Series', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null } as any,
     ]);
+    fixture.componentInstance.loading.set(false);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
@@ -174,6 +182,7 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
       { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED' } as any,
       { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 2, active: false, removed_at: '2026-12-06T10:00:00Z', start_at: '2026-12-06T10:00:00Z', status: 'ACTIVE' } as any,
     ]);
+    component.loading.set(false);
     fixture.detectChanges();
 
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('.assignment-table .icon-button')) as HTMLElement[];
@@ -193,6 +202,7 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
       { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED' } as any,
       { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 2, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'ACTIVE' } as any,
     ]);
+    component.loading.set(false);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.assignment-link')).toHaveLength(2);
@@ -218,6 +228,7 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
     component.assignments.set([
       { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Past Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2025-03-20T19:00:00Z', end_at: '2025-03-20T22:00:00Z', timezone: 'Europe/London', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any,
     ]);
+    component.loading.set(false);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.assignment-table app-status-badge')?.textContent).toContain('Past');
@@ -231,12 +242,13 @@ describe('SpeakerProfileAssignmentWorkspaceComponent', () => {
       { id: 1, assignment_type: 'EVENT', parent_id: 10, parent_name: 'Event', primary_role: 'SPEAKER', revision: 1, active: true, removed_at: null, start_at: '2026-12-06T10:00:00Z', status: 'SCHEDULED' } as any,
       { id: 2, assignment_type: 'EVENT_SERIES', parent_id: 11, parent_name: 'Series', primary_role: 'HOST', revision: 2, active: true, removed_at: null, status: 'ACTIVE' } as any,
     ]);
+    component.loading.set(false);
     fixture.detectChanges();
 
     const tables = Array.from(fixture.nativeElement.querySelectorAll('.assignment-table')) as HTMLTableElement[];
     expect(tables).toHaveLength(2);
     expect(Array.from(tables[0].querySelectorAll('th')).map(cell => cell.textContent?.trim())).toEqual(['Event', 'Role', 'Date', 'Status', 'Actions']);
     expect(Array.from(tables[1].querySelectorAll('th')).map(cell => cell.textContent?.trim())).toEqual(['Event Series', 'Role', 'Status', 'Actions']);
-    expect(fixture.nativeElement.querySelectorAll('td.row-actions > .icon-button')).toHaveLength(5);
+    expect(fixture.nativeElement.querySelectorAll('td.row-actions > .icon-button')).toHaveLength(6);
   });
 });

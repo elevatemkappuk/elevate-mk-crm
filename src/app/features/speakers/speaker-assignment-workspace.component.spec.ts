@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal, WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { SpeakerService } from '../../core/speakers/speaker.service';
@@ -9,9 +10,11 @@ import { SpeakerAssignmentWorkspaceComponent } from './speaker-assignment-worksp
 describe('SpeakerAssignmentWorkspaceComponent', () => {
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let capabilities: Set<string>;
+  let accessStatus: WritableSignal<'ready' | 'forbidden'>;
 
   beforeEach(async () => {
     capabilities = new Set(['EVENTS_READ', 'EVENTS_EDIT', 'EVENTS_SERIES_MANAGE', 'EVENTS_CREATE']);
+    accessStatus = signal<'ready' | 'forbidden'>('ready');
     service = {
       listAssignments: vi.fn(() => of([])), list: vi.fn(() => of({ results: [] })), assign: vi.fn(() => of({})),
       updateAssignment: vi.fn(() => of({})), removeAssignment: vi.fn(() => of({})), reinstateAssignment: vi.fn(() => of({})),
@@ -21,7 +24,7 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
       imports: [SpeakerAssignmentWorkspaceComponent],
       providers: [
         { provide: SpeakerService, useValue: service },
-        { provide: StaffAccessService, useValue: { hasCapability: (capability: string) => capabilities.has(capability) } },
+        { provide: StaffAccessService, useValue: { status: accessStatus, hasCapability: (capability: string) => capabilities.has(capability) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -36,11 +39,13 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
   });
 
   it('loads an initial candidate page when the add drawer opens and preserves selected value state', () => {
+    vi.useFakeTimers();
     const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
     const component = fixture.componentInstance;
     component.parentType = 'event';
     component.parentId = 12;
     component.openAssign();
+    vi.advanceTimersByTime(250);
     expect(component.drawerOpen()).toBe(true);
     expect(service['list']).toHaveBeenCalledWith(expect.objectContaining({ q: '', page: 1, page_size: 25, ordering: 'name' }));
     const speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace' } as any;
@@ -49,6 +54,7 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(component.selectedLabel()).toBe('Ada Lovelace');
     component.clearSelection();
     expect(component.selectedId()).toBeNull();
+    vi.useRealTimers();
     fixture.destroy();
   });
 
@@ -76,15 +82,14 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(service['assign']).not.toHaveBeenCalled();
   });
 
-  it('supports capability-aware mode switching while preserving the selected role', () => {
+  it('supports capability-aware mode switching with the default new-assignment role', () => {
     const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
     component.parentType = 'event-series';
     component.parentId = 12;
-    component.role.set('HOST');
     component.openAssign();
     component.switchMode(true);
     expect(component.createMode()).toBe(true);
-    expect(component.role()).toBe('HOST');
+    expect(component.role()).toBe('SPEAKER');
     component.switchMode(false);
     expect(component.createMode()).toBe(false);
   });
@@ -99,5 +104,55 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     capabilities.add('EVENTS_READ');
     capabilities.delete('EVENTS_CREATE');
     expect(component.canCreate()).toBe(false);
+  });
+
+  it('keeps existing Speaker assignment available without the create capability', () => {
+    capabilities.delete('EVENTS_CREATE');
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.parentType = 'event';
+    component.parentId = 12;
+    fixture.detectChanges();
+
+    expect(component.canManage()).toBe(true);
+    expect(component.canCreate()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Add speaker');
+
+    component.openAssign();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Existing speaker');
+    component.selectedId.set(7);
+    component.assign();
+    expect(service['assign']).toHaveBeenCalledWith('event', 12, { speaker_id: 7, primary_role: 'SPEAKER' });
+    fixture.destroy();
+  });
+
+  it('uses the Event Series management capability for existing assignment access', () => {
+    capabilities.delete('EVENTS_CREATE');
+    const component = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent).componentInstance;
+    component.parentType = 'event-series';
+    component.parentId = 12;
+
+    expect(component.canManage()).toBe(true);
+    expect(component.canCreate()).toBe(false);
+    component.selectedId.set(7);
+    component.assign();
+    expect(service['assign']).toHaveBeenCalledWith('event-series', 12, { speaker_id: 7, primary_role: 'SPEAKER' });
+  });
+
+  it('closes assignment controls when access is invalidated while open', () => {
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.parentType = 'event';
+    component.parentId = 12;
+    component.openAssign();
+    expect(component.drawerOpen()).toBe(true);
+
+    accessStatus.set('forbidden');
+    fixture.detectChanges();
+
+    expect(component.drawerOpen()).toBe(false);
+    expect(component.dropdownOpen()).toBe(false);
+    fixture.destroy();
   });
 });

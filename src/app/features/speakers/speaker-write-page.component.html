@@ -1,6 +1,6 @@
 <form id="speaker-editor-drawer" class="speaker-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   @if (presentation === 'quick-create') { <p class="quick-create-note">You can add industry, expertise, biography, links and a photograph from the Speaker profile after creation.</p> }
-  @if (presentation === 'full-profile' || presentation === 'quick-create' || section === 'professional') { <section class="form-section" aria-labelledby="personal-heading">
+  @if ((!section && (presentation === 'full-profile' || presentation === 'quick-create')) || section === 'professional') { <section class="form-section" aria-labelledby="personal-heading">
     @if (presentation === 'full-profile') { <h2 id="personal-heading">Personal information</h2> }
     <div class="form-grid form-grid--two">
       <label class="crm-label" for="speaker-first-name">First name <span aria-hidden="true">*</span><input #firstNameInput id="speaker-first-name" class="crm-control" formControlName="first_name" autocomplete="given-name" placeholder="e.g. Ada" [attr.aria-invalid]="showRequired('first_name')" /></label>
@@ -8,7 +8,7 @@
     </div>
     @if (showRequired('first_name') || showRequired('last_name')) { <p class="form-help form-help--error" role="alert">First name and last name are required.</p> }
   </section> }
-  @if (presentation === 'full-profile' || section === 'professional' || presentation === 'quick-create') { <section class="form-section" aria-labelledby="professional-heading">
+  @if ((!section && (presentation === 'full-profile' || presentation === 'quick-create')) || section === 'professional') { <section class="form-section" aria-labelledby="professional-heading">
     @if (presentation === 'full-profile' || section === 'professional') { <h2 id="professional-heading">Professional information</h2> }
     <div class="form-grid">
       <label class="crm-label form-grid__wide" for="speaker-headline">Professional headline<input id="speaker-headline" class="crm-control" formControlName="professional_headline" placeholder="e.g. Climate policy researcher and keynote speaker" /></label>

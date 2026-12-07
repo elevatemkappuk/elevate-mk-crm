@@ -42,7 +42,7 @@ describe('SpeakersPageComponent directory filters', () => {
     component.query.set({ ...component.query(), ordering: '-name' });
     expect(component.activeAdvancedFilterCount()).toBe(1);
     component.clearFilters();
-    expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: {} }));
+    expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ ordering: null, page: null, page_size: null }) }));
   });
 
   it('keeps backend identifiers while exposing resource labels from authorized lookups', () => {

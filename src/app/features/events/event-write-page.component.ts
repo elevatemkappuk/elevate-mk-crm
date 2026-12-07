@@ -321,7 +321,6 @@ export class EventWritePageComponent implements OnDestroy {
     }
     if (!this.canWrite() || this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
-      if (this.form.hasError('eventDateRange')) this.error.set('The end date and time must be later than the start date and time.');
       return;
     }
     const pendingCover = this.createCoverFile();
