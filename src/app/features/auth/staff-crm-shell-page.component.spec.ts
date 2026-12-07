@@ -188,6 +188,20 @@ describe('StaffCrmShellPageComponent', () => {
     expect(fixture.nativeElement.querySelector('[aria-current="page"]')?.textContent).toContain('Administration overview');
   });
 
+  it('hides nested navigation in collapsed mode and opens the selected group when clicked', () => {
+    component.setCollapsed(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.shell')?.classList).toContain('shell--collapsed');
+    expect(fixture.nativeElement.querySelector('.shell--collapsed .nav-module__children')).toBeNull();
+
+    const marketing = Array.from(fixture.nativeElement.querySelectorAll('.nav-module__toggle') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('Marketing')) as HTMLButtonElement;
+    marketing.click();
+    fixture.detectChanges();
+    expect(component.collapsed()).toBe(false);
+    expect(component.expandedModuleId()).toBe('marketing');
+  });
+
   it('opens a modal drawer, contains keyboard focus, and returns focus on Escape', async () => {
     component.narrow.set(true);
     fixture.detectChanges();

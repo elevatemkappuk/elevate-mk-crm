@@ -33,6 +33,14 @@ describe('EventsService', () => {
     expect(receivedId).toBe(2);
   });
 
+  it('posts rescheduling to the dedicated lifecycle endpoint with the staff reason', () => {
+    service.reschedule(7, { start_at: '2027-01-10T10:00:00.000Z', end_at: '2027-01-10T12:00:00.000Z', timezone: 'Europe/London', reason: 'Replacement date confirmed' }).subscribe();
+    const request = http.expectOne(`${apiBaseUrl}/events/7/reschedule/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.reason).toBe('Replacement date confirmed');
+    request.flush({ id: 7, status: 'SCHEDULED' });
+  });
+
   it('uses the verified taxonomy collection routes for active lookup and creation', () => {
     service.listCategories().subscribe();
     const categories = http.expectOne(`${apiBaseUrl}/event-categories/`);

@@ -57,6 +57,8 @@
       </app-crm-section-card>
     }
 
+    @if (activeTab() === 'speakers') { <app-speaker-assignment-workspace parentType="event-series" [parentId]="item.id" [parentName]="item.title" [parentActive]="item.is_active" /> }
+
     @if (activeTab() === 'activity') {
       <app-crm-section-card title="Activity history">
         <app-audit-timeline [events]="activityTimeline()" [loading]="activityState() === 'loading'" [loaded]="activityState() !== 'loading'" [errorMessage]="activityErrorMessage()" emptyMessage="No activity has been recorded for this Event Series." loadingTitle="Loading Event Series activity" loadingMessage="Retrieving recorded Event Series activity." (retryRequested)="loadActivity()" />

@@ -61,6 +61,17 @@ describe('EventDetailPageComponent', () => {
 
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
 
+  it('does not expose the action menu when no effective lifecycle or publication action is available', () => {
+    const page = fixture.componentInstance;
+    vi.spyOn(page, 'canPublish').mockReturnValue(false);
+    vi.spyOn(page, 'canCancel').mockReturnValue(false);
+    vi.spyOn(page, 'canArchive').mockReturnValue(false);
+    vi.spyOn(page, 'canRestore').mockReturnValue(false);
+    vi.spyOn(page, 'canDelete').mockReturnValue(false);
+
+    expect(page.hasAvailableActions()).toBe(false);
+  });
+
   it('opens the media workspace when directly navigated with the media tab query parameter', () => {
     routeTab = 'media';
     const directNavigation = TestBed.createComponent(EventDetailPageComponent);

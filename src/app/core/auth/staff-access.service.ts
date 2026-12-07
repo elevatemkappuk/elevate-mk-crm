@@ -42,6 +42,7 @@ const CRM_DISCLOSED_CAPABILITY_CODES: ReadonlySet<string> = new Set([
   'EVENTS_DELETE',
   'EVENTS_FACILITY_CATALOGUE_MANAGE',
   'EVENTS_LAYOUT_CATALOGUE_MANAGE',
+  'SPEAKER_PRIVACY_MANAGE',
 ]);
 const EMPTY_CAPABILITY_CODES: readonly string[] = Object.freeze([]);
 

@@ -88,7 +88,11 @@ export class StaffCrmShellPageComponent {
   }
 
   toggleModule(module: CrmNavigationModule): void {
-    if (this.collapsed() && !this.narrow()) this.setCollapsed(false);
+    if (this.collapsed() && !this.narrow()) {
+      this.setCollapsed(false);
+      this.expandedModuleId.set(module.id);
+      return;
+    }
     this.expandedModuleId.set(this.moduleIsExpanded(module) ? null : module.id);
   }
 

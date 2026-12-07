@@ -22,6 +22,26 @@ documented confirmation, reason, revision and impact-token contracts.
 
 Reuse the existing shared components, CSS classes and `--crm-` design tokens.
 Do not create feature-local colour systems or duplicate dialog/toast patterns.
+Use `ToastService` and the shell `ToastContainerComponent` for authoritative
+mutation outcomes. Keep success/error/warning messages plain-language and
+safe; preserve inline field validation and persistent page-level loading errors.
+
+Action menus and action groups are permission-aware: render them only when at
+least one effective-capability-authorized and lifecycle-applicable action is
+available. Hide the trigger, panel, separators, and layout space when the set
+is empty; retain authorized read-only View actions. Re-evaluate and close an
+open menu when effective access or record state removes its last action. Do not
+use role names or client-side visibility as a replacement for backend
+authorization.
+Use `parseApiValidationError` for API failures, never expose raw technical
+errors, and do not add global HTTP-error toasts or duplicate notifications.
+Validation and helper messages must never alter the dimensions or alignment of
+neighbouring form controls. Use established shared form field wrappers, layout
+utilities, design tokens and validation components.
+Use `StaffCrmShellPageComponent` and `crm-navigation.ts` for CRM navigation;
+do not create feature-local sidebars. Preserve the stationary-brand,
+scrollable-navigation split, collapsed icon-only accessibility, active-group
+behavior, route persistence and mobile drawer behavior.
 Preserve backend authorization, privacy boundaries, API contracts, keyboard
 accessibility, responsive behavior and the separate TypeScript, HTML,
 CSS/SCSS and component-test file convention. Larger visual inconsistencies,

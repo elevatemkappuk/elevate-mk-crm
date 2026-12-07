@@ -28,7 +28,7 @@ describe('EventMediaEditorDrawerComponent', () => {
     expect(root.querySelector<HTMLTextAreaElement>('#event-media-caption')?.value).toBe('Existing caption');
     expect(root.querySelector<HTMLInputElement>('#event-media-alt')?.value).toBe('Existing description');
     expect(root.querySelector<HTMLSelectElement>('#event-media-access')?.value).toBe('MEMBERS_ONLY');
-    expect(root.textContent).toContain('Controls which authorized audience can retrieve this media.');
+    expect(root.textContent).toContain('Records the intended audience metadata; protected retrieval currently follows the existing Event permissions.');
   });
 
   it('forwards field edits, preview and save actions without owning backend behavior', () => {

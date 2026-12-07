@@ -56,5 +56,5 @@
 .selected-person > div span, .person-option small { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .person-option span, .selected-target { color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
 .person-option:focus-visible, .person-option:hover { outline: 2px solid var(--crm-focus-ring); }
-.form-grid { grid-template-columns: minmax(8rem, 12rem) minmax(10rem, 1fr); align-items: center; }
+.form-grid { grid-template-columns: minmax(8rem, 12rem) minmax(10rem, 1fr); align-items: start; }
 @media (max-width: 700px) { .detail-header { flex-direction: column; } .detail-meta { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } .holds-table { min-width: 42rem; } }

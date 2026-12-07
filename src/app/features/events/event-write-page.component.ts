@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { parseApiValidationError } from '../../core/http/api-validation';
 import { EventsService } from '../../core/events/events.service';
 import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, LocationSource } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -18,6 +19,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { EventLocationEditorComponent, EventLocationOption, EventLocationEditorValue } from './event-location-editor.component';
 import { locationEditorValueFromRecord, locationWriteFields } from './event-location-contract';
 import { EventClassificationEditorComponent } from './event-classification-editor.component';
+import { eventScheduleRangeValidator } from '../../core/events/event-scheduling.validators';
 import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
 import { Venue as VenueRecord } from '../../core/venues/venue.types';
 
@@ -36,6 +38,8 @@ export class EventWritePageComponent implements OnDestroy {
   private readonly toast = inject(ToastService);
   readonly access = inject(StaffAccessService);
   readonly drawer = input(false);
+  readonly mode = input<'create' | 'edit' | 'reschedule'>('create');
+  readonly rescheduleEvent = input<EventRecord | null>(null);
   readonly cancelled = output<void>();
   readonly saved = output<EventRecord>();
   private readonly destroyRef = inject(DestroyRef);
@@ -44,6 +48,7 @@ export class EventWritePageComponent implements OnDestroy {
   readonly loading = signal(!!this.eventId);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly fieldErrors = signal<Record<string, string>>({});
   readonly categories = signal<EventCategory[]>([]);
   readonly tags = signal<EventTag[]>([]);
   readonly venues = signal<EventLocationOption[]>([]);
@@ -82,7 +87,8 @@ export class EventWritePageComponent implements OnDestroy {
     venue: [null as number | null],
     category: [null as number | null],
     tags: [[] as number[]],
-  });
+    reason: [''],
+  }, { validators: eventScheduleRangeValidator });
 
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
   readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT');
@@ -90,7 +96,8 @@ export class EventWritePageComponent implements OnDestroy {
   readonly canManageCategory = () => this.access.hasCapability('EVENTS_CATEGORY_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canManageTag = () => this.access.hasCapability('EVENTS_TAG_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
-  readonly canWrite = () => this.eventId ? this.canEdit() : this.canCreate();
+  readonly canWrite = () => this.mode() === 'reschedule' ? this.canEdit() && this.access.hasCapability('EVENTS_CANCEL') : this.eventId ? this.canEdit() : this.canCreate();
+  private rescheduleInitializedId: number | null = null;
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
     let details = null;
@@ -109,6 +116,17 @@ export class EventWritePageComponent implements OnDestroy {
   private clearRestrictedLocationDetails(): void { const raw = this.form.controls.location_details.value; if (!raw.trim()) return; try { const value = JSON.parse(raw); if (value && typeof value === 'object') { delete value.restricted_arrival_instructions; this.form.controls.location_details.setValue(JSON.stringify(value)); } } catch { this.form.controls.location_details.setValue(''); } }
 
   constructor() {
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (Object.keys(this.fieldErrors()).length) this.fieldErrors.set({});
+      if (this.error()) this.error.set(null);
+    });
+    effect(() => {
+      const event = this.rescheduleEvent();
+      if (this.mode() === 'reschedule' && event && this.rescheduleInitializedId !== event.id) {
+        this.rescheduleInitializedId = event.id;
+        untracked(() => this.initializeReschedule(event));
+      }
+    });
     effect(() => {
       const status = this.access.status();
       const accessReady = status === 'ready';
@@ -144,7 +162,14 @@ export class EventWritePageComponent implements OnDestroy {
       if (accessReady && !this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_READ')) this.clearRestrictedLocationDetails();
     });
     this.loadCatalogues();
-    if (this.eventId) this.loadExistingEvent();
+    if (this.eventId && this.mode() !== 'reschedule') this.loadExistingEvent();
+  }
+
+  private initializeReschedule(event: EventRecord): void {
+    this.event.set(event);
+    this.loading.set(false);
+    this.form.reset({ name: event.name, short_description: '', description_html: '', start_at: this.toLocalInput(event.start_at), end_at: event.end_at ? this.toLocalInput(event.end_at) : '', timezone: event.timezone, location_name: '', location_source: null, location_details: '', venue_space: null, format: event.format, online_platform: '', online_join_url: '', online_access_instructions: '', visibility: event.visibility, venue: event.venue, category: null, tags: [], reason: '' });
+    this.form.markAsPristine();
   }
 
   private loadExistingEvent(): void {
@@ -290,6 +315,10 @@ export class EventWritePageComponent implements OnDestroy {
   retryCoverLoad(): void { const id = this.event()?.id; if (id) this.loadPersistedCover(id); }
   ngOnDestroy(): void { this.releaseCoverPreview(); }
   submit(): void {
+    if (this.mode() === 'reschedule') {
+      this.submitReschedule();
+      return;
+    }
     if (!this.canWrite() || this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
       return;
@@ -330,7 +359,27 @@ export class EventWritePageComponent implements OnDestroy {
           this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id]);
         }
       },
-      error: () => { this.saving.set(false); this.error.set('The event could not be saved. Check the details and your permissions.'); },
+      error: error => { this.saving.set(false); const parsed = parseApiValidationError(error); this.fieldErrors.set(parsed.fields); this.error.set(null); this.toast.error('Event could not be saved', parsed.summary || 'Review the highlighted fields and try again.'); },
+    });
+  }
+
+  private submitReschedule(): void {
+    const raw = this.form.getRawValue();
+    if (!this.canWrite() || this.saving() || !raw.reason.trim() || !raw.start_at || (raw.end_at && raw.end_at <= raw.start_at)) {
+      this.form.markAllAsTouched();
+      if (!raw.reason.trim()) this.error.set('A rescheduling reason is required.');
+      else if (!raw.start_at || (raw.end_at && raw.end_at <= raw.start_at)) this.error.set('Enter a valid replacement schedule.');
+      return;
+    }
+    const id = this.rescheduleEvent()?.id ?? this.eventId;
+    const startAt = this.toIso(raw.start_at);
+    const endAt = raw.end_at ? this.toIso(raw.end_at) : null;
+    if (!id || !startAt || (raw.end_at && !endAt)) { this.error.set('Enter a valid replacement schedule.'); return; }
+    this.saving.set(true);
+    this.error.set(null);
+    this.service.reschedule(id, { start_at: startAt, end_at: endAt, timezone: raw.timezone.trim(), reason: raw.reason.trim() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: event => { this.saving.set(false); this.form.markAsPristine(); this.event.set(event); this.toast.success('Event rescheduled', 'The replacement schedule is saved.'); this.saved.emit(event); },
+      error: error => { this.saving.set(false); const parsed = parseApiValidationError(error); this.fieldErrors.set(parsed.fields); this.error.set(null); this.toast.error('Event could not be rescheduled', parsed.summary || 'Review the highlighted fields and try again.'); },
     });
   }
 
@@ -417,6 +466,11 @@ export class EventWritePageComponent implements OnDestroy {
 
   private sameIds(left: readonly number[], right: readonly number[]): boolean {
     return left.length === right.length && left.every(id => right.includes(id));
+  }
+
+  private toIso(value: string): string | null {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }
 
   private toLocalInput(value: string): string {

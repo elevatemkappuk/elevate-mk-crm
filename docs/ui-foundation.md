@@ -1,5 +1,16 @@
 # CRM visual foundation
 
+## H6/H7 permission-aware action visibility
+
+The application-wide action visibility correction is implemented in the current
+CRM source and covered by the supplied H7 frontend baseline. Detail headers,
+row actions, section action groups, and projected menus must hide their trigger,
+panel, separators, and layout space when no effective-capability-authorized and
+lifecycle-applicable action exists. Authorized read-only View actions remain
+available. Open menus must close when capability or lifecycle changes remove the
+last action. This is a presentation/exposure rule; backend authorization remains
+authoritative.
+
 This foundation establishes shared presentation only. Routes, API models, permission checks,
 feature state, and workflows remain owned by their existing implementations.
 
@@ -89,6 +100,27 @@ revocation, restriction or cancellation is still a successful operation for
 notification purposes.
 
 ## Workflow interaction standard
+
+### Permission-aware action visibility
+
+Every action menu, action group, and contextual action container must be
+rendered only when at least one action is both authorized by the effective
+capabilities and applicable to the record's current lifecycle state. Consumers
+must evaluate their existing capability and lifecycle predicates; role names
+must not be used as a substitute for effective authorization.
+
+When no action remains, omit the trigger, menu/panel, separators, and their
+layout space. A read-only View or navigation action remains available when the
+backend-authorized projection provides it. If capability or record state
+changes while a menu is open, close the menu and remove it when the available
+action set becomes empty. Backend authorization remains authoritative; this is
+an interaction and exposure rule, not a client-side permission system.
+
+Use this convention for detail headers, table rows, section action groups and
+projected menus. Shared menu infrastructure should accept or derive the
+already-filtered action set where available; feature consumers with projected
+markup must apply the same zero/one/many action rule without leaving empty
+containers.
 
 Selectable directories use semantic tables with keyboard-operable rows, visible
 focus, a clear accessible row label and a single chevron navigation affordance.
@@ -307,6 +339,73 @@ auto-dismisses after a short period; errors remain visible longer. The placement
 focus styling, contrast, responsive layout, and keyboard-accessible dismissal are
 shared by the container and must not be reimplemented per feature.
 
+### Application notification and error standard
+
+Use `ToastService` for one authoritative, short-lived outcome of a user-initiated
+mutation. Use `success` only after the API confirms the operation; use `warning`
+for a completed operation with a material follow-up; use `error` when the
+operation was not completed; and use `info` for non-error operational guidance.
+Feature components provide the business context, while the shared service owns
+stacking, dismissal, duration and duplicate suppression. Do not create feature
+toasts, snackbars or global HTTP-error toasts.
+
+Mutation failures should use a safe error toast and preserve unsaved input. Form
+validation must also remain beside the relevant control with `aria-invalid` and
+`aria-describedby`; a toast is not a replacement for inline validation. Keep
+page-level error states for initial loads, unavailable resources and failures
+that prevent the page from functioning, with retry actions where appropriate.
+
+Consumers should pass plain-language messages only. `parseApiValidationError`
+normalizes field and non-field API validation, authentication, permission,
+not-found, conflict, rate-limit, network and unexpected-server outcomes. It
+filters technical implementation details and returns a safe fallback when no
+user-actionable message is available. Never display raw response objects,
+constraint names, stack traces, credentials, tokens or sensitive data.
+
+Notifications use the application shell's `ToastContainerComponent`, which
+provides the shared live region, accessible dismissal, semantic icon/colour
+pairing, responsive placement and automatic expiry. Do not move focus to a toast
+or duplicate its message in a standalone mutation banner. Important validation
+and corrective dialog messages must remain available after the toast expires.
+
+### Adoption audit
+
+The shared service and shell host are authoritative. Source inspection confirms
+shared-toast usage in Events, Event Series, Speakers, Venues, Staff Management,
+Privacy Administration and Legal Holds, including the principal mutation paths
+covered by those areas. People, Marketing, Imports and some legacy
+administration/catalogue drawers still contain feature-local mutation feedback;
+they are migration follow-ups and must not introduce new notification patterns.
+This audit is not a claim that those legacy paths have already been converted.
+
+## Shared form layout and validation standard
+
+Use the shared field structure in this order: an associated label with a required
+indicator where applicable, the native or established CRM control, optional
+staff-facing helper text, and an inline validation message. Use `crm-field`,
+`crm-label`, `crm-control`, `crm-help` and `crm-error` with the existing design
+tokens; do not create feature-local control or error styles.
+
+`.crm-field` top-aligns its contents so a conditional helper or validation
+message expands only its own grid item. Form grids may grow vertically, but
+validation must never stretch or reposition the controls in neighboring columns.
+Keep equivalent controls on the shared control height, use the existing spacing
+tokens, and allow long messages to wrap naturally. Do not use fixed error heights
+or truncate actionable messages. Collapse multi-column grids at the established
+responsive breakpoint and preserve field order.
+
+Every invalid control must retain the shared error border, expose
+`aria-invalid="true"`, and associate its inline message through
+`aria-describedby`. Cross-field errors belong under the most relevant control.
+Keep unsaved values, clear resolved errors on correction, and use an error toast
+for a failed submission without replacing the persistent inline message.
+
+Helper text must explain what staff should enter or what the action does. Do not
+mention missing dependencies, internal sanitization, database constraints,
+framework limitations or development configuration. Shared drawers and dialogs
+retain their fixed header, scrollable body, fixed footer, focus management and
+busy guards while using the same field structure.
+
 Privacy Administration now uses this standard for confirmed permission changes,
 role-default changes, proposal approvals, rejections, cancellations, and pending
 approval submissions. Other screens that still use page-local feedback, including
@@ -328,6 +427,30 @@ their form-owned actions. `dialogId` optionally supplies an ID for an opener's
 `aria-controls`; `--crm-drawer-width` can refine the desktop width (Filters uses
 34rem). Filter drafts intentionally use `dirty=false`, so safe close discards
 unapplied selections without the business-form discard confirmation.
+
+## Shared CRM sidebar and navigation
+
+`StaffCrmShellPageComponent` and `crm-navigation.ts` are the authoritative CRM
+navigation architecture. Keep branding and the collapse control stationary;
+only the navigation list scrolls vertically. The sidebar and navigation must
+use `min-width: 0`, hidden horizontal overflow and token-based focus/scrollbar
+styling so short viewports and keyboard focus remain usable without page-level
+horizontal overflow.
+
+Expanded navigation shows the existing module hierarchy, group labels, active
+route highlighting and one expanded module at a time. Collapsed desktop
+navigation is icon-only: labels, group headings, chevrons and child containers
+are removed from layout so hidden links cannot receive focus. Each icon retains
+an accessible name and tooltip. Activating a grouped module while collapsed
+expands the sidebar and opens that module; route changes continue to restore the
+active module. Mobile navigation remains the existing modal drawer behavior.
+
+Use the existing `/branding/logo.png` asset without CSS cropping or invented
+replacement artwork. No compact logo asset currently exists, so collapsed mode
+uses the complete approved logo at a compact readable size; adding a dedicated
+brand mark requires separate asset approval. The collapse control must expose an
+accessible name and expanded state, and sidebar transitions must honor reduced
+motion.
 
 ## Standard create/edit drawer reference
 

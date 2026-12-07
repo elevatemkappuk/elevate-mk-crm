@@ -1,7 +1,9 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Source-inspected UI integration; automated frontend tests remain
-deferred for final hardening.** This document records source and historical build evidence
+Status: **Implemented; H7 final-hardening evidence reconciled.** The current
+frontend suite passed **885/885**, with zero failures or skipped tests; the
+application and specification TypeScript checks, production build, and diff
+check also passed. This document records source and historical build evidence
 for the current committed Events workspace; no commit or
 deployment is implied.
 The API contract and authorization rules are authoritative in
@@ -32,6 +34,16 @@ The current CRM worktree also provides `/event-series`, `/event-series/new`,
 and `/event-series/:id` routes with list, create, preview, and
 occurrence-generation pages. These workflows are **Implemented / Unverified**
 until final hardening and browser acceptance are complete.
+
+Speaker detail pages now expose an **Events & Series** workspace rather than a
+read-only Assignments view. It reuses the existing Speaker assignment API and
+mutation contracts to list active and removed Event/Event Series assignments,
+assign an existing Speaker from the profile, change roles, remove relationships,
+and reinstate eligible removed relationships. Event mutations require
+`EVENTS_EDIT`; Event Series mutations require `EVENTS_SERIES_MANAGE`; reads
+remain under `EVENTS_READ`. Archived or privacy-restricted Speakers retain
+history but cannot receive new assignments or reinstatements. Browser acceptance
+and automated test execution remain deferred for final hardening.
 
 The Events directory integration now follows the People and Staff directory
 patterns: full-width workspace layout, shared filter controls, server-backed
@@ -503,6 +515,33 @@ close-during-load is now verified with synthetic browser responses as described
 below. Live authorization/revocation and broader late-response scenarios remain
 unverified.
 
+### Speaker directory
+
+**Status: Implemented / Unverified; automated frontend tests remain deferred
+for final hardening.** The CRM provides the lazy-loaded `/speakers` route within
+Events, guarded by `EVENTS_READ`. The directory uses the backend Speaker list
+contract for search, lifecycle/privacy, industry/expertise, Event/Event Series
+assignment filters, ordering and pagination; query state is URL-backed.
+Photographs use the Phase 4 authenticated API preview route with native
+`use-credentials` rendering, initials fallback and retry state. `EVENTS_CREATE`
+gates the reusable creation drawer, which submits approved create fields and
+requires explicit confirmation after a backend duplicate-review response.
+Speaker detail/edit, media mutation, privacy, audit and assignment management
+UI remain outside this phase.
+
+### Speaker detail workspace
+
+**Status: Implemented / Unverified; automated frontend tests remain deferred
+for final hardening.** The CRM now provides `/speakers/:id` with Overview,
+Assignments and History sections, capability-aware profile editing, dedicated
+photograph upload/replacement/removal, archive/restore, privacy restriction
+commands and protected privacy activity presentation. Profile edits use a
+change-aware explicit PATCH with the current Speaker revision; photograph,
+lifecycle and privacy operations remain dedicated revision-protected commands.
+Persisted photographs continue to use authenticated native API previews and
+temporary local previews are revoked when replaced or destroyed. Event and
+Event Series assignment mutation remains deferred to Phase 7.
+
 **Approved / Implemented deployment boundary; runtime Unverified:** exact HTTPS storage
 origins are configured using `environment.mediaStorageOrigins` and the build
 variable `MEDIA_STORAGE_ORIGINS`, defaulting to `[]` in production. A verified
@@ -600,6 +639,27 @@ Source evidence: [`events.service.ts`](../src/app/core/events/events.service.ts)
 [`write-environment.mjs`](../scripts/write-environment.mjs), and
 [`environment.development.ts`](../src/environments/environment.development.ts).
 
+## Speaker Management V1 Phase 7 — Event assignment workspace
+
+The Event and Event Series detail workspaces expose a shared Speaker assignment
+surface. It uses the backend assignment routes for existing Speaker assignment,
+role changes, soft removal, and reinstatement, preserving server-authoritative
+role ordering and mandatory assignment revisions. Existing Speaker search is
+restricted to active, unrestricted directory results; previously removed
+assignments are surfaced for explicit reinstatement.
+
+Inline Speaker creation reuses the existing Speaker form and submits the
+backend's atomic assignment payload, including duplicate-review confirmation.
+Speaker photos use the authenticated native preview route, and links open the
+central Speaker profile. Event mutations require `EVENTS_EDIT`; Event Series
+mutations require `EVENTS_SERIES_MANAGE`; inline creation additionally requires
+`EVENTS_CREATE`. Capability loss is handled by the shared workspace and the API
+remains authoritative for authorization, privacy and revision conflicts.
+
+Phase 7 CRM regression coverage is implemented but not executed, consistent
+with the deferred test-execution policy. Angular build and specification
+TypeScript compilation pass; existing CSS budget warnings remain unrelated.
+
 ## Current Event location contract
 
 Event and Event Series create/edit workflows use the shared
@@ -639,3 +699,15 @@ locations submit their structured details, while Online locations clear physical
 assignments. This is source-inspected and covered by the final CRM suite, but
 browser/runtime authorization and operational deployment verification remain
 unverified.
+
+## Postponement and rescheduling
+
+The Event detail workspace uses the shared confirmation dialog for postponement
+with a mandatory staff reason. A postponed Event retains its original schedule
+for history, displays an independent Postponed lifecycle indicator and exposes
+Reschedule event only when both `EVENTS_EDIT` and `EVENTS_CANCEL` are available.
+Rescheduling reuses the Event write drawer scheduling controls in a focused mode
+for replacement start, end, timezone and reason, then refreshes the detail
+workspace and activity history. Publication state remains independent of the
+lifecycle display; no client-side completion or publication transition is
+inferred from dates.
