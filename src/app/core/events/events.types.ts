@@ -202,4 +202,5 @@ export interface EventActivity {
   operation?: string | null;
   media?: EventActivityMediaSummary | null;
   previous_media?: EventActivityMediaSummary | null;
+  reason?: string | null;
 }

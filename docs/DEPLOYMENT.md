@@ -1,5 +1,13 @@
 # Railway deployment
 
+## H7 final-hardening evidence
+
+The supplied H7 acceptance evidence records the current CRM baseline as 123
+frontend test files, **885 passed, 0 failed, 0 skipped**, with application and
+specification TypeScript validation and the Angular production build passing.
+Existing CSS budget warnings remain non-blocking. This documentation-only
+reconciliation did not rerun automated tests or deployment verification.
+
 The CRM is an Angular 21 browser application. It does not define an Angular
 SSR/server target, so Railway should build the browser bundle and serve the
 static files with `serve`.

@@ -210,6 +210,7 @@ export class PrivacyAdministrationPageComponent {
 
   selectStaff(userId: number): void {
     this.targetUserId = userId;
+    this.openCapabilityMenu.set(null);
     this.loadTarget();
   }
 
@@ -227,6 +228,7 @@ export class PrivacyAdministrationPageComponent {
     this.loading.set(true);
     this.error.set(null);
     this.target.set(null);
+    this.openCapabilityMenu.set(null);
     this.service.target(requestedTargetId).subscribe({
       next: value => { if (requestEpoch === this.authorizationEpoch) this.target.set(value); },
       error: error => {

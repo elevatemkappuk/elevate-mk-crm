@@ -159,8 +159,9 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
   flex: 0 0 auto;
   accent-color: var(--crm-action);
 }
-.crm-field { display: grid; gap: var(--crm-space-2); min-width: 0; }
-.crm-label { color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+.crm-field { display: grid; align-content: start; gap: var(--crm-space-2); min-width: 0; }
+.crm-label { display: block; min-width: 0; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+.crm-label > .crm-control { margin-top: var(--crm-space-2); }
 .crm-choice { display: flex; align-items: center; gap: var(--crm-space-2); min-height: var(--crm-control-height); }
 .crm-help, .crm-error { margin: 0; font-size: var(--crm-font-sm); line-height: var(--crm-leading); }
 .crm-help { color: var(--crm-text-muted); }

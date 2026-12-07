@@ -128,6 +128,29 @@ describe('EventWritePageComponent', () => {
     expect(page.persistedCover()?.id).toBe(12);
   });
 
+  it('keeps the Starts and Ends controls aligned while showing the cross-field error inline', () => {
+    const page = fixture.componentInstance;
+    page.form.controls.start_at.setValue('2030-01-15T12:00');
+    page.form.controls.end_at.setValue('2030-01-15T11:00');
+    fixture.detectChanges();
+
+    const end = fixture.nativeElement.querySelector('#event-end') as HTMLInputElement;
+    expect(end.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.querySelector('#event-end-error')?.textContent).toContain('end date and time must be later');
+    expect(fixture.nativeElement.querySelector('#event-start')?.classList.contains('crm-control')).toBe(true);
+  });
+
+  it('does not duplicate the cross-field date error in the page header', () => {
+    const page = fixture.componentInstance;
+    page.form.controls.start_at.setValue('2030-01-15T12:00');
+    page.form.controls.end_at.setValue('2030-01-15T11:00');
+    page.submit();
+    fixture.detectChanges();
+
+    expect(page.error()).toBeNull();
+    expect(fixture.nativeElement.querySelector('#event-end-error')?.textContent).toContain('end date and time must be later');
+  });
+
   it('preserves historical inactive classifications by omitting unchanged assignments from edits', () => {
     const inactiveEvent = { ...eventRecord, category: 17, tags: [23] };
     service.get.mockReturnValueOnce(of(inactiveEvent));

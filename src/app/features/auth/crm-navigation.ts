@@ -28,6 +28,7 @@ export const CRM_NAVIGATION: readonly CrmNavigationModule[] = [
     item('events.all', 'All events', '/events', 'M4 5h16v15H4z M8 3v4 M16 3v4 M4 9h16', { group: 'Operational', anyCapabilities: ['EVENTS_READ'] }),
     item('events.series', 'Event Series', '/event-series', 'M4 6h16 M4 12h10 M4 18h16 M17 9v6 M14 12h6', { group: 'Operational', anyCapabilities: ['EVENTS_READ'] }),
     item('events.venues', 'Venues', '/venues', 'M4 20V6l8-3 8 3v14M8 20v-5h8v5M8 9h.01M12 9h.01M16 9h.01', { group: 'Operational', anyCapabilities: ['EVENTS_READ'] }),
+    item('events.speakers', 'Speakers', '/speakers', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0', { group: 'Operational', anyCapabilities: ['EVENTS_READ'] }),
     item('events.categories', 'Event categories', '/administration/event-categories', 'M4 5h16v14H4zM8 9h8M8 13h5', { group: 'Configuration', anyCapabilities: ['EVENTS_CATEGORY_MANAGE', 'EVENTS_TAXONOMY_MANAGE'] }),
     item('events.tags', 'Event tags', '/administration/event-tags', 'M4 5h16v14H4zM8 9h8M8 13h5', { group: 'Configuration', anyCapabilities: ['EVENTS_TAG_MANAGE', 'EVENTS_TAXONOMY_MANAGE'] }),
     item('events.facilities', 'Facilities catalogue', '/administration/catalogue/facilities', 'M4 5h16v14H4zM8 9h8M8 13h5', { group: 'Configuration', anyCapabilities: ['EVENTS_FACILITY_CATALOGUE_MANAGE'] }),

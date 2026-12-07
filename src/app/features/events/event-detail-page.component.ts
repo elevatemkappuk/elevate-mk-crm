@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, OnDestroy, signal, untracked, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,20 +21,23 @@ import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer
 import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
 import { normalizeExternalVideoReference } from './external-video-reference';
 import { EventMediaWorkspaceComponent } from './event-media-workspace.component';
+import { EventWriteDrawerComponent } from './event-write-drawer.component';
+import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
 import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
-type DetailTab = 'overview' | 'media' | 'publication' | 'activity';
+type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
 export class EventDetailPageComponent implements OnDestroy {
+  @ViewChild('actionsMenu') private actionsMenu?: ElementRef<HTMLDetailsElement>;
   private readonly service = inject(EventsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -48,7 +51,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly activeTab = signal<DetailTab>('overview');
   readonly tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'publication', label: 'Publication' }, { id: 'activity', label: 'Activity history' },
+    { id: 'publication', label: 'Publication' }, { id: 'speakers', label: 'Speakers' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly media = signal<EventMedia[]>([]);
   readonly mediaState = signal<'loading' | 'success' | 'error'>('loading');
@@ -76,6 +79,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly confirmReason = signal('');
   readonly confirmMediaId = signal<number | null>(null);
   readonly confirmScheduleId = signal<number | null>(null);
+  readonly rescheduleOpen = signal(false);
   private requestVersion = 0;
   private activityRequestVersion = 0;
   private activityInFlight = false;
@@ -107,6 +111,14 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly canRestore = () => this.access.hasCapability('EVENTS_RESTORE') && !!this.event()?.is_archived;
   readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
+  readonly canReschedule = () => !!this.event() && this.event()!.status === 'POSTPONED' && this.access.hasCapability('EVENTS_EDIT') && this.access.hasCapability('EVENTS_CANCEL') && !this.event()!.is_archived;
+  readonly hasAvailableActions = () => {
+    const current = this.event();
+    return (!!current && this.canPublish() && (current.publication_status === 'UNPUBLISHED' || current.publication_status === 'PUBLISHED'))
+      || (!!current && this.canCancel() && current.status === 'SCHEDULED')
+      || this.canArchive() || this.canRestore() || this.canDelete();
+  };
+  closeActionsMenu(): void { if (this.actionsMenu) this.actionsMenu.nativeElement.open = false; }
 
   constructor() {
     this.activeTab.set(this.initialTabFromRoute());
@@ -143,6 +155,7 @@ export class EventDetailPageComponent implements OnDestroy {
         untracked(() => this.load());
       }
     });
+    effect(() => { this.event(); this.canPublish(); this.canCancel(); this.canArchive(); this.canRestore(); this.canDelete(); if (!this.hasAvailableActions()) untracked(() => this.closeActionsMenu()); });
     this.load();
   }
 
@@ -172,7 +185,7 @@ export class EventDetailPageComponent implements OnDestroy {
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'publication' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'activity' ? requested : 'overview';
   }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
@@ -328,6 +341,8 @@ export class EventDetailPageComponent implements OnDestroy {
   requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
     this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
   }
+  requestReschedule(): void { if (this.canReschedule()) this.rescheduleOpen.set(true); }
+  rescheduleSaved(event: EventRecord): void { this.rescheduleOpen.set(false); this.event.set(event); this.markActivityStale(); this.load(); }
 
   requestMediaRemoval(mediaId: number): void { this.confirmMediaId.set(mediaId); this.confirmAction.set('removeMedia'); this.confirmOpen.set(true); }
   requestScheduleCancellation(scheduleId: number): void { this.confirmScheduleId.set(scheduleId); this.confirmAction.set('cancelSchedule'); this.confirmOpen.set(true); }
@@ -340,22 +355,22 @@ export class EventDetailPageComponent implements OnDestroy {
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();
       if (!mediaId) return this.finishConfirmation();
-      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.operationError.set('The media item could not be removed.'); this.confirmBusy.set(false); } });
+      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.toast.error('Media not removed', 'The media item could not be removed.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'cancelSchedule') {
       const scheduleId = this.confirmScheduleId();
       if (!scheduleId) return this.finishConfirmation();
-      this.service.cancelSchedule(this.id, scheduleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Publication schedule cancelled'); this.load(); }, error: () => { this.operationError.set('The publication schedule could not be cancelled.'); this.confirmBusy.set(false); } });
+      this.service.cancelSchedule(this.id, scheduleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Publication schedule cancelled'); this.load(); }, error: () => { this.toast.error('Publication schedule not cancelled', 'The publication schedule could not be cancelled.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'delete') {
-      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.operationError.set('The draft could not be deleted. The API may require a different lifecycle state.'); this.confirmBusy.set(false); } });
+      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.toast.error('Draft not deleted', 'The draft could not be deleted. The current lifecycle state may not allow this action.'); this.confirmBusy.set(false); } });
       return;
     }
     this.service.transition(this.id, action, this.confirmReason().trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => { this.event.set(event); this.finishConfirmation(); this.toast.success(this.actionSuccessTitle(action)); this.load(); },
-      error: () => { this.operationError.set('The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
+      error: () => { this.toast.error('Event action failed', 'The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
     });
   }
 
@@ -373,7 +388,7 @@ export class EventDetailPageComponent implements OnDestroy {
     }
     this.service.schedulePublication(this.id, raw.action, executeAt, this.idempotencyKey()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.saving.set(false); this.scheduleForm.reset({ action: raw.action, execute_at: '' }); this.toast.success('Publication scheduled'); this.load(); },
-      error: (error: HttpErrorResponse) => { this.saving.set(false); this.scheduleError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to schedule publication.' : 'The publication schedule could not be saved.'); },
+      error: (error: HttpErrorResponse) => { this.saving.set(false); const message = error.status === 401 || error.status === 403 ? 'You do not have permission to schedule publication.' : 'The publication schedule could not be saved.'; this.scheduleError.set(null); this.toast.error('Publication schedule not saved', message); },
     });
   }
 
@@ -501,11 +516,11 @@ export class EventDetailPageComponent implements OnDestroy {
       const location = item?.purpose === 'COVER' ? 'as this event’s cover image' : item?.purpose === 'RESOURCE' ? 'from this event’s resources' : 'from this event’s gallery';
       return `Remove “${name}” ${location}? It will no longer be part of the event’s active media. This does not permanently delete the stored file.`;
     }
-    return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'Postponing records the event as postponed. Its existing event record and publication state remain otherwise unchanged.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.';
+    return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'This event will be marked as postponed. You can set a new date when it has been confirmed.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.';
   }
   private confirmedMedia(): EventMedia | null { const id = this.confirmMediaId(); return id === null ? null : this.media().find(item => item.id === id) ?? null; }
   private mediaDisplayName(item: EventMedia): string { return item.title.trim() || item.original_filename.trim() || (item.external_provider ? `${item.external_provider} video` : 'Untitled media'); }
-  requireReason(): boolean { return this.confirmAction() === 'cancel'; }
+  requireReason(): boolean { return this.confirmAction() === 'cancel' || this.confirmAction() === 'postpone'; }
   confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' || action === 'removeMedia' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
 
   private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
