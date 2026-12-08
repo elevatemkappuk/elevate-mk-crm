@@ -7,6 +7,7 @@ import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorBranding, Sponsor } from '../../core/sponsors/sponsors.types';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
@@ -14,7 +15,7 @@ type BrandingEditorMode = 'upload' | 'replace' | 'metadata';
 
 @Component({
   selector: 'app-sponsor-branding-section',
-  imports: [CommonModule, ConfirmationDialogComponent, MediaFilePickerComponent],
+  imports: [CommonModule, ConfirmationDialogComponent, CrmDrawerComponent, MediaFilePickerComponent],
   templateUrl: './sponsor-branding-section.component.html',
   styleUrl: './sponsor-branding-section.component.css',
 })
@@ -32,6 +33,7 @@ export class SponsorBrandingSectionComponent {
   readonly editorMode = signal<BrandingEditorMode | null>(null);
   readonly editorTarget = signal<SponsorBranding | null>(null);
   readonly selectedFile = signal<File | null>(null);
+  readonly selectedPreviewUrl = signal<string | null>(null);
   readonly altText = signal('');
   readonly removeTarget = signal<SponsorBranding | null>(null);
   readonly previewErrors = signal<Record<number, boolean>>({});
@@ -40,6 +42,7 @@ export class SponsorBrandingSectionComponent {
   private previouslyManaged = false;
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.releaseSelectedPreview());
     effect(() => {
       const sponsor = this.sponsor();
       const managed = this.canManage();
@@ -50,6 +53,7 @@ export class SponsorBrandingSectionComponent {
         this.editorMode.set(null);
         this.editorTarget.set(null);
         this.removeTarget.set(null);
+        this.clearSelectedFile();
       }
       this.previouslyManaged = managed;
       if (!lostManagement) untracked(() => this.load(sponsor.id));
@@ -83,24 +87,28 @@ export class SponsorBrandingSectionComponent {
 
   openUpload(): void {
     if (!this.mutationAllowed()) return;
-    this.editorMode.set('upload'); this.editorTarget.set(null); this.selectedFile.set(null); this.altText.set(''); this.errorMessage.set(null);
+    this.editorMode.set('upload'); this.editorTarget.set(null); this.clearSelectedFile(); this.altText.set(''); this.errorMessage.set(null);
   }
 
   openReplace(item: SponsorBranding): void {
     if (!this.mutationAllowed() || !item.is_active) return;
-    this.editorMode.set('replace'); this.editorTarget.set(item); this.selectedFile.set(null); this.altText.set(item.alt_text); this.errorMessage.set(null);
+    this.editorMode.set('replace'); this.editorTarget.set(item); this.clearSelectedFile(); this.altText.set(item.alt_text); this.errorMessage.set(null);
   }
 
   openMetadata(item: SponsorBranding): void {
     if (!this.mutationAllowed() || !item.is_active) return;
-    this.editorMode.set('metadata'); this.editorTarget.set(item); this.selectedFile.set(null); this.altText.set(item.alt_text); this.errorMessage.set(null);
+    this.editorMode.set('metadata'); this.editorTarget.set(item); this.clearSelectedFile(); this.altText.set(item.alt_text); this.errorMessage.set(null);
   }
 
-  closeEditor(): void { if (!this.saving()) { this.editorMode.set(null); this.editorTarget.set(null); this.selectedFile.set(null); } }
-  setFile(file: File | null): void { this.selectedFile.set(file); }
+  closeEditor(): void { if (!this.saving()) { this.editorMode.set(null); this.editorTarget.set(null); this.clearSelectedFile(); } }
+  setFile(file: File | null): void {
+    this.releaseSelectedPreview();
+    this.selectedFile.set(file);
+    if (file?.type.startsWith('image/')) this.selectedPreviewUrl.set(URL.createObjectURL(file));
+  }
   setAltText(value: string): void { this.altText.set(value); }
-  editorTitle(): string { return this.editorMode() === 'replace' ? 'Replace branding' : this.editorMode() === 'metadata' ? 'Edit alternative text' : 'Upload branding'; }
-  editorSubmitLabel(): string { return this.editorMode() === 'replace' ? 'Replace branding' : this.editorMode() === 'metadata' ? 'Save alternative text' : 'Upload branding'; }
+  editorTitle(): string { return this.editorMode() === 'replace' ? 'Replace logo' : this.editorMode() === 'metadata' ? 'Edit alternative text' : 'Upload logo'; }
+  editorSubmitLabel(): string { return this.editorMode() === 'replace' ? 'Replace logo' : this.editorMode() === 'metadata' ? 'Save alternative text' : 'Upload logo'; }
   editorNeedsFile(): boolean { return this.editorMode() !== 'metadata'; }
 
   saveEditor(): void {
@@ -154,6 +162,8 @@ export class SponsorBrandingSectionComponent {
   formatBytes(value: number): string { if (!value) return 'Size unavailable'; const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0; while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; } return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`; }
 
   private handleError(error: unknown): void { this.saving.set(false); const parsed = parseApiValidationError(error); this.errorMessage.set(parsed.summary ?? 'The branding change could not be completed. Refresh and try again.'); }
-  private clearProtectedState(): void { this.requestVersion += 1; this.items.set([]); this.editorMode.set(null); this.editorTarget.set(null); this.selectedFile.set(null); this.removeTarget.set(null); this.saving.set(false); this.errorMessage.set('Sponsor access is no longer available.'); }
+  private clearSelectedFile(): void { this.releaseSelectedPreview(); this.selectedFile.set(null); }
+  private releaseSelectedPreview(): void { const url = this.selectedPreviewUrl(); if (url) URL.revokeObjectURL(url); this.selectedPreviewUrl.set(null); }
+  private clearProtectedState(): void { this.requestVersion += 1; this.items.set([]); this.editorMode.set(null); this.editorTarget.set(null); this.clearSelectedFile(); this.removeTarget.set(null); this.saving.set(false); this.errorMessage.set('Sponsor access is no longer available.'); }
 }
 
