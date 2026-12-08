@@ -1,5 +1,5 @@
 <section class="branding card" aria-labelledby="branding-heading">
-  <div class="section-header"><div><h2 id="branding-heading">Branding</h2><p>Protected Sponsor images are rendered through the authenticated API preview endpoint.</p></div>@if (mutationAllowed()) { <button type="button" class="crm-button crm-button--primary" (click)="openUpload()">Upload branding</button> }</div>
+  <div class="section-header"><div><h2 id="branding-heading">Branding</h2><p>Manage the Sponsor's current logo and alternative text.</p></div>@if (mutationAllowed()) { <button type="button" class="crm-button crm-button--primary" (click)="openUpload()">Upload branding</button> }</div>
   @if (errorMessage()) { <p class="inline-error" role="alert">{{ errorMessage() }}</p> }
   @if (loading()) { <p aria-live="polite">Loading branding...</p> }
   @else if (!items().length) { <p class="empty">No branding has been uploaded.</p> }
