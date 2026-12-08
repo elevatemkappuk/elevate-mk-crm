@@ -34,7 +34,10 @@
 .document-list small { display: block; color: var(--crm-text-muted); margin-top: .25rem; }
 .document-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--crm-space-2); }
 .compact-control { max-width: 13rem; }
-.drawer-form { display: grid; gap: var(--crm-space-4); padding-bottom: var(--crm-space-5); }
+.drawer-form { display: grid; gap: var(--crm-space-4); padding-bottom: 0; }
+.drawer-form textarea { min-height: 6rem; resize: vertical; }
+.drawer-form .crm-label { display: grid; gap: var(--crm-space-2); }
+.drawer-form .crm-help { margin: 0; color: var(--crm-text-secondary); font-size: var(--crm-font-size-sm); }
 .actions-menu { position: relative; }
 .actions-menu__panel { position: absolute; z-index: 5; right: 0; top: calc(100% + .35rem); min-width: 13rem; padding: .35rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius); background: var(--crm-surface); box-shadow: var(--crm-shadow); }
 .actions-menu__panel button { display: block; width: 100%; border: 0; border-radius: .35rem; background: transparent; color: var(--crm-text-strong); cursor: pointer; padding: .65rem .75rem; text-align: left; }
