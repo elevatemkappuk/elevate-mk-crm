@@ -34,7 +34,7 @@ export class SponsorDashboardPageComponent {
   readonly canManage = computed(() => canManagePeople(this.auth.currentUser()));
   readonly periods: Array<{ value: SponsorDashboardPeriod; label: string }> = [
     { value: 'current_year', label: 'Current year' }, { value: 'selected_year', label: 'Selected year' },
-    { value: 'all', label: 'All available dates' }, { value: 'custom', label: 'Custom range' },
+    { value: 'all', label: 'All time' }, { value: 'custom', label: 'Custom range' },
   ];
 
   constructor() {
@@ -84,11 +84,37 @@ export class SponsorDashboardPageComponent {
     });
   }
 
-  updatePeriod(value: SponsorDashboardPeriod): void { this.filters.update(current => ({ ...current, period: value })); if (value !== 'custom' && value !== 'selected_year') this.load(); }
-  updateYear(value: string): void { this.filters.update(current => ({ ...current, year: value ? Number(value) : null })); }
+  updatePeriod(value: SponsorDashboardPeriod): void {
+    this.filters.update(current => ({ ...current, period: value, year: value === 'selected_year' ? (current.year ?? new Date().getFullYear()) : current.year }));
+    if (value !== 'custom') this.load();
+  }
+  updateYear(value: string): void { this.filters.update(current => ({ ...current, year: value ? Number(value) : null })); if (value && this.filters().period === 'selected_year') this.load(); }
   updateDate(key: 'start_date' | 'end_date', value: string): void { this.filters.update(current => ({ ...current, [key]: value })); }
   submit(): void { this.load(); }
   clearFilters(): void { this.filters.set({ ...DEFAULT_FILTERS }); this.load(); }
   money(value: string): string { return `£${value}`; }
   count(value: string, items: Array<{ value: string; count: number }> | null): number { return items?.find(item => item.value === value)?.count ?? 0; }
+  statusLabel(value: string): string {
+    const labels: Record<string, string> = {
+      DRAFT: 'Draft', CONFIRMED: 'Confirmed', TERMINATED: 'Terminated', CANCELLED: 'Cancelled',
+      AGREED: 'Agreed', PARTIALLY_FULFILLED: 'Partially fulfilled', FULFILLED: 'Fulfilled', NOT_FULFILLED: 'Not fulfilled',
+    };
+    return labels[value] ?? value.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, letter => letter.toUpperCase());
+  }
+  formatDate(value: string | null): string {
+    if (!value) return '';
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
+  }
+  periodLabel(): string {
+    const filter = this.filters();
+    if (filter.period === 'current_year') return 'Current year';
+    if (filter.period === 'selected_year') return `${filter.year ?? 'Selected'} year`;
+    if (filter.period === 'all') return 'All time';
+    return 'Custom date range';
+  }
+  proportion(value: number, items: Array<{ value: string; count: number }>): number {
+    const total = items.reduce((sum, item) => sum + item.count, 0);
+    return total ? Math.round((value / total) * 100) : 0;
+  }
 }

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
@@ -26,6 +27,7 @@ describe('SponsorDashboardPageComponent', () => {
         { provide: StaffAccessService, useValue: access },
         { provide: AuthService, useValue: { currentUser: () => null } },
         { provide: SponsorDashboardService, useValue: { load: vi.fn().mockReturnValue(of(projection)) } },
+        provideRouter([]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(SponsorDashboardPageComponent);
@@ -49,5 +51,65 @@ describe('SponsorDashboardPageComponent', () => {
     second.next(projection);
     first.next({ ...projection, sponsors: { ...projection.sponsors, total: 99 } });
     expect(fixture.componentInstance.data()?.sponsors.total).toBe(1);
+  });
+
+  it('hides nullable private sections instead of rendering zero values', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Sponsorship overview');
+    expect(text).not.toContain('Financial overview');
+    expect(text).not.toContain('Arrangement status');
+    expect(text).not.toContain('Contributions');
+    expect(text).not.toContain('Elevate commitments');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[routerlink="/sponsors"]')).toBeNull();
+  });
+
+  it('renders classification directory links and private summaries from the DTO', () => {
+    fixture.componentInstance.data.set({
+      ...projection,
+      sponsors: {
+        total: 4,
+        active: 4,
+        archived: 0,
+        classification_counts: [
+          { value: 'CURRENT', count: 1 }, { value: 'UPCOMING', count: 1 },
+          { value: 'PROSPECTIVE', count: 1 }, { value: 'FORMER', count: 1 },
+        ],
+      },
+      arrangements: {
+        total: 2,
+        by_status: [{ value: 'CONFIRMED', count: 2 }],
+        by_scope: [{ value: 'EVENT', count: 2 }],
+        by_contribution_type: [],
+      },
+      financial: { arrangement_count: 2, agreed_amount: '100.00', received_amount: '25.00', outstanding_amount: '75.00' },
+      fulfilment: {
+        contributions: [{ value: 'AGREED', count: 1 }],
+        elevate_commitments: [{ value: 'AGREED', count: 1 }],
+        contribution_estimated_value_gbp: '50.00',
+        commitment_estimated_value_gbp: '20.00',
+      },
+      expiry: { within_30_days: 1, agreed_amount: '100.00' },
+      overdue: { balance_count: 1, balance_amount: '75.00', commitment_count: 1, commitment_estimated_value_gbp: '20.00' },
+      non_financial: { arrangement_count: 1, contribution_count: 1, by_status: [{ value: 'AGREED', count: 1 }], estimated_value_gbp: '50.00' },
+      financial_data_available: true,
+    });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Financial overview');
+    expect(host.textContent).toContain('Requires attention');
+    expect(host.textContent).toContain('Arrangements expiring within 30 days');
+    expect(host.textContent).toContain('Overdue financial balances');
+    expect(host.textContent).toContain('Overdue Elevate commitments');
+    expect(host.textContent).not.toContain('Overdue fulfilment');
+    expect(host.querySelectorAll('.attention-card')).toHaveLength(3);
+    expect(host.textContent).toContain('£75.00');
+    expect(host.textContent).toContain('£20.00');
+    expect(host.textContent).toContain('Elevate commitments');
+    expect(host.querySelector('a[href="/sponsors?classification=CURRENT"]')).not.toBeNull();
+    const classificationIcons = Array.from(host.querySelectorAll('.classification-card__icon'));
+    expect(classificationIcons).toHaveLength(4);
+    expect(classificationIcons.every(icon => icon.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(host.textContent).toContain('£100.00');
   });
 });
