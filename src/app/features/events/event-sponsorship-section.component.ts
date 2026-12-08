@@ -10,13 +10,12 @@ import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { ContextualRecognition } from '../../core/sponsors/sponsors.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
-import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-event-sponsorship-section',
-  imports: [CommonModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent],
+  imports: [CommonModule, RouterLink, ConfirmationDialogComponent, StateMessageComponent],
   templateUrl: './event-sponsorship-section.component.html',
   styleUrl: './event-sponsorship-section.component.css',
 })
@@ -41,8 +40,18 @@ export class EventSponsorshipSectionComponent {
       this.eventId();
       this.eventSeriesId();
       const ready = this.access.status() === 'ready';
-      const allowed = ready && this.access.hasCapability('EVENTS_READ');
-      if (!allowed) {
+      if (!ready) {
+        this.requestVersion += 1;
+        untracked(() => {
+          this.rows.set([]);
+          this.loading.set(true);
+          this.mutation.set(null);
+          this.busy.set(false);
+        });
+        this.error.set(null);
+        return;
+      }
+      if (!this.access.hasCapability('EVENTS_READ')) {
         this.requestVersion += 1;
         untracked(() => {
           this.rows.set([]);

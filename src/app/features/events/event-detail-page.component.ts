@@ -174,16 +174,25 @@ export class EventDetailPageComponent implements OnDestroy {
     this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion, event); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
       error: (error: HttpErrorResponse) => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
   }
 
-  private loadLocationMeta(requestVersion: number): void {
+  private loadLocationMeta(requestVersion: number, event: EventRecord): void {
     this.locationNavigationUrl.set(null);
     this.locationFreshness.set(null);
     this.service.locationNavigation(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
-    this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
+    const eligible = new Date(event.start_at).getTime() > Date.now()
+      && !event.is_archived
+      && !['CANCELLED', 'COMPLETED'].includes(event.status)
+      && !event.is_customized_occurrence;
+    if (eligible) {
+      this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); },
+        error: () => { if (requestVersion === this.requestVersion) this.locationFreshness.set(null); },
+      });
+    }
   }
 
   selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }

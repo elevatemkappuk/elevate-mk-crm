@@ -30,7 +30,8 @@ import type { SponsorDashboardData, SponsorDashboardPeriod } from './sponsor-das
 @Injectable({ providedIn: 'root' })
 export class SponsorsService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${inject(API_CONFIG).apiBaseUrl}/sponsors`;
+  private readonly apiBaseUrl = inject(API_CONFIG).apiBaseUrl;
+  private readonly baseUrl = `${this.apiBaseUrl}/sponsors`;
 
   list(query: SponsorDirectoryQuery): Observable<PaginatedResponse<Sponsor>> {
     let params = new HttpParams()
@@ -174,9 +175,9 @@ export class SponsorsService {
     return this.http.post<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/correct/`, payload);
   }
 
-  eventSponsorships(eventId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/events/${eventId}/sponsorships/`); }
+  eventSponsorships(eventId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${this.apiBaseUrl}/events/${eventId}/sponsorships/`); }
 
-  eventSeriesSponsorships(seriesId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/event-series/${seriesId}/sponsorships/`); }
+  eventSeriesSponsorships(seriesId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${this.apiBaseUrl}/event-series/${seriesId}/sponsorships/`); }
 
   historicalRecognitions(eventId?: number, sponsorId?: number, page = 1, pageSize = 25): Observable<PaginatedResponse<HistoricalRecognition>> {
     let params = new HttpParams().set('page', String(page)).set('page_size', String(pageSize)); if (eventId !== undefined) params = params.set('event_id', String(eventId)); if (sponsorId !== undefined) params = params.set('sponsor_id', String(sponsorId));

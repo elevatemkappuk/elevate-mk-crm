@@ -59,7 +59,7 @@
 
     @if (activeTab() === 'speakers') { <app-speaker-assignment-workspace parentType="event-series" [parentId]="item.id" [parentName]="item.title" [parentActive]="item.is_active" /> }
 
-    @if (activeTab() === 'sponsorships') { <div class="crm-section-heading"><div><h2>Sponsorships</h2><p class="help-copy">Manage Event Series sponsorships and inherited recognition sources.</p></div>@if (canRead() && item.is_active) { <a class="crm-button crm-button--primary" [routerLink]="['/sponsorship-arrangements/new']" [queryParams]="{ event_series_id: item.id }">Add arrangement</a> }</div><app-event-sponsorship-section [eventSeriesId]="item.id" /> }
+    @if (activeTab() === 'sponsorships') { <section class="assignment-workspace" aria-labelledby="event-series-sponsorship-title"><header class="crm-page-heading"><div><h2 id="event-series-sponsorship-title">Sponsorships</h2><p>Manage Event Series sponsorship arrangements and recognition.</p></div>@if (canRead() && item.is_active) { <a class="crm-button crm-button--brand" [routerLink]="['/sponsorship-arrangements/new']" [queryParams]="{ event_series_id: item.id }">Add arrangement</a> }</header><app-event-sponsorship-section [eventSeriesId]="item.id" /></section> }
 
     @if (activeTab() === 'activity') {
       <app-crm-section-card title="Activity history">

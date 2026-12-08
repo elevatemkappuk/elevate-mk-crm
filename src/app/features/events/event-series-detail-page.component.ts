@@ -148,7 +148,7 @@ export class EventSeriesDetailPageComponent {
           const seriesRows = Array.isArray(result.series) ? result.series : result.series.results;
           const series = seriesRows.find(item => item.id === this.id) ?? null;
           this.series.set(series);
-          this.loadLocationMeta(version);
+          if (series) this.loadLocationMeta(version, series);
           this.preview.set(result.preview);
           this.generatedEvents.set(result.events.filter(event => event.series === this.id));
           this.media.set(result.media);
@@ -183,11 +183,16 @@ export class EventSeriesDetailPageComponent {
     return (series.tags ?? []).map(id => this.tags().find(tag => tag.id === id)?.name ?? `Tag ${id}`);
   }
 
-  private loadLocationMeta(requestVersion: number): void {
+  private loadLocationMeta(requestVersion: number, series: EventSeries): void {
     this.locationNavigationUrl.set(null);
     this.locationFreshness.set(null);
     this.service.locationNavigation(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
-    this.service.locationFreshness(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
+    if (series.is_active) {
+      this.service.locationFreshness(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); },
+        error: () => { if (requestVersion === this.requestVersion) this.locationFreshness.set(null); },
+      });
+    }
   }
 
   selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }

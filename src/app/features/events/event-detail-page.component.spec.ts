@@ -61,6 +61,24 @@ describe('EventDetailPageComponent', () => {
 
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
 
+  it('keeps optional location freshness failures from interrupting Event loading', () => {
+    events.locationFreshness.mockReturnValue(throwError(() => new Error('freshness unavailable')));
+
+    expect(() => (fixture.componentInstance as unknown as { loadLocationMeta: (version: number, event: EventRecord) => void }).loadLocationMeta(1, {
+      start_at: '2099-01-01T10:00:00Z', is_archived: false, status: 'SCHEDULED',
+    } as EventRecord)).not.toThrow();
+  });
+
+  it('does not request freshness for an Event that is ineligible by its authoritative state', () => {
+    const page = fixture.componentInstance as unknown as { loadLocationMeta: (version: number, event: EventRecord) => void };
+
+    page.loadLocationMeta(1, {
+      start_at: '2020-01-01T10:00:00Z', is_archived: false, status: 'COMPLETED',
+    } as EventRecord);
+
+    expect(events.locationFreshness).not.toHaveBeenCalled();
+  });
+
   it('does not expose the action menu when no effective lifecycle or publication action is available', () => {
     const page = fixture.componentInstance;
     vi.spyOn(page, 'canPublish').mockReturnValue(false);

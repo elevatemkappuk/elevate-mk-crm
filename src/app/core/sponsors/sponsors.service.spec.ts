@@ -40,6 +40,18 @@ describe('SponsorsService', () => {
     expect(result).toEqual({ count: 0, next: null, previous: null, results: [] });
   });
 
+  it('dispatches contextual Event and Event Series sponsorship requests', () => {
+    service.eventSponsorships(24).subscribe();
+    const eventRequest = http.expectOne(`${base}/events/24/sponsorships/`);
+    expect(eventRequest.request.method).toBe('GET');
+    eventRequest.flush([]);
+
+    service.eventSeriesSponsorships(9).subscribe();
+    const seriesRequest = http.expectOne(`${base}/event-series/9/sponsorships/`);
+    expect(seriesRequest.request.method).toBe('GET');
+    seriesRequest.flush([]);
+  });
+
   it('requests the backend-authoritative Sponsor reporting projection for a custom period', () => {
     service.dashboard('custom', undefined, '2026-04-01', '2026-04-30').subscribe();
     const request = http.expectOne(`${base}/sponsors/dashboard/?period=custom&start_date=2026-04-01&end_date=2026-04-30`);
