@@ -123,6 +123,19 @@ describe('app routes', () => {
     expect(childPaths).not.toContain('events');
   });
 
+  it('registers arrangement creation before the parameterised and directory routes', () => {
+    const crmShell = routes.find(route => route.path === '' && route.children?.some(child => child.path === 'dashboard'));
+    const sponsorShell = crmShell?.children?.find(child => child.path === '' && child.children?.some(nested => nested.path === 'sponsor-management'));
+    const arrangementPaths = sponsorShell?.children?.map(child => child.path).filter(path => path?.startsWith('sponsorship-arrangements')) ?? [];
+
+    expect(arrangementPaths.slice(0, 4)).toEqual([
+      'sponsorship-arrangements/new',
+      'sponsorship-arrangements/:id/edit',
+      'sponsorship-arrangements/:id',
+      'sponsorship-arrangements',
+    ]);
+  });
+
   async function stabilize(harness: RouterTestingHarness) {
     await harness.fixture.whenStable();
     harness.detectChanges();
