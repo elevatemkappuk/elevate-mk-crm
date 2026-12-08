@@ -13,11 +13,13 @@ import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { SponsorBrandingSectionComponent } from './sponsor-branding-section.component';
+import { SponsorWritePageComponent } from './sponsor-write-page.component';
 
-@Component({ selector: 'app-sponsor-detail-page', imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, SponsorBrandingSectionComponent], templateUrl: './sponsor-detail-page.component.html', styleUrl: './sponsor-detail-page.component.css' })
+@Component({ selector: 'app-sponsor-detail-page', imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, SponsorBrandingSectionComponent, SponsorWritePageComponent], templateUrl: './sponsor-detail-page.component.html', styleUrl: './sponsor-detail-page.component.css' })
 export class SponsorDetailPageComponent {
   private readonly route = inject(ActivatedRoute); private readonly service = inject(SponsorsService); private readonly auth = inject(AuthService); private readonly toast = inject(ToastService); private readonly destroyRef = inject(DestroyRef);
   readonly id = Number(this.route.snapshot.paramMap.get('id')); readonly sponsor = signal<Sponsor | null>(null); readonly activity = signal<SponsorActivityEvent[]>([]); readonly loading = signal(true); readonly activityLoading = signal(true); readonly errorMessage = signal<string | null>(null); readonly activityError = signal<string | null>(null); readonly lifecycleAction = signal<'archive' | 'restore' | null>(null); readonly lifecycleReason = signal(''); readonly lifecycleSubmitting = signal(false); readonly canManage = computed(() => canManagePeople(this.auth.currentUser())); readonly canArchive = computed(() => isCrmAdmin(this.auth.currentUser()));
+  readonly editDrawerOpen = signal(false);
   private requestVersion = 0;
   private accessEpoch = 0;
   private managementEpoch = 0;
@@ -42,6 +44,8 @@ export class SponsorDetailPageComponent {
   lifecycleConfirmLabel(): string { return this.lifecycleAction() === 'archive' ? 'Archive Sponsor' : 'Restore Sponsor'; }
   confirmLifecycle(): void { const sponsor = this.sponsor(); const action = this.lifecycleAction(); const reason = this.lifecycleReason().trim(); if (!sponsor || !action || !reason || this.lifecycleSubmitting()) return; const epoch = this.accessEpoch; const managementEpoch = this.managementEpoch; this.lifecycleSubmitting.set(true); this.service.changeLifecycle(this.id, { action, expected_revision: sponsor.revision, justification: reason }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: updated => { if (epoch !== this.accessEpoch || managementEpoch !== this.managementEpoch || !hasStaffCrmAccess(this.auth.currentUser()) || !canManagePeople(this.auth.currentUser())) { this.invalidateProtectedState(); return; } this.sponsor.set(updated); this.lifecycleSubmitting.set(false); this.closeLifecycle(); this.toast.success(action === 'archive' ? 'Sponsor archived' : 'Sponsor restored'); this.loadActivity(); }, error: (error: HttpErrorResponse) => { this.lifecycleSubmitting.set(false); const parsed = parseApiValidationError(error); this.toast.error('Sponsor update failed', parsed.summary ?? 'Refresh the Sponsor and try again.'); } }); }
   displayValue(value: string | null | undefined): string { return value?.trim() || 'Not provided'; }
+  openEdit(): void { if (this.canManage() && this.sponsor()?.is_archived === false) this.editDrawerOpen.set(true); }
+  closeEdit(): void { this.editDrawerOpen.set(false); }
   activityLabel(event: SponsorActivityEvent): string { return event.action.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, value => value.toUpperCase()); }
   activityActor(event: SponsorActivityEvent): string { return event.actor?.email || 'System'; }
   private invalidateProtectedState(): void { this.accessEpoch += 1; this.requestVersion += 1; this.sponsor.set(null); this.activity.set([]); this.activityError.set(null); this.errorMessage.set('Sponsor access is no longer available.'); this.loading.set(false); this.activityLoading.set(false); this.lifecycleAction.set(null); this.lifecycleReason.set(''); }

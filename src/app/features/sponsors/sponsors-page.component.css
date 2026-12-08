@@ -21,6 +21,7 @@ td { color: var(--crm-text-secondary); }
 tbody tr:hover { background: var(--crm-info-surface); }
 .row-link { color: var(--crm-text-strong); font-weight: 700; text-decoration: none; }
 .row-link:hover { color: var(--crm-action); text-decoration: underline; }
+.row-action-button { border: 0; padding: 0; font: inherit; background: transparent; cursor: pointer; }
 .state-card { min-height: 8rem; align-content: center; }
 .state-card p { margin: 0; color: var(--crm-text-secondary); }
 .state-card-error { border-color: var(--crm-error); background: var(--crm-error-surface); }

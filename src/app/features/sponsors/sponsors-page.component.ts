@@ -9,6 +9,7 @@ import { canManagePeople } from '../../core/auth/auth-access';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { Sponsor, SponsorClassification, SponsorDirectoryQuery, SponsorOrdering, SponsorPageSize, SponsorType } from '../../core/sponsors/sponsors.types';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { SponsorWritePageComponent } from './sponsor-write-page.component';
 
 const DEFAULT_QUERY: SponsorDirectoryQuery = {
   q: '', sponsor_type: '', classification: '', lifecycle: 'active', ordering: 'name', page: 1, page_size: 25,
@@ -16,7 +17,7 @@ const DEFAULT_QUERY: SponsorDirectoryQuery = {
 
 @Component({
   selector: 'app-sponsors-page',
-  imports: [CommonModule, RouterLink, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, StatusBadgeComponent, SponsorWritePageComponent],
   templateUrl: './sponsors-page.component.html',
   styleUrl: './sponsors-page.component.css',
 })
@@ -39,6 +40,8 @@ export class SponsorsPageComponent {
     { label: 'Newest created', value: '-created' }, { label: 'Oldest created', value: 'created' },
   ];
   readonly classificationTones: Record<SponsorClassification, StatusBadgeTone> = { CURRENT: 'success', UPCOMING: 'info', FORMER: 'warning', PROSPECTIVE: 'neutral' };
+  readonly writeDrawerOpen = signal(false);
+  readonly editingId = signal<number | null>(null);
 
   constructor() { this.load(); }
 
@@ -65,5 +68,8 @@ export class SponsorsPageComponent {
   displayName(sponsor: Sponsor): string { return sponsor.display_name || sponsor.organization_name || `${sponsor.first_name} ${sponsor.last_name}`.trim(); }
   classificationLabel(value: SponsorClassification): string { return value[0] + value.slice(1).toLowerCase(); }
   parsePageSize(value: string): SponsorPageSize { return Number(value) as SponsorPageSize; }
+  openCreate(): void { this.editingId.set(null); this.writeDrawerOpen.set(true); }
+  openEdit(id: number): void { this.editingId.set(id); this.writeDrawerOpen.set(true); }
+  closeWriteDrawer(): void { this.writeDrawerOpen.set(false); this.editingId.set(null); }
 }
 

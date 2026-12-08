@@ -10,12 +10,13 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorDashboardService } from '../../core/sponsors/sponsor-dashboard.service';
 import { SponsorDashboardData, SponsorDashboardFilters, SponsorDashboardPeriod } from '../../core/sponsors/sponsor-dashboard.types';
+import { SponsorWritePageComponent } from './sponsor-write-page.component';
 
 const DEFAULT_FILTERS: SponsorDashboardFilters = { period: 'current_year', year: null, start_date: '', end_date: '' };
 
 @Component({
   selector: 'app-sponsor-dashboard-page',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, SponsorWritePageComponent],
   templateUrl: './sponsor-dashboard-page.component.html',
   styleUrl: './sponsor-dashboard-page.component.css',
 })
@@ -32,6 +33,7 @@ export class SponsorDashboardPageComponent {
   readonly error = signal<string | null>(null);
   readonly permissionDenied = computed(() => !this.access.hasCapability('EVENTS_READ'));
   readonly canManage = computed(() => canManagePeople(this.auth.currentUser()));
+  readonly addDrawerOpen = signal(false);
   readonly periods: Array<{ value: SponsorDashboardPeriod; label: string }> = [
     { value: 'current_year', label: 'Current year' }, { value: 'selected_year', label: 'Selected year' },
     { value: 'all', label: 'All time' }, { value: 'custom', label: 'Custom range' },
@@ -49,6 +51,9 @@ export class SponsorDashboardPageComponent {
     });
     this.load();
   }
+
+  openAddDrawer(): void { this.addDrawerOpen.set(true); }
+  closeAddDrawer(): void { this.addDrawerOpen.set(false); }
 
   load(): void {
     const epoch = ++this.requestEpoch;

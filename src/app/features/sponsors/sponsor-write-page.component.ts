@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,6 +11,9 @@ import { parseApiValidationError } from '../../core/http/api-validation';
 import { buildSponsorCreatePayload, buildSponsorUpdatePayload, sponsorDraftFromRecord } from '../../core/sponsors/sponsor-payload';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { Sponsor, SponsorDraft, SponsorDuplicateConflict, SponsorType, SponsorWritePayload } from '../../core/sponsors/sponsors.types';
+import { PeopleService } from '../../core/people/people.service';
+import { Industry } from '../../core/people/people.types';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 
 const EMPTY_DRAFT: SponsorDraft = {
   sponsor_type: 'ORGANIZATION', first_name: '', last_name: '', organization_name: '', website_url: '', linkedin_url: '', description: '',
@@ -20,7 +23,7 @@ const EMPTY_DRAFT: SponsorDraft = {
 
 @Component({
   selector: 'app-sponsor-write-page',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, CrmDrawerComponent],
   templateUrl: './sponsor-write-page.component.html',
   styleUrl: './sponsor-write-page.component.css',
 })
@@ -28,27 +31,42 @@ export class SponsorWritePageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(SponsorsService);
+  private readonly people = inject(PeopleService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly id = Number(this.route.snapshot.paramMap.get('id'));
-  readonly editMode = Number.isInteger(this.id) && this.id > 0;
+  readonly drawerMode = input(true);
+  readonly sponsorId = input<number | null>(null);
+  readonly closed = output<void>();
+  readonly saved = output<Sponsor>();
+  readonly id = computed(() => this.sponsorId() ?? Number(this.route.snapshot.paramMap.get('id')));
+  readonly editMode = computed(() => Number.isInteger(this.id()) && this.id() > 0);
   readonly canManage = computed(() => canManagePeople(this.auth.currentUser()));
   readonly sponsor = signal<Sponsor | null>(null);
+  readonly industries = signal<Industry[]>([]);
   readonly draft = { ...EMPTY_DRAFT };
-  readonly loading = signal(this.editMode);
+  readonly loading = signal(this.editMode());
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly fieldErrors = signal<Record<string, string>>({});
   readonly duplicateConflict = signal<SponsorDuplicateConflict | null>(null);
   readonly notFound = signal(false);
+  readonly formId = `sponsor-write-form-${Math.random().toString(36).slice(2)}`;
+  readonly formDirty = signal(false);
 
   constructor() {
-    if (this.editMode) {
-      this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.people.getIndustries().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: values => this.industries.set(values) });
+    effect(() => {
+      if (!this.editMode()) return;
+      this.service.get(this.id()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: sponsor => { this.sponsor.set(sponsor); Object.assign(this.draft, sponsorDraftFromRecord(sponsor)); this.loading.set(false); },
         error: (error: HttpErrorResponse) => { this.notFound.set(error.status === 404); this.errorMessage.set(error.status === 404 ? null : 'The Sponsor could not be loaded right now.'); this.loading.set(false); },
       });
-    }
+    });
+  }
+
+  isLegacyIndustry(): boolean {
+    const value = this.draft.industry.trim();
+    return !!value && !this.industries().some(industry => industry.name === value);
   }
 
   setType(type: SponsorType): void { this.draft.sponsor_type = type; this.duplicateConflict.set(null); }
@@ -57,10 +75,10 @@ export class SponsorWritePageComponent {
     if (this.submitting() || !this.canManage()) return;
     this.fieldErrors.set({}); this.errorMessage.set(null); this.duplicateConflict.set(null);
     if (!this.validIdentity()) return;
-    const update = this.editMode && this.sponsor();
+    const update = this.editMode() && this.sponsor();
     const changes = update ? buildSponsorUpdatePayload(this.draft, update) : buildSponsorCreatePayload(this.draft);
     if (update) {
-      if (Object.keys(changes).length === 0) { void this.router.navigate(['/sponsors', update.id]); return; }
+      if (Object.keys(changes).length === 0) { this.finish(update); return; }
       this.sendUpdate({ ...changes, expected_revision: update.revision });
     } else this.sendCreate(changes);
   }
@@ -68,26 +86,28 @@ export class SponsorWritePageComponent {
   confirmDistinct(): void {
     const conflict = this.duplicateConflict();
     if (!conflict || this.submitting()) return;
-    const update = this.editMode && this.sponsor();
+    const update = this.editMode() && this.sponsor();
     const changes = update ? buildSponsorUpdatePayload(this.draft, update) : buildSponsorCreatePayload(this.draft);
     const payload = { ...changes, confirm_distinct: true, duplicate_confirmation: conflict.confirmation_token };
     if (update) this.sendUpdate({ ...payload, expected_revision: update.revision }); else this.sendCreate(payload);
   }
 
-  cancel(): void { if (!this.submitting()) void this.router.navigate(this.editMode ? ['/sponsors', this.id] : ['/sponsors']); }
+  cancel(): void { if (this.submitting()) return; if (this.drawerMode()) this.closed.emit(); else void this.router.navigate(this.editMode() ? ['/sponsors', this.id()] : ['/sponsors']); }
+
+  private finish(sponsor: Sponsor): void { this.submitting.set(false); if (this.drawerMode()) { this.saved.emit(sponsor); this.closed.emit(); } else void this.router.navigate(['/sponsors', sponsor.id]); }
 
   private sendCreate(payload: SponsorWritePayload): void {
     this.submitting.set(true);
     this.service.create(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: sponsor => { this.submitting.set(false); void this.router.navigate(['/sponsors', sponsor.id]); },
+      next: sponsor => this.finish(sponsor),
       error: error => this.handleError(error),
     });
   }
 
   private sendUpdate(payload: SponsorWritePayload & { expected_revision: number }): void {
     this.submitting.set(true);
-    this.service.update(this.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: sponsor => { this.submitting.set(false); this.sponsor.set(sponsor); void this.router.navigate(['/sponsors', sponsor.id]); },
+    this.service.update(this.id(), payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: sponsor => { this.sponsor.set(sponsor); this.finish(sponsor); },
       error: error => this.handleError(error),
     });
   }

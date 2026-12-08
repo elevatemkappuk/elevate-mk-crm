@@ -1,5 +1,5 @@
 <section class="page">
-  @if (canManage()) { <div class="crm-actions sponsor-page-actions"><a class="crm-button crm-button--brand" routerLink="/sponsors/new">Add Sponsor</a></div> }
+  @if (canManage()) { <div class="crm-actions sponsor-page-actions"><button class="crm-button crm-button--brand" type="button" (click)="openCreate()">Add Sponsor</button></div> }
 
   <section class="controls" aria-label="Sponsor directory filters">
     <form class="search-form" (ngSubmit)="submitSearch()">
@@ -21,10 +21,11 @@
     <section class="results-card">
       <div class="results-meta"><strong>{{ response()!.count }} sponsor{{ response()!.count === 1 ? '' : 's' }}</strong><span>Page {{ query().page }} of {{ totalPages() }}</span></div>
       <div class="table-wrap"><table aria-label="Sponsor directory"><thead><tr><th scope="col">Sponsor</th><th scope="col">Type</th><th scope="col">Classification</th><th scope="col">Website</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead><tbody>
-        @for (sponsor of response()!.results; track sponsor.id) { <tr><td data-label="Sponsor"><a class="row-link" [routerLink]="['/sponsors', sponsor.id]">{{ displayName(sponsor) }}</a></td><td data-label="Type">{{ sponsor.sponsor_type === 'ORGANIZATION' ? 'Organisation' : 'Individual' }}</td><td data-label="Classification"><app-status-badge [label]="classificationLabel(sponsor.classification)" [tone]="classificationTones[sponsor.classification]" /></td><td data-label="Website">{{ sponsor.website_url || '-' }}</td><td data-label="Status"><app-status-badge [label]="sponsor.is_archived ? 'Archived' : 'Active'" [tone]="sponsor.is_archived ? 'muted' : 'success'" /></td><td data-label="Open"><a class="row-link" [routerLink]="['/sponsors', sponsor.id]">View<span class="visually-hidden"> {{ displayName(sponsor) }}</span></a></td></tr> }
+        @for (sponsor of response()!.results; track sponsor.id) { <tr><td data-label="Sponsor"><a class="row-link" [routerLink]="['/sponsors', sponsor.id]">{{ displayName(sponsor) }}</a></td><td data-label="Type">{{ sponsor.sponsor_type === 'ORGANIZATION' ? 'Organisation' : 'Individual' }}</td><td data-label="Classification"><app-status-badge [label]="classificationLabel(sponsor.classification)" [tone]="classificationTones[sponsor.classification]" /></td><td data-label="Website">{{ sponsor.website_url || '-' }}</td><td data-label="Status"><app-status-badge [label]="sponsor.is_archived ? 'Archived' : 'Active'" [tone]="sponsor.is_archived ? 'muted' : 'success'" /></td><td data-label="Open"><a class="row-link" [routerLink]="['/sponsors', sponsor.id]">View<span class="visually-hidden"> {{ displayName(sponsor) }}</span></a>@if (canManage() && !sponsor.is_archived) { <button class="row-link row-action-button" type="button" (click)="openEdit(sponsor.id)">Edit<span class="visually-hidden"> {{ displayName(sponsor) }}</span></button> }</td></tr> }
       </tbody></table></div>
       <nav class="pagination" aria-label="Sponsor directory pagination"><button type="button" class="crm-button crm-button--secondary" [disabled]="!response()!.previous" (click)="goToPage(query().page - 1)">Previous</button><button type="button" class="crm-button crm-button--secondary" [disabled]="!response()!.next" (click)="goToPage(query().page + 1)">Next</button></nav>
     </section>
   }
 </section>
+@if (writeDrawerOpen()) { <app-sponsor-write-page [drawerMode]="true" [sponsorId]="editingId()" (closed)="closeWriteDrawer()" (saved)="load()" /> }
 
