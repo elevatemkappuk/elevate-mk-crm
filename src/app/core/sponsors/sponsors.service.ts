@@ -7,6 +7,7 @@ import {
   PaginatedResponse,
   Sponsor,
   SponsorActivityEvent,
+  ArrangementActivityEvent,
   SponsorBranding,
   SponsorDirectoryQuery,
   SponsorLifecyclePayload,
@@ -106,6 +107,11 @@ export class SponsorsService {
   }
 
   arrangement(id: number): Observable<SponsorshipArrangement> { return this.http.get<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/`); }
+  arrangementActivity(id: number, page = 1): Observable<PaginatedResponse<ArrangementActivityEvent>> {
+    return this.http.get<PaginatedResponse<ArrangementActivityEvent>>(`${this.baseUrl}/arrangements/${id}/activity/`, {
+      params: new HttpParams().set('page', String(page)).set('page_size', '25'),
+    });
+  }
 
   createArrangement(payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/`, payload); }
   updateArrangement(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.patch<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/`, payload); }

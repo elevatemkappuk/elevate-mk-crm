@@ -1,0 +1,18 @@
+:host { display: block; }
+.crm-date-picker { position: relative; }
+.crm-date-picker__input-wrap { position: relative; display: flex; align-items: center; }
+.crm-date-picker__input-wrap .crm-control { padding-right: 2.75rem; }
+.crm-date-picker__toggle { position: absolute; right: .5rem; border: 0; background: transparent; color: var(--crm-text-secondary); cursor: pointer; padding: .25rem; display: inline-flex; }
+.crm-date-picker__toggle svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.crm-date-picker__toggle:focus-visible, .crm-date-picker__footer button:focus-visible, .crm-date-picker__header button:focus-visible, .crm-date-picker__days button:focus-visible { outline: 2px solid var(--crm-focus); outline-offset: 2px; }
+.crm-date-picker__calendar { position: fixed; z-index: 1000; width: min(20rem, calc(100vw - 1rem)); box-sizing: border-box; padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius); background: var(--crm-surface); box-shadow: var(--crm-shadow); }
+.crm-date-picker__header, .crm-date-picker__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--crm-space-2); }
+.crm-date-picker__header { margin-bottom: var(--crm-space-3); }
+.crm-date-picker__header button, .crm-date-picker__footer button { border: 0; background: transparent; color: var(--crm-teal); cursor: pointer; padding: .35rem .5rem; }
+.crm-date-picker__weekdays, .crm-date-picker__days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.crm-date-picker__weekdays { color: var(--crm-text-secondary); font-size: .75rem; margin-bottom: .25rem; }
+.crm-date-picker__days button { border: 0; border-radius: 50%; aspect-ratio: 1; background: transparent; color: var(--crm-text-strong); cursor: pointer; }
+.crm-date-picker__days button:hover, .crm-date-picker__days button.selected { background: var(--crm-surface-muted); color: var(--crm-teal); }
+.crm-date-picker__days button.other-month { color: var(--crm-text-muted); }
+.crm-date-picker__days button.today { box-shadow: inset 0 0 0 1px var(--crm-teal); }
+.crm-date-picker__footer { border-top: 1px solid var(--crm-border); margin-top: var(--crm-space-3); padding-top: var(--crm-space-2); justify-content: flex-end; }

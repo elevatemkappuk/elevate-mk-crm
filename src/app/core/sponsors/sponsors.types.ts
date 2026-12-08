@@ -106,6 +106,17 @@ export interface SponsorActivityEvent {
   metadata: { operation?: string; outcome?: string; reason_provided?: boolean; fields?: string[] };
 }
 
+export interface ArrangementActivityEvent {
+  id: number;
+  action: string;
+  label: string;
+  occurred_at: string;
+  entity_type: string;
+  entity_id: string | null;
+  actor: { id: number; email: string | null; display_name?: string | null; full_name?: string | null; contact_restricted?: boolean } | null;
+  fields: string[];
+}
+
 export interface SponsorBranding {
   id: number;
   original_filename: string;

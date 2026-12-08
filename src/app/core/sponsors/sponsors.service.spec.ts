@@ -50,6 +50,13 @@ describe('SponsorsService', () => {
     request.flush({ id: 8 });
   });
 
+  it('requests paginated arrangement activity from the contextual endpoint', () => {
+    service.arrangementActivity(12, 2).subscribe();
+    const request = http.expectOne(`${base}/sponsors/arrangements/12/activity/?page=2&page_size=25`);
+    expect(request.request.method).toBe('GET');
+    request.flush({ count: 0, next: null, previous: null, results: [] });
+  });
+
   it('sends only backend-supported historical correction fields', () => {
     service.correctHistoricalRecognition(4, { expected_revision: 6, justification: 'Verified the archived Event record.', public_recognition_authorized: true, recognition_withdrawn: false }).subscribe();
     const request = http.expectOne(`${base}/historical-sponsor-recognitions/4/correct/`);
