@@ -8,16 +8,17 @@ import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
-import { HistoricalRecognition } from '../../core/sponsors/sponsors.types';
+import { HistoricalRecognition, PaginatedResponse } from '../../core/sponsors/sponsors.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
-import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 type RecognitionAction = 'retrospective' | 'withdraw' | 'correct';
 
 @Component({
   selector: 'app-historical-recognitions-page',
-  imports: [CommonModule, RouterLink, ConfirmationDialogComponent, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, ConfirmationDialogComponent, StatusBadgeComponent, StateMessageComponent],
   templateUrl: './historical-recognitions-page.component.html',
   styleUrl: './historical-recognitions-page.component.css',
 })
@@ -27,7 +28,9 @@ export class HistoricalRecognitionsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly rows = signal<HistoricalRecognition[]>([]);
+  readonly response = signal<PaginatedResponse<HistoricalRecognition> | null>(null);
+  readonly page = signal(1);
+  readonly pageSize = 25;
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly action = signal<{ item: HistoricalRecognition; kind: RecognitionAction } | null>(null);
@@ -49,7 +52,7 @@ export class HistoricalRecognitionsPageComponent {
         this.accessRecoveryPending = true;
         this.accessLoadInitialized = false;
         this.requestVersion += 1;
-        this.rows.set([]);
+        this.response.set(null);
         this.loading.set(false);
         this.action.set(null);
         this.error.set(ready ? 'You do not have permission to view historical recognition.' : null);
@@ -62,19 +65,30 @@ export class HistoricalRecognitionsPageComponent {
         untracked(() => this.load());
       }
     });
+    // Access may already be ready when this lazy route is created. The guard
+    // prevents the reactive effect from issuing a duplicate request.
+    untracked(() => this.load());
   }
-  load(): void {
+  load(page = this.page()): void {
     if (this.access.status() !== 'ready' || !this.access.hasCapability('EVENTS_READ')) {
-      this.rows.set([]); this.loading.set(false); return;
+      this.response.set(null); this.loading.set(false); return;
     }
+    this.page.set(Math.max(1, page));
+    this.accessLoadInitialized = true;
     const version = ++this.requestVersion;
     this.loading.set(true); this.error.set(null);
     const current = () => version === this.requestVersion && this.access.status() === 'ready' && this.access.hasCapability('EVENTS_READ');
-    this.service.historicalRecognitions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: rows => { if (current()) { this.rows.set(rows); this.loading.set(false); } },
+    this.service.historicalRecognitions(undefined, undefined, this.page(), this.pageSize).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => { if (current()) { this.response.set(response); this.loading.set(false); } },
       error: (error: HttpErrorResponse) => { if (current()) { this.loading.set(false); this.error.set(error.status === 403 ? 'You do not have permission to view historical recognition.' : parseApiValidationError(error).summary ?? 'Historical recognition could not be loaded.'); } },
     });
   }
+  totalPages(): number { const count = this.response()?.count ?? 0; return Math.max(1, Math.ceil(count / this.pageSize)); }
+  goToPage(page: number): void { if (page < 1 || page > this.totalPages() || this.loading()) return; this.load(page); }
+  formatDate(value: string): string { return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
+  formatDateTime(value: string): string { return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
+  recognitionLabel(item: HistoricalRecognition): string { return item.recognition_withdrawn ? 'Withdrawn' : item.public_recognition_authorized ? 'Authorised' : 'Not authorised'; }
+  recognitionTone(item: HistoricalRecognition): StatusBadgeTone { return item.recognition_withdrawn ? 'archived' : item.public_recognition_authorized ? 'success' : 'warning'; }
   openAction(item: HistoricalRecognition, kind: RecognitionAction): void { if (!this.canManage() || (kind === 'correct' && !this.canAdmin())) return; this.justification.set(''); this.correctionAuthorized.set(item.public_recognition_authorized); this.correctionWithdrawn.set(item.recognition_withdrawn); this.action.set({ item, kind }); }
   closeAction(): void { if (!this.busy()) this.action.set(null); }
   title(): string { const kind = this.action()?.kind; return kind === 'retrospective' ? 'Authorize retrospective recognition?' : kind === 'withdraw' ? 'Withdraw historical recognition?' : 'Correct historical recognition?'; }

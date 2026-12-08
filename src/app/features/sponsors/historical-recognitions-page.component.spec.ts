@@ -18,7 +18,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
   const user = { id: 1, staff_roles: ['CRM_VIEWER'] };
 
   beforeEach(async () => {
-    historicalRecognitions = vi.fn().mockReturnValue(of([]));
+    historicalRecognitions = vi.fn().mockReturnValue(of({ count: 0, next: null, previous: null, results: [] }));
     await TestBed.configureTestingModule({
       imports: [HistoricalRecognitionsPageComponent],
       providers: [

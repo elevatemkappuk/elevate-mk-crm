@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 import { API_CONFIG } from '../http/api-config';
 import {
@@ -177,9 +178,11 @@ export class SponsorsService {
 
   eventSeriesSponsorships(seriesId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/event-series/${seriesId}/sponsorships/`); }
 
-  historicalRecognitions(eventId?: number, sponsorId?: number): Observable<HistoricalRecognition[]> {
-    let params = new HttpParams(); if (eventId !== undefined) params = params.set('event_id', String(eventId)); if (sponsorId !== undefined) params = params.set('sponsor_id', String(sponsorId));
-    return this.http.get<HistoricalRecognition[]>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/`, { params });
+  historicalRecognitions(eventId?: number, sponsorId?: number, page = 1, pageSize = 25): Observable<PaginatedResponse<HistoricalRecognition>> {
+    let params = new HttpParams().set('page', String(page)).set('page_size', String(pageSize)); if (eventId !== undefined) params = params.set('event_id', String(eventId)); if (sponsorId !== undefined) params = params.set('sponsor_id', String(sponsorId));
+    return this.http.get<HistoricalRecognition[] | PaginatedResponse<HistoricalRecognition>>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/`, { params }).pipe(
+      map(response => Array.isArray(response) ? { count: response.length, next: null, previous: null, results: response } : response),
+    );
   }
 
   historicalRecognition(id: number): Observable<HistoricalRecognition> { return this.http.get<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/`); }
