@@ -38,7 +38,7 @@
         <label class="crm-field"><span class="crm-label">Description <span class="optional-label">(optional)</span></span><textarea class="crm-control" id="new-classification-description" rows="4" [placeholder]="kind === 'category' ? 'Briefly describe the types of events in this category.' : 'Briefly describe the topic or interest this tag represents.'" [value]="creationDescription()" (input)="creationDescription.set($any($event.target).value)"></textarea></label>
         @if (creationError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
       </form>
-<footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--neutral" type="button" [disabled]="creationBusy()" (click)="cancelCreation()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-classification-creation-form" [disabled]="creationBusy()" [attr.aria-busy]="creationBusy()">{{ creationBusy() ? 'Creating...' : 'Create and select' }}</button></footer>
+<footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--neutral" type="button" [disabled]="creationBusy()" (click)="cancelCreation()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-classification-creation-form" [disabled]="creationBusy() || !creationName().trim() || (creationKind() === 'category' ? !canCreateCategory() : !canCreateTag())" [attr.aria-busy]="creationBusy()">{{ creationBusy() ? 'Creating...' : 'Create and select' }}</button></footer>
     </app-crm-drawer>
   }
 </section>

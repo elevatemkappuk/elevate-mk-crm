@@ -8,7 +8,7 @@
       @if (duplicateConflict(); as conflict) { <ng-container *ngTemplateOutlet="duplicateReview; context: { conflict: conflict }" /> }
       <form class="form-card drawer-form" [id]="formId" #drawerForm="ngForm" (input)="formDirty.set(true)" (ngSubmit)="submit()" novalidate><ng-container *ngTemplateOutlet="formFields" /></form>
     }
-    <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="submitting()" (click)="cancel()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [attr.form]="formId" [disabled]="submitting() || loading() || !canManage()" [attr.aria-busy]="submitting()">{{ submitting() ? 'Saving...' : editMode() ? 'Save changes' : 'Create Sponsor' }}</button></footer>
+    <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="submitting()" (click)="cancel()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [attr.form]="formId" [disabled]="!canSubmit()" [attr.aria-busy]="submitting()">{{ submitting() ? 'Saving...' : editMode() ? 'Save changes' : 'Create Sponsor' }}</button></footer>
   </app-crm-drawer>
 } @else {
   <section class="page crm-page crm-page--workspace">
@@ -19,7 +19,7 @@
       <header class="page-header"><a class="crm-button crm-button--quiet back-link" routerLink="/sponsors"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>Back to sponsors</span></a><h1>{{ editMode() ? 'Edit Sponsor' : 'Add Sponsor' }}</h1><p>{{ editMode() ? 'Update the Sponsor-owned profile fields.' : 'Create a Sponsor record for partnership management.' }}</p></header>
       @if (errorMessage()) { <p class="error-banner" role="alert">{{ errorMessage() }}</p> }
       @if (duplicateConflict(); as conflict) { <ng-container *ngTemplateOutlet="duplicateReview; context: { conflict: conflict }" /> }
-      <form class="form-card" #pageForm="ngForm" (ngSubmit)="submit()" novalidate><ng-container *ngTemplateOutlet="formFields" /><div class="crm-actions crm-actions--end"><button type="button" class="crm-button crm-button--secondary" [disabled]="submitting()" (click)="cancel()">Cancel</button><button type="submit" class="crm-button crm-button--primary" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ submitting() ? 'Saving...' : editMode() ? 'Save changes' : 'Create Sponsor' }}</button></div></form>
+      <form class="form-card" #pageForm="ngForm" (ngSubmit)="submit()" novalidate><ng-container *ngTemplateOutlet="formFields" /><div class="crm-actions crm-actions--end"><button type="button" class="crm-button crm-button--secondary" [disabled]="submitting()" (click)="cancel()">Cancel</button><button type="submit" class="crm-button crm-button--primary" [disabled]="!canSubmit()" [attr.aria-busy]="submitting()">{{ submitting() ? 'Saving...' : editMode() ? 'Save changes' : 'Create Sponsor' }}</button></div></form>
     }
   </section>
 }

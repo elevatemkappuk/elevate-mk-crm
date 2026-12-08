@@ -603,7 +603,7 @@
               (cancelled)="personDrawer.requestClose()" (saved)="personSaved($event)" />
             <footer drawerFooter class="crm-actions crm-actions--end">
               <button class="crm-button crm-button--secondary" type="button" [disabled]="personWriter.submitting()" (click)="personDrawer.requestClose()">Cancel</button>
-              <button class="crm-button crm-button--primary" type="submit" form="person-editor-drawer" [disabled]="personWriter.submitting()">{{ personWriter.submitting() ? 'Saving...' : 'Save changes' }}</button>
+              <button class="crm-button crm-button--primary" type="submit" form="person-editor-drawer" [disabled]="!personWriter.canSubmit()">{{ personWriter.submitting() ? 'Saving...' : 'Save changes' }}</button>
             </footer>
           </app-crm-drawer>
         }

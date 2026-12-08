@@ -33,7 +33,7 @@
           <app-crm-section-card title="Schedule summary"><dl class="schedule-summary"><div><dt>First occurrence</dt><dd>@if (firstOccurrenceDisplay(); as occurrence) { <span>{{ occurrence.date }}</span><span>{{ occurrence.time }}</span> } @else { Not set }</dd></div><div><dt>Repeats</dt><dd>{{ recurrenceSummary() }}</dd></div><div><dt>Duration</dt><dd>{{ durationSummary() }}</dd></div>@if (form.controls.generation_mode.value === 'FINITE') { <div><dt>Generate until</dt><dd>@if (generationUntilDisplay(); as end) { <span>{{ end.date }}</span><span>{{ end.time }}</span> } @else { Not set }</dd></div> } @else { <div><dt>Generation</dt><dd>{{ generationSummary() }}</dd></div> }</dl></app-crm-section-card>
         </aside>
       </div>
-      <div class="form-actions"><a class="crm-button crm-button--neutral" routerLink="/event-series">Cancel</a><button class="crm-button crm-button--primary" type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">{{ saving() ? 'Saving...' : 'Create series' }}</button></div>
+      <div class="form-actions"><a class="crm-button crm-button--neutral" routerLink="/event-series">Cancel</a><button class="crm-button crm-button--primary" type="submit" [disabled]="saving() || form.invalid || form.pending || !canManage()" [attr.aria-busy]="saving()">{{ saving() ? 'Saving...' : 'Create series' }}</button></div>
     </form>
   }
 </section>

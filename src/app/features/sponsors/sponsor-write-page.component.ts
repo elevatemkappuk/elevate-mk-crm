@@ -117,6 +117,7 @@ export class SponsorWritePageComponent {
     if (this.draft.sponsor_type === 'INDIVIDUAL' && (!this.draft.first_name.trim() || !this.draft.last_name.trim())) { this.fieldErrors.set({ first_name: 'First name and last name are required.' }); return false; }
     return true;
   }
+  canSubmit(): boolean { const identityReady = this.draft.sponsor_type === 'ORGANIZATION' ? !!this.draft.organization_name.trim() : !!this.draft.first_name.trim() && !!this.draft.last_name.trim(); return !this.submitting() && !this.loading() && this.canManage() && identityReady; }
 
   private handleError(error: HttpErrorResponse): void {
     this.submitting.set(false);
