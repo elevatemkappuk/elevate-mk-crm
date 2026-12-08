@@ -2,12 +2,22 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { parseApiValidationError } from './api-validation';
+import { applyApiValidationErrors } from './api-validation';
+import { FormControl, FormGroup } from '@angular/forms';
 
 describe('parseApiValidationError', () => {
   it('maps non-field date validation to a safe summary', () => {
     const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { __all__: ['The end date and time must be later than the start date and time.'] } }));
     expect(parsed.kind).toBe('validation');
     expect(parsed.summary).toContain('end date and time');
+  });
+
+  it('flattens DRF field arrays and applies them to matching controls', () => {
+    const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { agreed_amount: ['A valid number is required.'], nested: { value: ['Invalid value.'] } } }));
+    const form = new FormGroup({ agreed_amount: new FormControl(''), nested: new FormGroup({ value: new FormControl('') }) });
+    const unmapped = applyApiValidationErrors(form, parsed);
+    expect(unmapped).toEqual(['Invalid value.']);
+    expect(form.controls.agreed_amount.errors?.['api']).toBe('A valid number is required.');
   });
 
   it('does not expose technical constraint messages', () => {

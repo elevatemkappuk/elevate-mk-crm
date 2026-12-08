@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { AbstractControl, FormGroup } from '@angular/forms';
 
 export interface ParsedApiValidationError {
   fields: Record<string, string>;
@@ -27,13 +28,45 @@ export function parseApiValidationError(error: unknown): ParsedApiValidationErro
     const fields: Record<string, string> = {};
     let nonField: string | null = null;
     for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
-      const messages = Array.isArray(value) ? value : [value];
-      const message = messages.find(safeMessage);
-      if (!safeMessage(message)) continue;
-      if (key === '__all__' || key === 'non_field_errors' || key === 'detail') nonField = message;
-      else fields[key] = message;
+      for (const [path, message] of flattenFieldMessages(value, key)) {
+        if (path === '__all__' || path === 'non_field_errors' || path === 'detail') nonField = nonField ? `${nonField} ${message}` : message;
+        else fields[path] = fields[path] ? `${fields[path]} ${message}` : message;
+      }
     }
     if (Object.keys(fields).length || nonField) return { fields, summary: nonField, kind: 'validation' };
   }
   return { fields: {}, summary: SAFE_FALLBACK, kind: 'unexpected' };
+}
+
+function flattenFieldMessages(value: unknown, path: string): Array<[string, string]> {
+  if (Array.isArray(value)) return [...new Set(value.flatMap(item => flattenFieldMessages(item, path)))];
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => flattenFieldMessages(item, `${path}.${key}`));
+  return safeMessage(value) ? [[path, value]] : [];
+}
+
+export function applyApiValidationErrors(form: FormGroup, parsed: ParsedApiValidationError): string[] {
+  clearApiValidationErrors(form);
+  const unmapped: string[] = [];
+  for (const [name, message] of Object.entries(parsed.fields)) {
+    const control = form.get(name);
+    if (!control) { unmapped.push(message); continue; }
+    control.setErrors({ ...(control.errors ?? {}), api: message });
+    control.markAsTouched();
+  }
+  form.updateValueAndValidity({ emitEvent: false });
+  focusFirstInvalidControl(form);
+  return unmapped;
+}
+
+export function clearApiValidationErrors(control: AbstractControl): void {
+  if (control instanceof FormGroup) Object.values(control.controls).forEach(clearApiValidationErrors);
+  if (!control.errors?.['api']) return;
+  const { api: _api, ...remaining } = control.errors;
+  control.setErrors(Object.keys(remaining).length ? remaining : null);
+}
+
+function focusFirstInvalidControl(form: FormGroup): void {
+  const name = Object.keys(form.controls).find(key => form.get(key)?.errors?.['api']);
+  if (!name || typeof document === 'undefined') return;
+  queueMicrotask(() => (document.querySelector(`[formControlName="${name}"]`) as HTMLElement | null)?.focus());
 }

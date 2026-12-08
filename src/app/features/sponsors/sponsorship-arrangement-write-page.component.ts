@@ -8,18 +8,19 @@ import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
-import { parseApiValidationError } from '../../core/http/api-validation';
+import { applyApiValidationErrors, clearApiValidationErrors, parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { ArrangementScope, Sponsor, SponsorshipArrangement } from '../../core/sponsors/sponsors.types';
 import { EventsService } from '../../core/events/events.service';
 import { EventRecord, EventSeries } from '../../core/events/events.types';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
+import { CrmCurrencyInputComponent } from '../../shared/ui/crm-currency-input.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-sponsorship-arrangement-write-page',
-  imports: [CommonModule, ReactiveFormsModule, CrmDrawerComponent, CrmDatePickerComponent],
+  imports: [CommonModule, ReactiveFormsModule, CrmDrawerComponent, CrmDatePickerComponent, CrmCurrencyInputComponent],
   templateUrl: './sponsorship-arrangement-write-page.component.html',
   styleUrl: './sponsorship-arrangement-write-page.component.css',
 })
@@ -151,18 +152,28 @@ export class SponsorshipArrangementWritePageComponent {
   }
 
   submit(): void {
+    clearApiValidationErrors(this.form);
     const value = this.form.getRawValue();
-    if (!this.access.hasCapability('EVENTS_READ') || !this.canManage() || this.form.invalid || this.saving()) { this.form.markAllAsTouched(); return; }
+    if (!this.access.hasCapability('EVENTS_READ') || !this.canManage() || this.saving()) { this.form.markAllAsTouched(); return; }
+    if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set('Please correct the highlighted fields before creating the draft.'); return; }
     if ((value.scope === 'EVENT' && !value.event_id) || (value.scope === 'EVENT_SERIES' && !value.event_series_id)) { this.error.set(value.scope === 'EVENT' ? 'Select an Event.' : 'Select an Event Series.'); return; }
     const payload = this.payload(); this.saving.set(true); this.error.set(null);
     const request = this.editing && this.id !== null ? this.service.updateArrangement(this.id, { ...payload, expected_revision: this.item()?.revision }) : this.service.createArrangement(payload);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: item => { this.saving.set(false); this.toast.success(this.editing ? 'Arrangement updated' : 'Arrangement created'); this.router.navigate(['/sponsorship-arrangements', item.id]); },
-      error: (error: HttpErrorResponse) => { this.saving.set(false); this.error.set(parseApiValidationError(error).summary ?? 'The arrangement could not be saved. Refresh and try again.'); },
+      error: (error: HttpErrorResponse) => {
+        this.saving.set(false);
+        const parsed = parseApiValidationError(error);
+        const unmapped = applyApiValidationErrors(this.form, parsed);
+        const message = parsed.summary ?? (Object.keys(parsed.fields).length ? 'Please correct the highlighted fields.' : 'The arrangement could not be saved. Try again.');
+        this.error.set(unmapped.length ? `${message} ${unmapped.join(' ')}` : message);
+        this.toast.error('Arrangement not saved', message);
+      },
     });
   }
 
   canManage(): boolean { return !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'); }
+  fieldError(name: string): string | null { const errors = this.form.get(name)?.errors; return (errors?.['api'] as string | undefined) ?? (errors?.['currency'] as string | undefined) ?? null; }
   isScope(scope: ArrangementScope): boolean { return this.form.controls.scope.value === scope; }
   private payload(): Record<string, unknown> {
     const value = this.form.getRawValue(); const payload: Record<string, unknown> = {
