@@ -125,7 +125,8 @@ export class SponsorsService {
   }
 
   createArrangementChild(id: number, kind: ArrangementChildKind, payload: ArrangementChildWritePayload): Observable<ArrangementChild> {
-    return this.http.post<ArrangementChild>(`${this.baseUrl}/arrangements/${id}/${kind}/`, payload);
+    const { expected_arrangement_revision: _unusedParentRevision, ...createPayload } = payload;
+    return this.http.post<ArrangementChild>(`${this.baseUrl}/arrangements/${id}/${kind}/`, createPayload);
   }
 
   updateArrangementChild(id: number, kind: ArrangementChildKind, childId: number, payload: ArrangementChildWritePayload): Observable<ArrangementChild> {

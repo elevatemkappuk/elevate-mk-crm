@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -39,6 +39,7 @@ export class HistoricalRecognitionsPageComponent {
   readonly canAdmin = computed(() => this.auth.currentUser()?.staff_roles.includes('CRM_ADMIN') ?? false);
   private requestVersion = 0;
   private accessRecoveryPending = false;
+  private accessLoadInitialized = false;
 
   constructor() {
     effect(() => {
@@ -46,6 +47,7 @@ export class HistoricalRecognitionsPageComponent {
       const allowed = ready && this.access.hasCapability('EVENTS_READ');
       if (!allowed) {
         this.accessRecoveryPending = true;
+        this.accessLoadInitialized = false;
         this.requestVersion += 1;
         this.rows.set([]);
         this.loading.set(false);
@@ -54,9 +56,10 @@ export class HistoricalRecognitionsPageComponent {
       } else if (!this.canAdmin() && this.action()?.kind === 'correct') {
         this.action.set(null);
         this.justification.set('');
-      } else if (this.accessRecoveryPending) {
+      } else if (!this.accessLoadInitialized || this.accessRecoveryPending) {
+        this.accessLoadInitialized = true;
         this.accessRecoveryPending = false;
-        this.load();
+        untracked(() => this.load());
       }
     });
   }

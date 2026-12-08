@@ -50,6 +50,14 @@ describe('SponsorsService', () => {
     request.flush({ id: 8 });
   });
 
+  it('does not send the parent revision field when creating a child record', () => {
+    service.createArrangementChild(12, 'contributions', { expected_revision: 3, expected_arrangement_revision: 9, description: 'Workshop', status: 'AGREED' }).subscribe();
+    const request = http.expectOne(`${base}/sponsors/arrangements/12/contributions/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ expected_revision: 3, description: 'Workshop', status: 'AGREED' });
+    request.flush({ id: 4 });
+  });
+
   it('requests paginated arrangement activity from the contextual endpoint', () => {
     service.arrangementActivity(12, 2).subscribe();
     const request = http.expectOne(`${base}/sponsors/arrangements/12/activity/?page=2&page_size=25`);
