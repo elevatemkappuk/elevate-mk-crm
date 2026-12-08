@@ -19,6 +19,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 })
 export class EventCompletionSectionComponent {
   readonly event = input.required<EventRecord>();
+  readonly showSection = input(true);
   readonly changed = output<EventRecord>();
   private readonly service = inject(EventsService);
   private readonly access = inject(StaffAccessService);

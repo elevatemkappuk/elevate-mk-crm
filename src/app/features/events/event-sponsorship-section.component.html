@@ -1,2 +1,25 @@
-<app-crm-section-card title="Sponsor recognition"><p class="help-copy">Rows show the authoritative contextual Sponsor projection. Provenance identifies direct Event arrangements versus inherited Event Series or organization-wide arrangements.</p>@if (loading()) { <p class="crm-pending">Loading Sponsor recognition...</p> } @else if (error()) { <p class="crm-error" role="alert">{{ error() }}</p><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button> } @else if (!rows().length) { <p class="empty-copy">No eligible Sponsor arrangements are associated with this context.</p> } @else { <div class="recognition-list">@for (row of rows(); track row.sponsor_id) { <article class="recognition-row"><div><a class="crm-focusable" [routerLink]="['/sponsors', row.sponsor_id]">{{ row.sponsor.display_name }}</a><p>{{ row.recognition_authorized ? 'Recognition authorized' : 'Recognition not authorized' }}{{ row.suppressed ? ' · Suppressed for this Event' : '' }}</p></div><div class="arrangement-list">@for (arrangement of row.arrangements; track arrangement.id) { <div class="arrangement-row"><span>{{ arrangement.provenance }} · revision {{ arrangement.revision }}{{ arrangement.excluded ? ' · Excluded' : '' }}{{ arrangement.suppressed ? ' · Suppressed' : '' }}</span>@if (eventId() && canManage()) { @if (arrangement.provenance === 'INHERITED') { <button class="crm-button crm-button--quiet" type="button" (click)="openMutation(eventId()!, arrangement.id, 'exclusion', arrangement.excluded)">{{ arrangement.excluded ? 'Restore inheritance' : 'Exclude inheritance' }}</button> }<button class="crm-button crm-button--quiet" type="button" (click)="openMutation(eventId()!, arrangement.id, 'suppression', arrangement.suppressed)">{{ arrangement.suppressed ? 'Restore recognition' : 'Suppress recognition' }}</button> }</div> }</div></article> }</div> }</app-crm-section-card>
+<app-crm-section-card title="Sponsor recognition">
+  @if (loading()) {
+    <app-state-message title="Loading sponsorships" message="Retrieving sponsorship arrangements..." />
+  } @else if (error()) {
+    <app-state-message tone="error" title="Sponsorships unavailable" [message]="error() || 'Sponsorships could not be loaded.'">
+      @if (error() !== 'Sponsor recognition is not available for your current Event permissions.') { <button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button> }
+    </app-state-message>
+  } @else if (!rows().length) {
+    <app-state-message title="No sponsorships yet" message="No eligible sponsorship arrangements are recorded for this context." />
+  } @else {
+    <div class="recognition-list" role="list">
+      @for (row of rows(); track row.sponsor_id) {
+        <article class="recognition-row" role="listitem">
+          <div class="recognition-row__sponsor"><a class="crm-focusable" [routerLink]="['/sponsors', row.sponsor_id]">{{ row.sponsor.display_name }}</a><p>{{ row.recognition_authorized ? 'Recognition authorised' : 'Recognition not authorised' }}{{ row.suppressed ? ' · Recognition suppressed' : '' }}</p></div>
+          <div class="arrangement-list">
+            @for (arrangement of row.arrangements; track arrangement.id) {
+              <div class="arrangement-row"><span>{{ provenanceLabel(arrangement) }}{{ arrangement.excluded ? ' · Excluded for this Event' : '' }}{{ arrangement.suppressed ? ' · Recognition suppressed' : '' }}</span><div class="arrangement-row__actions">@if (eventId() && canManage()) { @if (isInherited(arrangement)) { <button class="crm-button crm-button--quiet" type="button" (click)="openMutation(eventId()!, arrangement.id, 'exclusion', arrangement.excluded)">{{ arrangement.excluded ? 'Restore inheritance' : 'Exclude inheritance' }}</button> }<button class="crm-button crm-button--quiet" type="button" (click)="openMutation(eventId()!, arrangement.id, 'suppression', arrangement.suppressed)">{{ arrangement.suppressed ? 'Restore recognition' : 'Suppress recognition' }}</button> }</div></div>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</app-crm-section-card>
 @if (mutation()) { <app-confirmation-dialog [open]="true" [title]="mutationTitle()" [message]="mutationMessage()" confirmLabel="Save control" actionVariant="caution" [busy]="busy()" [requireReason]="true" [reason]="reason()" (reasonChanged)="reason.set($event)" (confirmed)="confirmMutation()" (cancelled)="closeMutation()" /> }

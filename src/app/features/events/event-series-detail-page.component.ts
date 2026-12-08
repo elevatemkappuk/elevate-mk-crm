@@ -25,7 +25,7 @@ import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignm
 import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
 import { overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
 
-type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'speakers' | 'activity';
+type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'speakers' | 'sponsorships' | 'activity';
 
 @Component({
   selector: 'app-event-series-detail-page',
@@ -52,7 +52,7 @@ export class EventSeriesDetailPageComponent {
   readonly activeTab = signal<SeriesDetailTab>('overview');
   readonly tabs: Array<{ id: SeriesDetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'recurrence', label: 'Recurrence preview' }, { id: 'speakers', label: 'Speakers' }, { id: 'activity', label: 'Activity history' },
+    { id: 'recurrence', label: 'Recurrence preview' }, { id: 'speakers', label: 'Speakers' }, { id: 'sponsorships', label: 'Sponsorships' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
   readonly editingMedia = signal<EventMedia | null>(null);
@@ -193,7 +193,7 @@ export class EventSeriesDetailPageComponent {
   selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
   private initialTabFromRoute(): SeriesDetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'recurrence' || requested === 'speakers' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'recurrence' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
   }
   loadActivity(): void {
     if (!this.canRead() || this.activityInFlight) return;

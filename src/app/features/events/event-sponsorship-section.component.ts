@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -11,11 +11,12 @@ import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { ContextualRecognition } from '../../core/sponsors/sponsors.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-event-sponsorship-section',
-  imports: [CommonModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent],
+  imports: [CommonModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent],
   templateUrl: './event-sponsorship-section.component.html',
   styleUrl: './event-sponsorship-section.component.css',
 })
@@ -35,24 +36,24 @@ export class EventSponsorshipSectionComponent {
   readonly busy = signal(false);
   readonly canManage = computed(() => this.access.hasCapability('EVENTS_READ') && !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'));
   private requestVersion = 0;
-  private accessRecoveryPending = false;
-
   constructor() {
-    effect(() => { this.eventId(); this.eventSeriesId(); this.load(); });
     effect(() => {
+      this.eventId();
+      this.eventSeriesId();
       const ready = this.access.status() === 'ready';
       const allowed = ready && this.access.hasCapability('EVENTS_READ');
       if (!allowed) {
-        this.accessRecoveryPending = true;
         this.requestVersion += 1;
-        this.rows.set([]);
-        this.loading.set(false);
-        this.mutation.set(null);
+        untracked(() => {
+          this.rows.set([]);
+          this.loading.set(false);
+          this.mutation.set(null);
+          this.busy.set(false);
+        });
         this.error.set(ready ? 'Sponsor recognition is not available for your current Event permissions.' : null);
-      } else if (this.accessRecoveryPending) {
-        this.accessRecoveryPending = false;
-        this.load();
+        return;
       }
+      untracked(() => this.load());
     });
   }
   load(): void {
@@ -70,6 +71,12 @@ export class EventSponsorshipSectionComponent {
       error: (error: HttpErrorResponse) => { if (current()) { this.loading.set(false); this.error.set(error.status === 403 ? 'Sponsor recognition is not available for your current Event permissions.' : parseApiValidationError(error).summary ?? 'Sponsor recognition could not be loaded.'); } },
     });
   }
+  provenanceLabel(arrangement: ContextualRecognition['arrangements'][number]): string {
+    if (arrangement.scope === 'ORGANIZATION_WIDE') return 'Organisation-wide arrangement · not applied automatically';
+    if (this.eventSeriesId()) return 'Direct Event Series arrangement';
+    return arrangement.scope === 'EVENT' ? 'Direct Event arrangement' : 'Inherited from Event Series';
+  }
+  isInherited(arrangement: ContextualRecognition['arrangements'][number]): boolean { return !!this.eventId() && arrangement.scope === 'EVENT_SERIES'; }
   openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.mutation.set({ eventId, arrangementId, kind, restore }); }
   closeMutation(): void { if (!this.busy()) this.mutation.set(null); }
   mutationTitle(): string { const item = this.mutation(); return item?.kind === 'exclusion' ? (item.restore ? 'Restore inherited recognition?' : 'Exclude inherited recognition?') : (item?.restore ? 'Restore recognition?' : 'Suppress recognition?'); }

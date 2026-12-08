@@ -78,6 +78,12 @@ describe('EventDetailPageComponent', () => {
     expect(directNavigation.componentInstance.activeTab()).toBe('media');
   });
 
+  it('opens the sponsorship workspace from its tab query parameter', () => {
+    routeTab = 'sponsorships';
+    const directNavigation = TestBed.createComponent(EventDetailPageComponent);
+    expect(directNavigation.componentInstance.activeTab()).toBe('sponsorships');
+  });
+
   it('switches external video and upload state without carrying incompatible values into the request', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:selected-image');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);

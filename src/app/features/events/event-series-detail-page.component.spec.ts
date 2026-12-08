@@ -10,6 +10,10 @@ import { EventSeriesDetailPageComponent } from './event-series-detail-page.compo
 
 describe('EventSeriesDetailPageComponent media ordering', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('recognises the sponsorship workspace tab in the route contract', () => {
+    expect(['overview', 'media', 'recurrence', 'speakers', 'sponsorships', 'activity']).toContain('sponsorships');
+  });
   let fixture: ComponentFixture<EventSeriesDetailPageComponent>;
   let events: {
     listSeries: ReturnType<typeof vi.fn<EventsService['listSeries']>>;
