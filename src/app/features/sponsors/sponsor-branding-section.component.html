@@ -1,18 +1,15 @@
 <section class="branding card" aria-labelledby="branding-heading">
-  <div class="section-header"><div><h2 id="branding-heading">Branding</h2><p>Manage the Sponsor's logo and alternative text. Uploading a logo does not authorise public recognition.</p></div>@if (mutationAllowed()) { <button type="button" class="crm-button crm-button--primary" (click)="openUpload()">Upload logo</button> }</div>
+  <div class="section-header"><div><h2 id="branding-heading">Branding</h2><p class="helper-text">Manage the Sponsor's logo and alternative text. Uploading a logo does not authorise public recognition.</p></div>
+    @if (mutationAllowed()) { @if (items()[0]; as activeLogo) { <button type="button" class="crm-button crm-button--primary" (click)="openReplace(activeLogo)">Replace logo</button> } @else { <button type="button" class="crm-button crm-button--primary" (click)="openUpload()">Upload logo</button> } }
+  </div>
   @if (errorMessage()) { <p class="inline-error" role="alert">{{ errorMessage() }}</p> }
   @if (loading()) { <p aria-live="polite">Loading branding...</p> }
   @else if (!items().length) { <div class="logo-placeholder" role="status"><span class="logo-placeholder__mark" aria-hidden="true">◎</span><span>No logo uploaded.</span></div> }
-  @else {
-    <div class="branding-grid">
-      @for (item of items(); track item.id) {
-        <article class="branding-item" [class.branding-item--historical]="!item.is_active">
-          <div class="preview" [class.preview--unavailable]="previewFailed(item)">@if (!previewFailed(item)) { <img [src]="previewUrl(item)" [alt]="item.alt_text || item.original_filename || 'Sponsor branding'" (error)="markPreviewFailed(item)" /> } @else { <span>Preview unavailable</span><button type="button" class="crm-button crm-button--quiet" (click)="retryPreview(item)">Retry preview</button> }</div>
-          <div class="branding-meta"><strong>{{ item.original_filename || 'Branding image' }}</strong><span>{{ item.mime_type }} · {{ formatBytes(item.file_size) }} · {{ item.width }}×{{ item.height }}</span><span>{{ item.is_active ? 'Active branding' : 'Historical branding' }}</span><p>{{ item.alt_text || 'No alternative text recorded.' }}</p></div>
-          @if (item.is_active && mutationAllowed()) { <details class="branding-actions"><summary class="crm-button crm-button--secondary">Actions<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><div class="branding-actions__menu"><button type="button" (click)="openMetadata(item)">Edit alternative text</button><button type="button" (click)="openReplace(item)">Replace logo</button><button type="button" class="branding-actions__danger" (click)="requestRemove(item)">Remove logo</button></div></details> }
-        </article>
-      }
-    </div>
+  @else if (items()[0]; as item) {
+    <article class="branding-item">
+      <div class="preview" [class.preview--unavailable]="previewFailed(item)">@if (!previewFailed(item)) { <img [src]="previewUrl(item)" [alt]="item.alt_text || item.original_filename || 'Sponsor logo'" (error)="markPreviewFailed(item)" /> } @else { <span>Preview unavailable</span><button type="button" class="crm-button crm-button--quiet" (click)="retryPreview(item)">Retry preview</button> }</div>
+      <div class="branding-info"><div class="branding-meta"><strong>{{ item.original_filename || 'Sponsor logo' }}</strong><span>{{ formatMimeType(item.mime_type) }} · {{ formatBytes(item.file_size) }} · {{ item.width }}×{{ item.height }}</span><p>{{ item.alt_text || 'No alternative text recorded.' }}</p></div><app-event-media-actions layout="cover" [label]="'Sponsor logo'" [canManage]="mutationAllowed()" (previewRequested)="openPreview(item)" (editRequested)="openMetadata(item)" (removeRequested)="requestRemove(item)" /></div>
+    </article>
   }
 </section>
 
@@ -25,4 +22,3 @@
 }
 
 <app-confirmation-dialog [open]="!!removeTarget()" title="Remove Sponsor branding?" [message]="'This branding will no longer be active. Its historical record and protected asset will remain available to authorised staff.'" confirmLabel="Remove branding" cancelLabel="Keep branding" actionVariant="destructive" [busy]="saving()" (cancelled)="cancelRemove()" (confirmed)="confirmRemove()" />
-

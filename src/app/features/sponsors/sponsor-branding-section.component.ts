@@ -10,12 +10,13 @@ import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { EventMediaActionsComponent } from '../events/event-media-actions.component';
 
 type BrandingEditorMode = 'upload' | 'replace' | 'metadata';
 
 @Component({
   selector: 'app-sponsor-branding-section',
-  imports: [CommonModule, ConfirmationDialogComponent, CrmDrawerComponent, MediaFilePickerComponent],
+  imports: [CommonModule, ConfirmationDialogComponent, CrmDrawerComponent, EventMediaActionsComponent, MediaFilePickerComponent],
   templateUrl: './sponsor-branding-section.component.html',
   styleUrl: './sponsor-branding-section.component.css',
 })
@@ -174,6 +175,8 @@ export class SponsorBrandingSectionComponent {
   previewFailed(item: SponsorBranding): boolean { return this.previewErrors()[item.id] === true; }
   markPreviewFailed(item: SponsorBranding): void { this.previewErrors.update(values => ({ ...values, [item.id]: true })); }
   retryPreview(item: SponsorBranding): void { this.previewErrors.update(values => ({ ...values, [item.id]: false })); this.previewAttempts.update(values => ({ ...values, [item.id]: (values[item.id] ?? 0) + 1 })); }
+  openPreview(item: SponsorBranding): void { if (!this.previewFailed(item)) window.open(this.previewUrl(item), '_blank', 'noopener,noreferrer'); }
+  formatMimeType(value: string): string { const labels: Record<string, string> = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' }; return labels[value.toLowerCase()] ?? value; }
   formatBytes(value: number): string { if (!value) return 'Size unavailable'; const units = ['bytes', 'KB', 'MB', 'GB']; let size = value; let index = 0; while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; } return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`; }
 
   private handleError(error: unknown): void { this.saving.set(false); const parsed = parseApiValidationError(error); this.errorMessage.set(parsed.summary ?? 'The branding change could not be completed. Refresh and try again.'); }
