@@ -64,10 +64,12 @@ export class SponsorBrandingSectionComponent {
     const version = ++this.requestVersion;
     this.loading.set(true);
     this.errorMessage.set(null);
-    this.service.branding(sponsorId, 'all').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.branding(sponsorId, 'active').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: items => {
         if (version !== this.requestVersion) return;
-        this.items.set(items);
+        // Historical records remain available through authorised history APIs,
+        // but this panel represents only the current logo.
+        this.items.set(items.filter(item => item.is_active));
         this.previewErrors.set({});
         this.previewAttempts.set({});
         this.loading.set(false);
@@ -145,7 +147,20 @@ export class SponsorBrandingSectionComponent {
     const mutationVersion = this.requestVersion;
     this.saving.set(true); this.errorMessage.set(null);
     this.service.removeBranding(sponsor.id, item.id, item.revision, sponsor.revision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { if (mutationVersion !== this.requestVersion || !this.canManage()) { this.clearProtectedState(); return; } this.saving.set(false); this.removeTarget.set(null); this.toast.success('Branding removed', 'The historical branding record remains available to authorised staff.'); this.load(sponsor.id); this.changed.emit(); },
+      next: () => {
+        if (mutationVersion !== this.requestVersion || !this.canManage()) { this.clearProtectedState(); return; }
+        this.saving.set(false);
+        this.removeTarget.set(null);
+        // Invalidate any older branding response and clear the old protected
+        // image before asking the API for the new active projection.
+        this.requestVersion += 1;
+        this.items.set([]);
+        this.previewErrors.set({});
+        this.previewAttempts.set({});
+        this.toast.success('Branding removed', 'The historical branding record remains available to authorised staff.');
+        this.load(sponsor.id);
+        this.changed.emit();
+      },
       error: error => { this.saving.set(false); this.handleError(error); },
     });
   }
