@@ -183,6 +183,7 @@ export class SponsorshipArrangementDetailPageComponent {
   downloadDocument(document: ArrangementDocument): void { if (!this.canManage()) return; const streamUrl = `${document.access_url.replace(/\/access\/?$/, '/preview/')}`; this.media.load$(document.access_url, streamUrl).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: data => downloadProtectedMedia(data, document.original_filename, document.mime_type), error: () => this.toast.error('Document unavailable', 'The protected agreement document could not be retrieved.') }); }
   documentSize(bytes: number): string { return `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
   initials(): string { return (this.item()?.sponsor.display_name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+  statusDiffers(arrangement: SponsorshipArrangement): boolean { return arrangement.status !== arrangement.effective_status; }
   scopeLabel(scope: string): string { return scope === 'ORGANIZATION_WIDE' ? 'Organisation-wide' : scope === 'EVENT_SERIES' ? 'Event Series' : 'Event'; }
   contributionLabel(value: string): string { return value === 'NON_FINANCIAL' ? 'Non-financial' : value === 'FINANCIAL' ? 'Financial' : 'Mixed'; }
   statusLabel(value: string): string { return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()); }
