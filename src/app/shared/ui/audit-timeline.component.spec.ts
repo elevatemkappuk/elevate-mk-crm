@@ -28,7 +28,7 @@ describe('AuditTimelineComponent', () => {
     expect(element.querySelectorAll('.audit-marker').length).toBe(2);
     expect(element.textContent).toContain('Person created');
     expect(element.textContent).toContain('System');
-    expect(element.textContent).toContain('Actor: Admin');
+    expect(element.textContent).toContain('User: Admin');
     expect(element.textContent).toContain('Target: Target Person');
     expect(element.textContent).toContain('Updated profile');
     expect(element.textContent).toContain('Unknown');

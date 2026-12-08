@@ -101,7 +101,7 @@ export interface SponsorActivityEvent {
   id: number;
   action: string;
   occurred_at: string;
-  actor: { id: number; email: string | null } | null;
+  actor: { id: number; email: string | null; display_name?: string | null; full_name?: string | null; contact_restricted?: boolean } | null;
   changes: Record<string, { changed?: boolean }>;
   metadata: { operation?: string; outcome?: string; reason_provided?: boolean; fields?: string[] };
 }

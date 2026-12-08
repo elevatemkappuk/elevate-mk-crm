@@ -10,13 +10,15 @@ import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { Sponsor, SponsorActivityEvent, SponsorBranding, SponsorshipArrangement } from '../../core/sponsors/sponsors.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { SponsorBrandingSectionComponent } from './sponsor-branding-section.component';
 import { SponsorWritePageComponent } from './sponsor-write-page.component';
+import { sponsorActivityTimeline } from './sponsor-activity-presentation';
 
-@Component({ selector: 'app-sponsor-detail-page', imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, StateMessageComponent, SponsorBrandingSectionComponent, SponsorWritePageComponent], templateUrl: './sponsor-detail-page.component.html', styleUrl: './sponsor-detail-page.component.css' })
+@Component({ selector: 'app-sponsor-detail-page', imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, StateMessageComponent, AuditTimelineComponent, SponsorBrandingSectionComponent, SponsorWritePageComponent], templateUrl: './sponsor-detail-page.component.html', styleUrl: './sponsor-detail-page.component.css' })
 export class SponsorDetailPageComponent {
   @ViewChild('actionsMenu') private actionsMenu?: ElementRef<HTMLDetailsElement>;
   private readonly route = inject(ActivatedRoute); private readonly router = inject(Router); private readonly service = inject(SponsorsService); private readonly auth = inject(AuthService); private readonly toast = inject(ToastService); private readonly destroyRef = inject(DestroyRef);
@@ -45,6 +47,7 @@ export class SponsorDetailPageComponent {
   loadBranding(version = this.requestVersion): void { this.service.branding(this.id, 'active').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: items => { if (version === this.requestVersion) { this.branding.set(items.find(item => item.is_active) ?? null); this.brandingFailed.set(false); } }, error: () => { if (version === this.requestVersion) this.branding.set(null); } }); }
   loadArrangements(): void { const version = ++this.arrangementsVersion; this.arrangementsLoading.set(true); this.arrangementsError.set(null); this.service.arrangements({ sponsor_id: this.id, page: 1, page_size: 100, ordering: '-start' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: response => { if (version !== this.arrangementsVersion) return; this.arrangements.set(response.results); this.arrangementsLoading.set(false); }, error: () => { if (version !== this.arrangementsVersion) return; this.arrangements.set([]); this.arrangementsLoading.set(false); this.arrangementsError.set('Sponsorship arrangements could not be loaded.'); } }); }
   loadActivity(version = this.requestVersion): void { const activityVersion = ++this.activityVersion; this.activityLoading.set(true); this.activityError.set(null); this.service.activity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: response => { if (version !== this.requestVersion || activityVersion !== this.activityVersion) return; this.activity.set(response.results); this.activityLoading.set(false); }, error: () => { if (version !== this.requestVersion || activityVersion !== this.activityVersion) return; this.activity.set([]); this.activityLoading.set(false); this.activityError.set('Audit activity could not be loaded.'); } }); }
+  timeline(): AuditTimelineEvent[] { return this.activity().map(sponsorActivityTimeline); }
   openLifecycle(action: 'archive' | 'restore'): void { if (this.canArchive() && this.sponsor()) { this.lifecycleAction.set(action); this.lifecycleReason.set(''); } }
   closeLifecycle(): void { if (!this.lifecycleSubmitting()) { this.lifecycleAction.set(null); this.lifecycleReason.set(''); } }
   lifecycleTitle(): string { return this.lifecycleAction() === 'archive' ? 'Archive Sponsor?' : 'Restore Sponsor?'; }
