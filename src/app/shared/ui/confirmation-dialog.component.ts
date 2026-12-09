@@ -1,5 +1,8 @@
 import { DOCUMENT } from '@angular/common';
-import { afterRenderEffect, Component, ElementRef, inject, input, OnDestroy, output, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, DestroyRef, ElementRef, effect, inject, input, OnDestroy, output, viewChild } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CrmDatePickerComponent } from './crm-date-picker.component';
 
 let nextDialogId = 0;
 
@@ -10,6 +13,7 @@ export interface ConfirmationContextItem {
 
 @Component({
   selector: 'app-confirmation-dialog',
+  imports: [ReactiveFormsModule, CrmDatePickerComponent],
   host: { '(document:focusin)': 'containFocus($event)' },
   template: `
     @if (open()) {
@@ -36,12 +40,15 @@ export interface ConfirmationContextItem {
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
-          @if (dateTimeLabel(); as label) {
-            <div class="reason-field"><label class="crm-label" [for]="dateTimeId">{{ label }} @if (dateTimeRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><input class="crm-control" [id]="dateTimeId" type="datetime-local" [value]="dateTimeValue()" [required]="dateTimeRequired()" [disabled]="busy()" (input)="dateTimeChanged.emit($any($event.target).value)" /><small class="field-help">{{ dateTimeHelp() }}</small></div>
+          @if (dateLabel(); as label) {
+            <div class="reason-field"><label class="crm-label">{{ label }} @if (dateRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><app-crm-date-picker [ariaLabel]="label" [formControl]="dateControl" /><small class="field-help">{{ dateHelp() }}</small></div>
+          }
+          @if (timeLabel(); as label) {
+            <div class="reason-field"><label class="crm-label" [for]="timeId">{{ label }} @if (timeRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><input class="crm-control" [id]="timeId" type="time" step="60" [value]="timeValue()" [required]="timeRequired()" [disabled]="busy()" (input)="timeChanged.emit($any($event.target).value)" /><small class="field-help">{{ timeHelp() }}</small></div>
           }
           <div class="crm-actions crm-actions--end">
             <button type="button" class="button-secondary crm-button crm-button--neutral" [disabled]="busy()" (click)="cancelButtonClick()">{{ resolvedCancelLabel() }}</button>
-            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim()) || (dateTimeRequired() && !dateTimeValue())" (click)="confirmButtonClick()">
+            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim()) || (dateRequired() && !dateValue()) || (timeRequired() && !timeValue())" (click)="confirmButtonClick()">
               @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span aria-live="polite">{{ busy() ? busyLabel() : resolvedConfirmLabel() }}</span>
             </button>
           </div>
@@ -67,6 +74,7 @@ export interface ConfirmationContextItem {
     .context-summary__item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
     .context-summary__item strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .reason-field { display: grid; gap: var(--crm-space-2); }
+    app-crm-date-picker { display: block; }
     .field-help { color: var(--crm-text-muted); line-height: var(--crm-leading); }
     .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
     .confirmation-error-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
@@ -87,7 +95,6 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly messageId = `${this.titleId}-message`;
   readonly errorId = `${this.titleId}-error`;
   readonly reasonId = `${this.titleId}-reason`;
-  readonly dateTimeId = `${this.titleId}-date-time`;
   readonly contextId = `${this.titleId}-context`;
   readonly open = input(false);
   readonly preset = input<'standard' | 'unsaved-changes'>('standard');
@@ -109,19 +116,33 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly errorActionLabel = input<string | null>(null);
   readonly requireReason = input(false);
   readonly reason = input('');
-  readonly dateTimeValue = input('');
-  readonly dateTimeLabel = input<string | null>(null);
-  readonly dateTimeHelp = input('');
-  readonly dateTimeRequired = input(false);
+  readonly dateValue = input('');
+  readonly dateLabel = input<string | null>(null);
+  readonly dateHelp = input('');
+  readonly dateRequired = input(false);
+  readonly timeValue = input('');
+  readonly timeLabel = input<string | null>(null);
+  readonly timeHelp = input('');
+  readonly timeRequired = input(false);
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
   readonly discardRequested = output<void>();
   readonly continueEditing = output<void>();
   readonly reasonChanged = output<string>();
-  readonly dateTimeChanged = output<string>();
+  readonly dateChanged = output<string>();
+  readonly timeChanged = output<string>();
   readonly errorAction = output<void>();
+  readonly dateControl = new FormControl('', { nonNullable: true });
+  readonly dateId = `${this.titleId}-date`;
+  readonly timeId = `${this.titleId}-time`;
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    this.dateControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => this.dateChanged.emit(value));
+    effect(() => {
+      const value = this.dateValue();
+      if (this.dateControl.value !== value) this.dateControl.setValue(value, { emitEvent: false });
+    });
     afterRenderEffect(() => {
       const element = this.dialog()?.nativeElement;
       const busy = this.busy();
@@ -200,7 +221,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   }
 
   confirmButtonClick(): void {
-    if (this.busy() || (this.requireReason() && !this.reason().trim()) || (this.dateTimeRequired() && !this.dateTimeValue())) return;
+    if (this.busy() || (this.requireReason() && !this.reason().trim()) || (this.dateRequired() && !this.dateValue()) || (this.timeRequired() && !this.timeValue())) return;
     if (this.preset() === 'unsaved-changes') this.continueEditing.emit();
     else this.confirmed.emit();
   }

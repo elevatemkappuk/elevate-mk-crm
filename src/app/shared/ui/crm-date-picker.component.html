@@ -1,6 +1,6 @@
 <div class="crm-date-picker">
   <div class="crm-date-picker__input-wrap">
-    <input class="crm-control" [id]="inputId" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off" [value]="displayValue()" [disabled]="disabled()" [attr.aria-expanded]="open()" [attr.aria-controls]="inputId + '-calendar'" (focus)="openCalendar()" (input)="inputChanged($event)" (keydown)="keydown($event)" />
+    <input class="crm-control" [id]="inputId" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off" [value]="displayValue()" [disabled]="disabled()" [attr.aria-label]="ariaLabel()" [attr.aria-expanded]="open()" [attr.aria-controls]="inputId + '-calendar'" (focus)="openCalendar()" (input)="inputChanged($event)" (keydown)="keydown($event)" />
     <button class="crm-date-picker__toggle" type="button" [disabled]="disabled()" [attr.aria-label]="open() ? 'Close calendar' : 'Open calendar'" (click)="toggle()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16" /></svg></button>
   </div>
   @if (open()) {

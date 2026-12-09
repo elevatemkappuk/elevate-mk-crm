@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, forwardRef, HostListener, inject, signal } from '@angular/core';
+import { Component, ElementRef, forwardRef, HostListener, inject, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 interface CalendarDay { date: string; day: number; currentMonth: boolean; today: boolean; }
@@ -14,6 +14,7 @@ interface CalendarDay { date: string; day: number; currentMonth: boolean; today:
 export class CrmDatePickerComponent implements ControlValueAccessor {
   private readonly host = inject(ElementRef<HTMLElement>);
   readonly inputId = `crm-date-picker-${Math.random().toString(36).slice(2)}`;
+  readonly ariaLabel = input('Date');
   readonly open = signal(false);
   readonly calendarPosition = signal({ top: 0, left: 0 });
   readonly disabled = signal(false);
