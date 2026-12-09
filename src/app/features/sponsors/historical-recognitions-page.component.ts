@@ -9,7 +9,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { HistoricalRecognition, PaginatedResponse } from '../../core/sponsors/sponsors.types';
-import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -111,9 +111,25 @@ export class HistoricalRecognitionsPageComponent {
   eventEndLabel(item: HistoricalRecognition): string { return item.event_end_at ? this.formatDateTime(item.event_end_at, item.event_timezone) : 'Event end not recorded'; }
   recognitionLabel(item: HistoricalRecognition): string { return item.recognition_withdrawn ? 'Withdrawn' : item.public_recognition_authorized ? 'Authorised' : 'Not authorised'; }
   recognitionTone(item: HistoricalRecognition): StatusBadgeTone { return item.recognition_withdrawn ? 'archived' : item.public_recognition_authorized ? 'success' : 'warning'; }
+  contextItems(): readonly ConfirmationContextItem[] {
+    const item = this.action()?.item;
+    if (!item) return [];
+    const eventDate = item.event_end_at ? `${this.formatEventDateTime(item.event_end_at, item.event_timezone)} ${this.timezoneAbbreviation(item.event_end_at, item.event_timezone)}` : 'Event date not recorded';
+    return [
+      { label: 'Sponsor', value: item.historical_display_name },
+      { label: 'Event', value: item.event_name },
+      { label: 'Event date', value: eventDate, accessibleValue: item.event_end_at ? `Full Event timezone: ${item.event_timezone}.` : 'Full Event timezone is not recorded.' },
+      { label: 'Recognition status', value: this.recognitionLabel(item) },
+    ];
+  }
   openAction(item: HistoricalRecognition, kind: RecognitionAction): void { if (!this.canManage() || (kind === 'correct' && !this.canAdmin())) return; this.justification.set(''); this.correctionAuthorized.set(item.public_recognition_authorized); this.correctionWithdrawn.set(item.recognition_withdrawn); this.action.set({ item, kind }); }
   closeAction(): void { if (!this.busy()) this.action.set(null); }
   title(): string { const kind = this.action()?.kind; return kind === 'retrospective' ? 'Authorize retrospective recognition?' : kind === 'withdraw' ? 'Withdraw historical recognition?' : 'Correct historical recognition?'; }
-  message(): string { return 'This action is recorded against the preserved historical recognition record and requires a current revision and written justification.'; }
+  message(): string {
+    const kind = this.action()?.kind;
+    if (kind === 'withdraw') return "This will remove the Sponsor's public recognition for this completed Event.\n\nThe historical sponsorship record, preserved branding, financial information and recognition for other Events will remain unchanged.";
+    if (kind === 'retrospective') return 'This will authorise public recognition for this completed Event using the preserved historical record.\n\nThe historical Sponsor name, branding and source arrangements will remain unchanged.';
+    return 'This will update the authorised historical recognition fields while preserving the original record and correction provenance.';
+  }
   confirm(): void { const current = this.action(); const reason = this.justification().trim(); if (!current || !reason || this.busy() || !this.canManage() || (current.kind === 'correct' && !this.canAdmin())) return; this.busy.set(true); const { item, kind } = current; const payload = kind === 'correct' ? { expected_revision: item.revision, justification: reason, public_recognition_authorized: this.correctionAuthorized(), recognition_withdrawn: this.correctionWithdrawn() } : { expected_revision: item.revision, justification: reason }; const request = kind === 'correct' ? this.service.correctHistoricalRecognition(item.id, payload) : this.service.authorizeHistoricalRecognition(item.id, payload, kind === 'withdraw'); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); this.action.set(null); this.toast.success('Historical recognition updated'); this.load(); }, error: (error: HttpErrorResponse) => { this.busy.set(false); this.toast.error('Historical recognition update failed', parseApiValidationError(error).summary ?? 'Refresh the record and try again.'); } }); }
 }

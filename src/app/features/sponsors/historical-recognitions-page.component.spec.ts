@@ -72,4 +72,24 @@ describe('HistoricalRecognitionsPageComponent', () => {
     expect(fixture.nativeElement.querySelector('caption')).toBeNull();
     expect(component.timezoneAbbreviation('2026-12-08T21:00:00Z', 'Europe/London')).toBe('GMT');
   });
+
+  it('provides withdrawal-specific copy and contextual historical details', () => {
+    const item = {
+      id: 4, event_id: 24, event_name: 'Completed Event', event_end_at: '2026-12-08T21:00:00Z', event_timezone: 'Europe/London',
+      completion_recorded_at: '2026-12-09T02:15:00Z', sponsor_id: 9, historical_display_name: 'Historical Sponsor',
+      historical_branding_available: false, historical_branding_preview_url: null, recognition_order: 1,
+      public_recognition_authorized: true, recognition_withdrawn: false, effective_at: '2026-12-08T21:00:00Z',
+      recorded_at: '2026-12-09T02:15:00Z', revision: 1, corrected_at: null,
+      source_arrangements: [{ id: 2, provenance: 'DIRECT', source_revision: 1 }], available_actions: ['withdraw'],
+    };
+    component.action.set({ item, kind: 'withdraw' });
+
+    expect(component.message()).toContain("remove the Sponsor's public recognition");
+    expect(component.message()).toContain('preserved branding');
+    expect(component.contextItems().map(value => value.value)).toEqual(['Historical Sponsor', 'Completed Event', '8 Dec 2026, 21:00 GMT', 'Authorised']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.context-summary--compact')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-status-badge')?.textContent).toContain('Authorised');
+    expect(fixture.nativeElement.querySelector('textarea')?.getAttribute('rows')).toBe('3');
+  });
 });

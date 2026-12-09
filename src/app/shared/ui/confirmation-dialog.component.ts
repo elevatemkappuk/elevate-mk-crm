@@ -3,17 +3,28 @@ import { afterRenderEffect, Component, DestroyRef, ElementRef, effect, inject, i
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CrmDatePickerComponent } from './crm-date-picker.component';
+import { StatusBadgeComponent, StatusBadgeTone } from './status-badge.component';
 
 let nextDialogId = 0;
 
 export interface ConfirmationContextItem {
   readonly label: string;
   readonly value: string;
+  readonly accessibleValue?: string;
+}
+
+export interface ConfirmationCompactContext {
+  readonly primary: string;
+  readonly secondary: string;
+  readonly detail: string;
+  readonly status: string;
+  readonly statusTone: StatusBadgeTone;
+  readonly accessibleDetail?: string;
 }
 
 @Component({
   selector: 'app-confirmation-dialog',
-  imports: [ReactiveFormsModule, CrmDatePickerComponent],
+  imports: [ReactiveFormsModule, CrmDatePickerComponent, StatusBadgeComponent],
   host: { '(document:focusin)': 'containFocus($event)' },
   template: `
     @if (open()) {
@@ -32,13 +43,14 @@ export interface ConfirmationContextItem {
         >
           @if (resolvedIconPath(); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
           <h2 [id]="titleId">{{ resolvedTitle() }}</h2>
-          @if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
+          @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId"><div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span><small>{{ summary.detail }}</small>@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
+          @else if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
           @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
           <p [id]="messageId">{{ resolvedMessage() }}</p>
           @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
           @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
           @if (requireReason()) {
-            <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
+            <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="3" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
           @if (dateLabel(); as label) {
             <div class="reason-field"><label class="crm-label">{{ label }} @if (dateRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><app-crm-date-picker [ariaLabel]="label" [formControl]="dateControl" /><small class="field-help">{{ dateHelp() }}</small></div>
@@ -69,6 +81,12 @@ export interface ConfirmationContextItem {
     .dialog-heading-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .context-summary { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .context-summary--stacked { display: grid; gap: var(--crm-space-3); }
+    .context-summary--compact { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-4); }
+    .context-summary__copy { min-width: 0; display: grid; gap: var(--crm-space-1); }
+    .context-summary__copy strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-semibold); overflow-wrap: anywhere; }
+    .context-summary__copy span { color: var(--crm-text-secondary); overflow-wrap: anywhere; }
+    .context-summary__copy small { color: var(--crm-text-muted); line-height: var(--crm-leading); overflow-wrap: anywhere; }
+    .context-summary--compact app-status-badge { flex: 0 0 auto; }
     .context-summary__item + .context-summary__item { padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
     .context-summary__item { display: grid; gap: var(--crm-space-1); }
     .context-summary__item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
@@ -78,7 +96,7 @@ export interface ConfirmationContextItem {
     .field-help { color: var(--crm-text-muted); line-height: var(--crm-leading); }
     .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
     .confirmation-error-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
-    textarea { min-height: 6rem; box-sizing: border-box; resize: vertical; }
+    textarea { min-height: 4.5rem; box-sizing: border-box; resize: vertical; }
     .crm-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .confirm-button--destructive { border-color: var(--crm-destructive); background: var(--crm-destructive); color: var(--crm-on-action); }
     .confirm-button--caution { border-color: var(--crm-warning); background: var(--crm-warning-surface); color: var(--crm-text-strong); }
@@ -104,6 +122,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly actionIconPath = input<string | null>(null);
   readonly context = input<string | null>(null);
   readonly contextItems = input<readonly ConfirmationContextItem[]>([]);
+  readonly compactContext = input<ConfirmationCompactContext | null>(null);
   readonly confirmLabel = input('Confirm');
   readonly busyLabel = input('Working…');
   readonly cancelLabel = input('Cancel');
@@ -201,6 +220,22 @@ export class ConfirmationDialogComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void { this.restoreFocus(); }
+
+  compactContextValue(): ConfirmationCompactContext | null {
+    const explicit = this.compactContext();
+    if (explicit) return explicit;
+    const items = this.contextItems();
+    if (items.length !== 4 || items[0]?.label !== 'Sponsor' || items[1]?.label !== 'Event' || items[2]?.label !== 'Event date' || items[3]?.label !== 'Recognition status') return null;
+    const status = items[3].value;
+    return {
+      primary: items[0].value,
+      secondary: items[1].value,
+      detail: items[2].value,
+      accessibleDetail: items[2].accessibleValue,
+      status,
+      statusTone: status === 'Authorised' ? 'success' : status === 'Withdrawn' ? 'archived' : 'warning',
+    };
+  }
 
   resolvedTitle(): string { return this.preset() === 'unsaved-changes' ? 'Discard unsaved changes?' : this.title(); }
   resolvedMessage(): string { return this.preset() === 'unsaved-changes' ? 'You have unsaved changes. If you leave now, your changes will be lost.' : this.message(); }
