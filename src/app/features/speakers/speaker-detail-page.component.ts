@@ -17,12 +17,13 @@ import { SpeakerWriteDrawerComponent } from './speaker-write-drawer.component';
 import { SpeakerEditSection } from './speaker-write-page.component';
 import { SpeakerProfileAssignmentWorkspaceComponent } from './speaker-profile-assignment-workspace.component';
 import { formatAuditActor } from '../../shared/ui/audit-actor-presentation';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 
 type DetailTab = 'overview' | 'assignments' | 'history';
 type Action = 'archive' | 'restore' | 'restrict' | 'privacy-restore' | 'remove-photo' | null;
 type PhotoErrorKind = 'upload' | 'preview' | null;
 
-@Component({ selector: 'app-speaker-detail-page', standalone: true, imports: [CommonModule, RouterLink, AuditTimelineComponent, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, SpeakerWriteDrawerComponent, SpeakerProfileAssignmentWorkspaceComponent], templateUrl: './speaker-detail-page.component.html', styleUrl: './speaker-detail-page.component.css' })
+@Component({ selector: 'app-speaker-detail-page', standalone: true, imports: [CommonModule, RouterLink, AuditTimelineComponent, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, SpeakerWriteDrawerComponent, SpeakerProfileAssignmentWorkspaceComponent, CrmActionMenuDirective], templateUrl: './speaker-detail-page.component.html', styleUrl: './speaker-detail-page.component.css' })
 export class SpeakerDetailPageComponent implements OnDestroy {
   @ViewChild('actionsMenu') private actionsMenu?: ElementRef<HTMLDetailsElement>;
   readonly access = inject(StaffAccessService); private readonly service = inject(SpeakerService); private readonly route = inject(ActivatedRoute); private readonly destroyRef = inject(DestroyRef); private readonly toast = inject(ToastService); readonly id = Number(this.route.snapshot.paramMap.get('id'));

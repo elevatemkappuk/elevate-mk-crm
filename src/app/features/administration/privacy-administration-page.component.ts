@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, HostListener, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize, Observable } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -16,6 +16,7 @@ import { PrivacyGovernanceViewsComponent } from './privacy-governance-views.comp
 import { AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatAuditOutcome } from '../../shared/ui/audit-presentation';
 import { PRIVACY_PERMISSION_ORDER, privacyPermissionLabel } from '../../shared/ui/privacy-presentation';
+import { CrmActionMenuRegistry } from '../../shared/ui/crm-action-menu.directive';
 
 type PrivacyAdministrationTab = 'staff-permissions' | 'role-defaults' | 'approval-requests' | 'governance-history';
 
@@ -25,13 +26,14 @@ type PrivacyAdministrationTab = 'staff-permissions' | 'role-defaults' | 'approva
   templateUrl: './privacy-administration-page.component.html',
   styleUrls: ['./privacy-administration-shared.css', './privacy-administration-page.component.css'],
 })
-export class PrivacyAdministrationPageComponent {
+export class PrivacyAdministrationPageComponent implements OnDestroy {
   private readonly service = inject(PrivacyAdministrationService);
   private readonly auth = inject(AuthService);
   private readonly staffAccess = inject(StaffAccessService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly actionMenus = inject(CrmActionMenuRegistry);
   private authorizationEpoch = 0;
   private revalidatingAuthorization = false;
   readonly target = signal<GovernanceTargetDetail | null>(null);
@@ -69,16 +71,40 @@ export class PrivacyAdministrationPageComponent {
 
   backToStaffDirectory(): void {
     this.target.set(null);
-    this.openCapabilityMenu.set(null);
+    this.closeCapabilityMenu();
     this.error.set(null);
   }
 
   toggleCapabilityMenu(capability: string): void {
-    this.openCapabilityMenu.update(current => current === capability ? null : capability);
+    if (this.openCapabilityMenu() === capability) {
+      this.closeCapabilityMenu();
+      return;
+    }
+    this.actionMenus.openExternal(() => this.openCapabilityMenu.set(null));
+    this.openCapabilityMenu.set(capability);
   }
 
   closeCapabilityMenu(): void {
     this.openCapabilityMenu.set(null);
+    this.actionMenus.closeExternal();
+  }
+
+  @HostListener('document:click', ['$event'])
+  closeCapabilityMenuOnOutsideClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (this.openCapabilityMenu() !== null && !target?.closest('.action-menu')) this.closeCapabilityMenu();
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  closeCapabilityMenuOnEscape(event: Event): void {
+    if (this.openCapabilityMenu() === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeCapabilityMenu();
+  }
+
+  ngOnDestroy(): void {
+    this.actionMenus.closeExternal();
   }
 
   constructor() {
@@ -210,7 +236,7 @@ export class PrivacyAdministrationPageComponent {
 
   selectStaff(userId: number): void {
     this.targetUserId = userId;
-    this.openCapabilityMenu.set(null);
+    this.closeCapabilityMenu();
     this.loadTarget();
   }
 
@@ -228,7 +254,7 @@ export class PrivacyAdministrationPageComponent {
     this.loading.set(true);
     this.error.set(null);
     this.target.set(null);
-    this.openCapabilityMenu.set(null);
+    this.closeCapabilityMenu();
     this.service.target(requestedTargetId).subscribe({
       next: value => { if (requestEpoch === this.authorizationEpoch) this.target.set(value); },
       error: error => {

@@ -25,12 +25,13 @@ import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audi
 import { formatGbp } from '../../shared/ui/crm-currency-format';
 import { arrangementActivityTimeline } from './arrangement-activity-presentation';
 import { arrangementReturnQueryParams, ArrangementReturnContext, readArrangementReturnContext } from './arrangement-navigation-context';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 
 type Action = 'confirm' | 'terminate' | 'cancel';
 
 @Component({
   selector: 'app-sponsorship-arrangement-detail-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, MediaFilePickerComponent, StatusBadgeComponent, DocumentPreviewComponent, CrmDrawerComponent, CrmDatePickerComponent, CrmCurrencyInputComponent, AuditTimelineComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, MediaFilePickerComponent, StatusBadgeComponent, DocumentPreviewComponent, CrmDrawerComponent, CrmDatePickerComponent, CrmCurrencyInputComponent, AuditTimelineComponent, CrmActionMenuDirective],
   templateUrl: './sponsorship-arrangement-detail-page.component.html',
   styleUrl: './sponsorship-arrangement-detail-page.component.css',
 })
@@ -231,6 +232,8 @@ export class SponsorshipArrangementDetailPageComponent {
   actionTitle(): string { return this.action() === 'confirm' ? 'Confirm arrangement?' : this.action() === 'terminate' ? 'Terminate arrangement?' : 'Cancel arrangement?'; }
   actionMessage(): string { return this.action() === 'confirm' ? 'Confirming this arrangement finalises the draft agreement. Any subsequent changes to the agreed terms must be made through an amendment.\n\nPublic Sponsor recognition requires separate authorisation.' : 'This closes the arrangement lifecycle while retaining its commercial and historical records.'; }
   actionLabel(): string { return this.action() === 'confirm' ? 'Confirm arrangement' : this.action() === 'terminate' ? 'Terminate arrangement' : 'Cancel arrangement'; }
+  lifecycleActionVariant(): 'primary' | 'destructive' { return this.action() === 'confirm' ? 'primary' : 'destructive'; }
+  lifecycleActionIconPath(): string { return this.action() === 'terminate' ? 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9h6v6H9z' : this.action() === 'cancel' ? 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3 6 6 6m0-6-6 6' : 'm5 12 4 4L19 6'; }
   confirmAction(): void {
     const item = this.item(); const action = this.action(); if (!item || !action || this.saving() || (action !== 'confirm' && !this.actionReason().trim())) return;
     this.saving.set(true); const version = this.requestVersion; const epoch = this.accessEpoch;

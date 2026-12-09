@@ -75,4 +75,22 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(arrangementLoads).toBeGreaterThan(1);
     expect(activityLoads).toBe(1);
   });
+
+  it('uses teal confirmation for confirm and destructive icons for termination and cancellation', () => {
+    const component = fixture.componentInstance;
+
+    component.openAction('confirm');
+    expect(component.lifecycleActionVariant()).toBe('primary');
+    expect(component.lifecycleActionIconPath()).toContain('m5 12');
+    component.closeAction();
+
+    component.openAction('terminate');
+    expect(component.lifecycleActionVariant()).toBe('destructive');
+    expect(component.lifecycleActionIconPath()).toContain('M12 3a9 9');
+    component.closeAction();
+
+    component.openAction('cancel');
+    expect(component.lifecycleActionVariant()).toBe('destructive');
+    expect(component.lifecycleActionIconPath()).toContain('m-3 6');
+  });
 });

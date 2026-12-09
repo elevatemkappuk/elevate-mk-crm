@@ -18,8 +18,9 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { SponsorBrandingSectionComponent } from './sponsor-branding-section.component';
 import { SponsorWritePageComponent } from './sponsor-write-page.component';
 import { sponsorActivityTimeline } from './sponsor-activity-presentation';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 
-@Component({ selector: 'app-sponsor-detail-page', imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, StateMessageComponent, AuditTimelineComponent, SponsorBrandingSectionComponent, SponsorWritePageComponent], templateUrl: './sponsor-detail-page.component.html', styleUrl: './sponsor-detail-page.component.css' })
+@Component({ selector: 'app-sponsor-detail-page', imports: [CommonModule, RouterLink, StatusBadgeComponent, ConfirmationDialogComponent, StateMessageComponent, AuditTimelineComponent, SponsorBrandingSectionComponent, SponsorWritePageComponent, CrmActionMenuDirective], templateUrl: './sponsor-detail-page.component.html', styleUrl: './sponsor-detail-page.component.css' })
 export class SponsorDetailPageComponent {
   @ViewChild('actionsMenu') private actionsMenu?: ElementRef<HTMLDetailsElement>;
   private readonly route = inject(ActivatedRoute); private readonly router = inject(Router); private readonly service = inject(SponsorsService); private readonly auth = inject(AuthService); private readonly toast = inject(ToastService); private readonly destroyRef = inject(DestroyRef);

@@ -17,6 +17,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer.component';
 import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
 import { normalizeExternalVideoReference } from './external-video-reference';
@@ -35,7 +36,7 @@ type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'sponsorshi
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent, CrmActionMenuDirective],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })

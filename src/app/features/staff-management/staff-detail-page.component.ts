@@ -19,10 +19,11 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatAuditEventLabel, formatAuditOutcome, formatAuditReason } from '../../shared/ui/audit-presentation';
 import { orderPrivacyPermissions, privacyPermissionLabel } from '../../shared/ui/privacy-presentation';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 
 @Component({
   selector: 'app-staff-detail-page',
-  imports: [CommonModule, RouterLink, DetailListComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, ConfirmationDialogComponent, CrmDrawerComponent, AuditTimelineComponent],
+  imports: [CommonModule, RouterLink, DetailListComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, ConfirmationDialogComponent, CrmDrawerComponent, AuditTimelineComponent, CrmActionMenuDirective],
   templateUrl: './staff-detail-page.component.html',
   styleUrl: './staff-detail-page.component.css',
 })
