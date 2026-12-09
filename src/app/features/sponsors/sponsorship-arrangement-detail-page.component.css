@@ -14,9 +14,7 @@
 .card { min-width: 0; background: var(--crm-surface); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); padding: var(--crm-space-5); margin-top: var(--crm-space-4); }
 .card h2 { margin: 0; font-size: var(--crm-font-heading); }
 .recognition-card { margin-top: 0; }
-.recognition-details { margin-bottom: 0; }
-.recognition-actions { margin-top: var(--crm-space-4); }
-.recognition-permission-note { margin: var(--crm-space-4) 0 0; }
+.recognition-heading-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--crm-space-3); flex-wrap: wrap; }
 .status-row { display: flex; gap: var(--crm-space-2); flex-wrap: wrap; }
 .detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: var(--crm-space-4) 0 0; }
 .detail-list div { min-width: 0; }
@@ -61,15 +59,18 @@
 .document-preview-modal__panel header h2 { overflow-wrap: anywhere; }
 .document-preview-modal__panel main { min-height: 0; overflow: auto; }
 .document-preview-modal__panel app-document-preview { display: block; min-height: 0; }
-.compact-control { max-width: 13rem; }
 .drawer-form { display: grid; gap: var(--crm-space-4); padding-bottom: 0; }
 .drawer-form textarea { min-height: 6rem; resize: vertical; }
 .drawer-form .crm-label { display: grid; gap: var(--crm-space-2); }
-.drawer-form .crm-help { margin: 0; color: var(--crm-text-secondary); font-size: var(--crm-font-size-sm); }
 .actions-menu { position: relative; }
-.actions-menu__panel { position: absolute; z-index: 5; right: 0; top: calc(100% + .35rem); min-width: 13rem; padding: .35rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius); background: var(--crm-surface); box-shadow: var(--crm-shadow); }
-.actions-menu__panel button { display: block; width: 100%; border: 0; border-radius: .35rem; background: transparent; color: var(--crm-text-strong); cursor: pointer; padding: .65rem .75rem; text-align: left; }
-.actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-muted); outline: 0; }
-.actions-menu__panel .is-destructive { color: var(--crm-danger); }
+.actions-menu summary::-webkit-details-marker { display: none; }
+.actions-menu[open] .actions-chevron { transform: rotate(180deg); }
+.actions-menu__panel { position: absolute; z-index: 10; top: calc(100% + var(--crm-space-2)); right: 0; display: grid; width: min(18rem, calc(100vw - 2rem)); padding: var(--crm-space-2); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); box-shadow: var(--crm-shadow-md); }
+.actions-menu__panel section { display: grid; gap: var(--crm-space-1); padding: var(--crm-space-2); }
+.actions-menu__panel button { display: flex; align-items: center; width: 100%; gap: var(--crm-space-3); min-height: 2.25rem; padding: var(--crm-space-2) var(--crm-space-3); border: 0; border-radius: var(--crm-radius-sm); background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-subtle); }
+.actions-menu__panel .action-icon { width: 1.25rem; height: 1.25rem; flex: 0 0 1.25rem; }
+.actions-menu__panel .action-teal { color: var(--crm-action); }
+.actions-menu__panel .action-destructive { color: var(--crm-error); }
 @media (max-width: 58rem) { .summary-grid { grid-template-columns: 1fr; } }
 @media (max-width: 42.5rem) { .detail-header { grid-template-columns: 1fr; } .detail-header__main { grid-column: 1; grid-row: 2; align-items: flex-start; } .detail-header > .crm-actions { grid-column: 1; grid-row: 3; justify-content: flex-start; flex-wrap: wrap; } .detail-list, .metric-grid { grid-template-columns: 1fr; } .section-heading, .document-list li { align-items: flex-start; flex-direction: column; } .document-actions { justify-content: flex-start; width: 100%; } .document-preview-modal { padding: 0; } .document-preview-modal__panel { width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; padding: var(--crm-space-4); } .compact-control { max-width: none; width: 100%; } }

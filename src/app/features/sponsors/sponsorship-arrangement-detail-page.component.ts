@@ -166,10 +166,12 @@ export class SponsorshipArrangementDetailPageComponent {
   publicRecognitionTitle(): string { return this.publicRecognitionAction() === 'AUTHORISE' ? 'Authorise public recognition?' : 'Withdraw public recognition?'; }
   publicRecognitionMessage(): string {
     return this.publicRecognitionAction() === 'AUTHORISE'
-      ? 'This will authorise this confirmed arrangement for eligible public Sponsor recognition. A justification is required.'
-      : 'This will withdraw public recognition authorisation for this arrangement. A justification is required.';
+      ? "This allows Elevate MK to publicly display the Sponsor’s name and logo for this sponsorship, subject to publication and eligibility requirements.\n\nFinancial details, private contact information and agreement documents will remain private."
+      : 'This withdraws permission for public recognition under this arrangement. It does not cancel the sponsorship or change its financial records.';
   }
   publicRecognitionLabel(): string { return this.publicRecognitionAction() === 'AUTHORISE' ? 'Authorise recognition' : 'Withdraw recognition'; }
+  publicRecognitionReasonLabel(): string { return this.publicRecognitionAction() === 'AUTHORISE' ? 'Reason for authorisation' : 'Reason for withdrawal'; }
+  publicRecognitionReasonPlaceholder(): string { return this.publicRecognitionAction() === 'AUTHORISE' ? 'Enter the reason for authorising public recognition.' : 'Enter the reason for withdrawing public recognition.'; }
   confirmPublicRecognitionAction(): void {
     const item = this.item();
     const action = this.publicRecognitionAction();
