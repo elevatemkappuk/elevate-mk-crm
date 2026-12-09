@@ -38,6 +38,7 @@ export class HistoricalRecognitionsPageComponent {
   readonly correctionAuthorized = signal(false);
   readonly correctionWithdrawn = signal(false);
   readonly busy = signal(false);
+  readonly logoFailures = signal<Record<number, boolean>>({});
   readonly canManage = computed(() => this.access.hasCapability('EVENTS_READ') && !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'));
   readonly canAdmin = computed(() => this.auth.currentUser()?.staff_roles.includes('CRM_ADMIN') ?? false);
   private requestVersion = 0;
@@ -85,8 +86,29 @@ export class HistoricalRecognitionsPageComponent {
   }
   totalPages(): number { const count = this.response()?.count ?? 0; return Math.max(1, Math.ceil(count / this.pageSize)); }
   goToPage(page: number): void { if (page < 1 || page > this.totalPages() || this.loading()) return; this.load(page); }
-  formatDate(value: string): string { return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
-  formatDateTime(value: string): string { return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
+  initials(item: HistoricalRecognition): string {
+    const parts = item.historical_display_name.trim().split(/\s+/).filter(Boolean);
+    return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.slice(0, 2) || '?').toUpperCase();
+  }
+  markLogoFailed(item: HistoricalRecognition): void { this.logoFailures.update(value => value[item.id] ? value : { ...value, [item.id]: true }); }
+  formatDateTime(value: string | null, timeZone?: string): string {
+    if (!value) return 'Not recorded';
+    try {
+      return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) }).format(new Date(value));
+    } catch {
+      return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+    }
+  }
+  formatEventDateTime(value: string, timeZone: string): string { return this.formatDateTime(value, timeZone); }
+  timezoneAbbreviation(value: string, timeZone: string): string {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'short' }).formatToParts(new Date(value));
+      return parts.find(part => part.type === 'timeZoneName')?.value ?? timeZone;
+    } catch {
+      return timeZone;
+    }
+  }
+  eventEndLabel(item: HistoricalRecognition): string { return item.event_end_at ? this.formatDateTime(item.event_end_at, item.event_timezone) : 'Event end not recorded'; }
   recognitionLabel(item: HistoricalRecognition): string { return item.recognition_withdrawn ? 'Withdrawn' : item.public_recognition_authorized ? 'Authorised' : 'Not authorised'; }
   recognitionTone(item: HistoricalRecognition): StatusBadgeTone { return item.recognition_withdrawn ? 'archived' : item.public_recognition_authorized ? 'success' : 'warning'; }
   openAction(item: HistoricalRecognition, kind: RecognitionAction): void { if (!this.canManage() || (kind === 'correct' && !this.canAdmin())) return; this.justification.set(''); this.correctionAuthorized.set(item.public_recognition_authorized); this.correctionWithdrawn.set(item.recognition_withdrawn); this.action.set({ item, kind }); }

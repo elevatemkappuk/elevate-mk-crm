@@ -192,9 +192,11 @@ export interface ContextualRecognition {
   recognition_authorized: boolean; suppressed: boolean;
 }
 export interface HistoricalRecognition {
-  id: number; event_id: number; event_name: string; sponsor_id: number; historical_display_name: string;
-  historical_branding_available: boolean; recognition_order: number | null; public_recognition_authorized: boolean;
-  recognition_withdrawn: boolean; effective_at: string; recorded_at: string; revision: number;
+  id: number; event_id: number; event_name: string; event_end_at: string | null; event_timezone: string;
+  completion_recorded_at: string | null; sponsor_id: number; historical_display_name: string;
+  historical_branding_available: boolean; historical_branding_preview_url: string | null;
+  recognition_order: number | null; public_recognition_authorized: boolean; recognition_withdrawn: boolean;
+  effective_at: string; recorded_at: string; revision: number;
   corrected_at: string | null; source_arrangements: HistoricalSource[]; available_actions: string[];
 }
 export interface RecognitionMutationPayload { expected_revision: number; reason: string; }

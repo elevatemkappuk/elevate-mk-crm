@@ -39,7 +39,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
     expect(historicalRecognitions).toHaveBeenCalledTimes(1);
     expect(component.loading()).toBe(false);
     expect(component.error()).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('No historical recognition records were returned.');
+    expect(fixture.nativeElement.textContent).toContain('No historical recognition yet');
   });
 
   it('clears loading and exposes a retryable error when the request fails', () => {
@@ -49,5 +49,27 @@ describe('HistoricalRecognitionsPageComponent', () => {
     expect(component.loading()).toBe(false);
     expect(component.error()).toBe('Historical recognition could not be loaded.');
     expect(fixture.nativeElement.querySelector('button')?.textContent).toContain('Retry');
+  });
+
+  it('renders historical identity, verified Event end and separate completion time', () => {
+    historicalRecognitions.mockReturnValue(of({ count: 1, next: null, previous: null, results: [{
+      id: 4, event_id: 24, event_name: 'Completed Event', event_end_at: '2026-12-08T21:00:00Z',
+      event_timezone: 'Europe/London', completion_recorded_at: '2026-12-09T02:15:00Z', sponsor_id: 9,
+      historical_display_name: 'Historical Sponsor', historical_branding_available: false,
+      historical_branding_preview_url: null, recognition_order: 1, public_recognition_authorized: true,
+      recognition_withdrawn: false, effective_at: '2026-12-08T21:00:00Z', recorded_at: '2026-12-09T02:15:00Z',
+      revision: 1, corrected_at: null, source_arrangements: [{ id: 2, provenance: 'DIRECT', source_revision: 1 }],
+      available_actions: [],
+    }] }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Historical Sponsor');
+    expect(fixture.nativeElement.textContent).toContain('Event ended');
+    expect(fixture.nativeElement.textContent).toContain('Completion recorded');
+    expect(fixture.nativeElement.textContent).toContain('GMT');
+    expect(fixture.nativeElement.textContent).not.toContain('GMTTimezone:');
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    expect(fixture.nativeElement.querySelector('caption')).toBeNull();
+    expect(component.timezoneAbbreviation('2026-12-08T21:00:00Z', 'Europe/London')).toBe('GMT');
   });
 });
