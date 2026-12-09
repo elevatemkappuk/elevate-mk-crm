@@ -131,5 +131,29 @@ export class HistoricalRecognitionsPageComponent {
     if (kind === 'retrospective') return 'This will authorise public recognition for this completed Event using the preserved historical record.\n\nThe historical Sponsor name, branding and source arrangements will remain unchanged.';
     return 'This will update the authorised historical recognition fields while preserving the original record and correction provenance.';
   }
-  confirm(): void { const current = this.action(); const reason = this.justification().trim(); if (!current || !reason || this.busy() || !this.canManage() || (current.kind === 'correct' && !this.canAdmin())) return; this.busy.set(true); const { item, kind } = current; const payload = kind === 'correct' ? { expected_revision: item.revision, justification: reason, public_recognition_authorized: this.correctionAuthorized(), recognition_withdrawn: this.correctionWithdrawn() } : { expected_revision: item.revision, justification: reason }; const request = kind === 'correct' ? this.service.correctHistoricalRecognition(item.id, payload) : this.service.authorizeHistoricalRecognition(item.id, payload, kind === 'withdraw'); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); this.action.set(null); this.toast.success('Historical recognition updated'); this.load(); }, error: (error: HttpErrorResponse) => { this.busy.set(false); this.toast.error('Historical recognition update failed', parseApiValidationError(error).summary ?? 'Refresh the record and try again.'); } }); }
+  confirm(): void {
+    const current = this.action();
+    const reason = this.justification().trim();
+    if (!current || !reason || this.busy() || !this.canManage() || (current.kind === 'correct' && !this.canAdmin())) return;
+    this.busy.set(true);
+    const { item, kind } = current;
+    const payload = kind === 'correct'
+      ? { expected_revision: item.revision, justification: reason, public_recognition_authorized: this.correctionAuthorized(), recognition_withdrawn: this.correctionWithdrawn() }
+      : { expected_revision: item.revision, justification: reason };
+    const request = kind === 'correct' ? this.service.correctHistoricalRecognition(item.id, payload) : this.service.authorizeHistoricalRecognition(item.id, payload, kind === 'withdraw');
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.action.set(null);
+        const actionLabel = kind === 'withdraw' ? 'withdrawn' : kind === 'retrospective' ? 'authorised' : 'corrected';
+        this.toast.success(`Historical recognition ${actionLabel}`);
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.busy.set(false);
+        const actionLabel = kind === 'withdraw' ? 'withdraw' : kind === 'retrospective' ? 'authorise' : 'correct';
+        this.toast.error(`Could not ${actionLabel} historical recognition`, parseApiValidationError(error).summary ?? 'Refresh the record and try again.');
+      },
+    });
+  }
 }

@@ -14,19 +14,27 @@ describe('HistoricalRecognitionsPageComponent', () => {
   let fixture: ComponentFixture<HistoricalRecognitionsPageComponent>;
   let component: HistoricalRecognitionsPageComponent;
   let historicalRecognitions: ReturnType<typeof vi.fn>;
+  let authorizeHistoricalRecognition: ReturnType<typeof vi.fn>;
+  let correctHistoricalRecognition: ReturnType<typeof vi.fn>;
+  let toastSuccess: ReturnType<typeof vi.fn>;
+  let toastError: ReturnType<typeof vi.fn>;
   const access = { status: signal<'ready'>('ready'), hasCapability: vi.fn().mockReturnValue(true) };
   const user = { id: 1, staff_roles: ['CRM_VIEWER'] };
 
   beforeEach(async () => {
     historicalRecognitions = vi.fn().mockReturnValue(of({ count: 0, next: null, previous: null, results: [] }));
+    authorizeHistoricalRecognition = vi.fn().mockReturnValue(of({}));
+    correctHistoricalRecognition = vi.fn().mockReturnValue(of({}));
+    toastSuccess = vi.fn();
+    toastError = vi.fn();
     await TestBed.configureTestingModule({
       imports: [HistoricalRecognitionsPageComponent],
       providers: [
         provideRouter([]),
         { provide: StaffAccessService, useValue: access },
         { provide: AuthService, useValue: { currentUser: signal(user) } },
-        { provide: SponsorsService, useValue: { historicalRecognitions } },
-        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: SponsorsService, useValue: { historicalRecognitions, authorizeHistoricalRecognition, correctHistoricalRecognition } },
+        { provide: ToastService, useValue: { success: toastSuccess, error: toastError } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(HistoricalRecognitionsPageComponent);
@@ -91,5 +99,20 @@ describe('HistoricalRecognitionsPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.context-summary--compact')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-status-badge')?.textContent).toContain('Authorised');
     expect(fixture.nativeElement.querySelector('textarea')?.getAttribute('rows')).toBe('3');
+  });
+
+  it('uses action-specific success and failure notifications', () => {
+    user.staff_roles = ['CRM_MANAGER'];
+    const item = { id: 4, revision: 2, public_recognition_authorized: true, recognition_withdrawn: false } as any;
+    component.action.set({ item, kind: 'withdraw' });
+    component.justification.set('Approved withdrawal');
+    component.confirm();
+    expect(toastSuccess).toHaveBeenCalledWith('Historical recognition withdrawn');
+
+    authorizeHistoricalRecognition.mockReturnValue(throwError(() => ({ status: 409 })));
+    component.action.set({ item, kind: 'retrospective' });
+    component.justification.set('Approved authorisation');
+    component.confirm();
+    expect(toastError).toHaveBeenCalledWith('Could not authorise historical recognition', expect.any(String));
   });
 });
