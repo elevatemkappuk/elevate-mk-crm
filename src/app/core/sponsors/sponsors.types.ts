@@ -105,7 +105,7 @@ export interface SponsorActivityEvent {
   changes: Record<string, { changed?: boolean; from?: string | null; to?: string | null }>;
   metadata: { operation?: string; outcome?: string; reason_provided?: boolean; fields?: string[] };
   reason?: string | null;
-  context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string } | null;
+  context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string; related_arrangement?: ArrangementLineageSummary; renewed_from?: ArrangementLineageSummary } | null;
   status_before?: string | null;
   status_after?: string | null;
 }
@@ -121,7 +121,7 @@ export interface ArrangementActivityEvent {
   fields: string[];
   changes?: Record<string, { changed?: boolean; from?: string | null; to?: string | null }>;
   reason?: string | null;
-  context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string } | null;
+  context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string; related_arrangement?: ArrangementLineageSummary } | null;
   status_before?: string | null;
   status_after?: string | null;
 }
@@ -147,6 +147,15 @@ export type ArrangementStatus = 'DRAFT' | 'CONFIRMED' | 'TERMINATED' | 'CANCELLE
 export type ArrangementRecognitionStatus = 'PRIVATE' | 'AUTHORISED';
 export type ArrangementRecognitionAction = 'AUTHORISE' | 'WITHDRAW';
 
+export interface ArrangementLineageSummary {
+  id: number;
+  sponsor_name: string;
+  start_date: string | null;
+  end_date: string | null;
+  effective_status: string;
+  agreed_amount: string | null;
+}
+
 export interface SponsorshipArrangement {
   id: number; sponsor_id: number; sponsor: Sponsor; display_name: string;
   scope: ArrangementScope; target: { type: ArrangementScope; id: number | null; name: string | null };
@@ -157,6 +166,7 @@ export interface SponsorshipArrangement {
   status: ArrangementStatus; effective_status: string; payment_status: 'NOT_APPLICABLE' | 'AGREED' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'; payment_overdue: boolean; publication_authorized: boolean;
   recognition_status: ArrangementRecognitionStatus; available_recognition_actions: ArrangementRecognitionAction[];
   available_actions: string[];
+  renewal_lineage: { predecessor: ArrangementLineageSummary | null; successors: ArrangementLineageSummary[] };
   revision: number; created_at: string; updated_at: string; is_private_projection: boolean;
   contributions: ArrangementChild[]; elevate_commitments: ArrangementChild[];
 }

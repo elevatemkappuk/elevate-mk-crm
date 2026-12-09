@@ -24,7 +24,7 @@
                     <div class="audit-event__meta">
                       <small>{{ dateTime(event.occurred_at) }}</small>
                       <small><span class="audit-event__meta-label">User:</span> {{ event.actor }}</small>
-                      @if (event.target) { <small><span class="audit-event__meta-label">{{ event.target_label || 'Target' }}:</span> {{ event.target }}</small> }
+                      @if (event.target) { <small><span class="audit-event__meta-label">{{ event.target_label || 'Target' }}:</span> @if (event.target_url) { <a [routerLink]="event.target_url" class="crm-link">{{ event.target }}</a> } @else { {{ event.target }} }</small> }
                     </div>
                     @if (event.reason) { <p class="audit-reason">{{ event.reason }}</p> }
                     @if (event.status_before || event.status_after) {

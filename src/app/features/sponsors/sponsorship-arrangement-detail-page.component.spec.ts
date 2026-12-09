@@ -25,6 +25,7 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     recognition_status: 'PRIVATE',
     available_recognition_actions: ['AUTHORISE'],
     available_actions: ['renew'],
+    renewal_lineage: { predecessor: null, successors: [] },
   } as unknown as SponsorshipArrangement;
 
   beforeEach(async () => {
@@ -143,5 +144,17 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     component.renewForm.controls.reason.setValue('No backend action');
     component.renew();
     expect(renewCalls).toHaveLength(0);
+  });
+
+  it('shows renewal history only for backend-provided predecessor or successor relationships', () => {
+    const component = fixture.componentInstance;
+    expect(component.hasRenewalLineage(arrangement)).toBe(false);
+    expect(component.hasRenewalLineage({
+      ...arrangement,
+      renewal_lineage: {
+        predecessor: { id: 8, sponsor_name: 'Example Sponsor', start_date: '2026-01-01', end_date: '2026-12-31', effective_status: 'ENDED', agreed_amount: '1250.00' },
+        successors: [],
+      },
+    } as SponsorshipArrangement)).toBe(true);
   });
 });

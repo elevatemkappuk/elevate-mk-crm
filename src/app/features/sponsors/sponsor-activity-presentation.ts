@@ -13,6 +13,7 @@ const ICON = {
   eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   eyeOff: 'm3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18.4 18.4 0 0 1-3.2 3.7M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.2-.5',
   generic: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2',
+  refresh: 'M3 12a9 9 0 0 1 15.4-6.4L21 8M21 8V3m0 5h-5M21 12a9 9 6.4L3 16M3 16v5m0-5h5',
 } as const;
 
 const LABELS: Record<string, string> = {
@@ -51,6 +52,7 @@ export function sponsorActivityTimeline(entry: SponsorActivityEvent): AuditTimel
     actor: formatAuditActor(entry.actor),
     target: targetLabel(entry),
     target_label: targetContextLabel(entry),
+    target_url: entry.context?.renewed_from ? `/sponsorship-arrangements/${entry.context.renewed_from.id}` : null,
     changes: projectChanges(entry),
     reason: entry.reason || (entry.metadata?.reason_provided ? 'Reason recorded' : null),
     outcome: safeOutcome(entry.metadata?.outcome),
@@ -62,6 +64,7 @@ export function sponsorActivityTimeline(entry: SponsorActivityEvent): AuditTimel
 }
 
 function projectChanges(entry: SponsorActivityEvent): AuditTimelineChange[] {
+  if ((entry.metadata?.operation || entry.action) === 'SPONSOR_ARRANGEMENT_RENEWED') return [];
   const fields = entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {});
   return fields.map(field => {
     const change = entry.changes?.[field];
@@ -82,6 +85,7 @@ function displayChangeValue(field: string, value: string | null | undefined): st
 }
 
 function targetContextLabel(entry: SponsorActivityEvent): string {
+  if (entry.context?.renewed_from) return 'Renewed from';
   if (entry.context?.event_name) return 'Event';
   return entry.context?.arrangement_label || 'Context';
 }
@@ -89,6 +93,7 @@ function targetContextLabel(entry: SponsorActivityEvent): string {
 function targetLabel(entry: SponsorActivityEvent): string | null {
   const context = entry.context;
   if (!context) return null;
+  if (context.renewed_from) return `Arrangement #${context.renewed_from.id}`;
   if (context.event_name && context.arrangement_label) return `${context.event_name} · ${context.arrangement_label}`;
   return context.event_name || context.arrangement_label || null;
 }
@@ -104,6 +109,7 @@ function safeOutcome(value?: string): string | null {
 }
 
 function iconFor(action: string, statusAfter?: string | null): string {
+  if (action.includes('RENEWED')) return ICON.refresh;
   if (action.includes('PUBLIC_RECOGNITION_AUTHORIZED') || action.includes('HISTORICAL_RECOGNITION_PUBLISHED')) return ICON.check;
   if (action.includes('PUBLIC_RECOGNITION_WITHDRAWN') || action.includes('HISTORICAL_RECOGNITION_WITHDRAWN')) return ICON.eyeOff;
   if (action.includes('SUPPRESSION')) return statusAfter === 'VISIBLE' ? ICON.eye : ICON.eyeOff;

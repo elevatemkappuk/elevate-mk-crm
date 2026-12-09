@@ -12,6 +12,7 @@ const ICONS = {
   eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   eyeOff: 'm3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18.4 18.4 0 0 1-3.2 3.7M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.2-.5',
   generic: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2',
+  refresh: 'M3 12a9 9 0 0 1 15.4-6.4L21 8M21 8V3m0 5h-5M21 12a9 9 6.4L3 16M3 16v5m0-5h5',
 } as const;
 
 export function arrangementActivityTimeline(entry: ArrangementActivityEvent): AuditTimelineEvent {
@@ -22,8 +23,9 @@ export function arrangementActivityTimeline(entry: ArrangementActivityEvent): Au
     title: entry.label,
     occurred_at: entry.occurred_at,
     actor: formatAuditActor(entry.actor),
-    target: entry.context?.event_name || entry.context?.arrangement_label || null,
-    target_label: entry.context?.event_name ? 'Event' : entry.context?.arrangement_label ? 'Arrangement' : undefined,
+    target: entry.context?.related_arrangement ? `Arrangement #${entry.context.related_arrangement.id}` : entry.context?.event_name || entry.context?.arrangement_label || null,
+    target_label: entry.context?.related_arrangement ? 'Related arrangement' : entry.context?.event_name ? 'Event' : entry.context?.arrangement_label ? 'Arrangement' : undefined,
+    target_url: entry.context?.related_arrangement ? `/sponsorship-arrangements/${entry.context.related_arrangement.id}` : null,
     changes: activityChanges(entry),
     reason: entry.reason || null,
     status_before: entry.status_before,
@@ -61,6 +63,7 @@ function safeLabel(value: string): string {
 
 function iconFor(value: string, statusAfter?: string | null): string {
   const normalized = value.toUpperCase();
+  if (normalized.includes('RENEWED')) return ICONS.refresh;
   if (normalized.includes('PUBLIC_RECOGNITION_AUTHORIZED') || normalized.includes('PUBLIC RECOGNITION AUTHORISED') || normalized.includes('HISTORICAL_RECOGNITION_PUBLISHED') || normalized.includes('CONFIRMED')) return ICONS.check;
   if (normalized.includes('PUBLIC_RECOGNITION_WITHDRAWN') || normalized.includes('PUBLIC RECOGNITION WITHDRAWN') || normalized.includes('HISTORICAL_RECOGNITION_WITHDRAWN')) return ICONS.eyeOff;
   if (normalized.includes('SUPPRESSION') || normalized.includes('HIDING')) return statusAfter === 'VISIBLE' ? ICONS.eye : ICONS.eyeOff;

@@ -58,4 +58,18 @@ describe('arrangementActivityTimeline', () => {
       { label: 'Received Amount', from: '£2,000.00', to: '£5,000.00' },
     ]);
   });
+
+  it('presents renewal lineage as a linked related arrangement without amendment fields', () => {
+    const event = {
+      id: 9, action: 'EVENT_UPDATED', label: 'Arrangement renewed', occurred_at: '2026-12-08T10:00:00Z',
+      entity_type: 'SponsorshipArrangement', entity_id: '12', actor: null, fields: ['renewal_of', 'reason'],
+      context: { related_arrangement: { id: 8, sponsor_name: 'Example Sponsor', start_date: '2026-01-01', end_date: '2026-12-31', effective_status: 'ENDED', agreed_amount: '1250.00' } },
+      reason: 'Prepare the next period',
+    } as ArrangementActivityEvent;
+    const result = arrangementActivityTimeline(event);
+    expect(result.icon_path).toContain('M3 12a9');
+    expect(result.target).toBe('Arrangement #8');
+    expect(result.target_url).toBe('/sponsorship-arrangements/8');
+    expect(result.changes).toEqual([]);
+  });
 });

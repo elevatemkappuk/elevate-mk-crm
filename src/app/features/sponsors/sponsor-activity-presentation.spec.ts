@@ -100,4 +100,17 @@ describe('sponsorActivityTimeline', () => {
     expect(changes).toContainEqual({ label: 'Agreement Summary', from: 'Not recorded', to: 'Agreed terms' });
     expect(changes).toContainEqual({ label: 'Unrelated Numeric Field', from: '1234.5', to: '5678.9' });
   });
+
+  it('links renewal activity to the verified predecessor and does not project submitted fields as changes', () => {
+    const event = {
+      id: 11, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null,
+      changes: {}, metadata: { operation: 'SPONSOR_ARRANGEMENT_RENEWED', fields: ['renewal_of', 'reason'] },
+      context: { renewed_from: { id: 8, sponsor_name: 'Example Sponsor', start_date: '2026-01-01', end_date: '2026-12-31', effective_status: 'ENDED', agreed_amount: '1250.00' } },
+    } as SponsorActivityEvent;
+    const result = sponsorActivityTimeline(event);
+    expect(result.title).toBe('Arrangement renewed');
+    expect(result.icon_path).toContain('M3 12a9');
+    expect(result.target_url).toBe('/sponsorship-arrangements/8');
+    expect(result.changes).toEqual([]);
+  });
 });

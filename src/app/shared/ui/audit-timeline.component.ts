@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { StateMessageComponent } from './state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from './status-badge.component';
 
@@ -18,6 +19,7 @@ export interface AuditTimelineEvent {
   actor: string;
   target?: string | null;
   target_label?: string;
+  target_url?: string | null;
   reason?: string | null;
   outcome?: string | null;
   changes?: readonly AuditTimelineChange[];
@@ -29,7 +31,7 @@ export interface AuditTimelineEvent {
 
 @Component({
   selector: 'app-audit-timeline',
-  imports: [CommonModule, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './audit-timeline.component.html',
   styleUrl: './audit-timeline.component.css',
 })

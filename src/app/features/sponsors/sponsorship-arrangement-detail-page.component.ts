@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -41,11 +41,12 @@ export class SponsorshipArrangementDetailPageComponent {
   private readonly auth = inject(AuthService);
   private readonly media = inject(ProtectedMediaService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly id = Number(this.route.snapshot.paramMap.get('id'));
-  readonly returnContext: ArrangementReturnContext | null = readArrangementReturnContext(this.route.snapshot.queryParamMap);
+  id = Number(this.route.snapshot.paramMap.get('id'));
+  returnContext: ArrangementReturnContext | null = readArrangementReturnContext(this.route.snapshot.queryParamMap);
   readonly item = signal<SponsorshipArrangement | null>(null);
   readonly contributions = signal<ArrangementChild[]>([]);
   readonly commitments = signal<ArrangementChild[]>([]);
@@ -90,6 +91,15 @@ export class SponsorshipArrangementDetailPageComponent {
   readonly renewForm = this.fb.nonNullable.group({ agreement_summary: [''], agreement_date: [''], agreed_amount: [''], payment_due_date: [''], start_date: [''], end_date: [''], contribution_type: ['NON_FINANCIAL' as SponsorshipArrangement['contribution_type']], reason: ['', [Validators.required, Validators.pattern(/\S/)]] });
 
   constructor() {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const nextId = Number(params.get('id'));
+      if (!Number.isInteger(nextId) || nextId === this.id) return;
+      this.id = nextId;
+      this.resetForArrangementChange();
+    });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.returnContext = readArrangementReturnContext(params);
+    });
     effect(() => {
       const ready = this.access.status() === 'ready';
       const allowed = ready && this.access.hasCapability('EVENTS_READ');
@@ -119,6 +129,30 @@ export class SponsorshipArrangementDetailPageComponent {
     });
   }
 
+  private resetForArrangementChange(): void {
+    this.requestVersion += 1;
+    this.item.set(null);
+    this.contributions.set([]);
+    this.commitments.set([]);
+    this.documents.set([]);
+    this.activity.set([]);
+    this.activityLoaded.set(false);
+    this.activityError.set(null);
+    this.loading.set(true);
+    this.childrenLoading.set(true);
+    this.documentsLoading.set(true);
+    this.documentsError.set(null);
+    this.error.set(null);
+    this.action.set(null);
+    this.publicRecognitionAction.set(null);
+    this.publicRecognitionJustification.set('');
+    this.previewDocument.set(null);
+    this.documentEditor.set(null);
+    this.documentToRemove.set(null);
+    this.amendOpen.set(false);
+    this.renewOpen.set(false);
+  }
+
   backLink(): string[] {
     const context = this.returnContext;
     if (context?.kind === 'event-sponsorships') return ['/events', String(context.eventId)];
@@ -143,6 +177,7 @@ export class SponsorshipArrangementDetailPageComponent {
     return 'Back to arrangements';
   }
   returnQueryParams(): Record<string, unknown> { return arrangementReturnQueryParams(this.returnContext); }
+  openRelatedArrangement(id: number): void { void this.router.navigate(['/sponsorship-arrangements', id], { queryParams: this.returnQueryParams() }); }
 
   load(): void {
     if (!this.access.hasCapability('EVENTS_READ')) return;
@@ -286,6 +321,7 @@ export class SponsorshipArrangementDetailPageComponent {
   documentSize(bytes: number): string { return `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
   initials(): string { return (this.item()?.sponsor.display_name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
   statusDiffers(arrangement: SponsorshipArrangement): boolean { return arrangement.status !== arrangement.effective_status; }
+  hasRenewalLineage(arrangement: SponsorshipArrangement): boolean { return !!arrangement.renewal_lineage && (!!arrangement.renewal_lineage.predecessor || arrangement.renewal_lineage.successors.length > 0); }
   scopeLabel(scope: string): string { return scope === 'ORGANIZATION_WIDE' ? 'Organisation-wide' : scope === 'EVENT_SERIES' ? 'Event Series' : 'Event'; }
   contributionLabel(value: string): string { return value === 'NON_FINANCIAL' ? 'Non-financial' : value === 'FINANCIAL' ? 'Financial' : 'Mixed'; }
   money(value: string | null, restricted = false): string { return restricted ? 'Restricted' : formatGbp(value); }
@@ -293,6 +329,7 @@ export class SponsorshipArrangementDetailPageComponent {
   paymentStatusTone(value: SponsorshipArrangement['payment_status']): StatusBadgeTone { return value === 'PAID' ? 'success' : value === 'PARTIALLY_PAID' || value === 'UNPAID' ? 'warning' : 'info'; }
   statusLabel(value: string): string { return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()); }
   formatDate(value: string | null): string { if (!value) return 'Not recorded'; const [year, month, day] = value.slice(0, 10).split('-'); return `${day}/${month}/${year}`; }
+  formatRenewalDate(value: string | null): string { if (!value) return 'Open-ended'; return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`)); }
   private nextCalendarDay(value: string): string { const [year, month, day] = value.slice(0, 10).split('-').map(Number); const date = new Date(Date.UTC(year, month - 1, day + 1)); return date.toISOString().slice(0, 10); }
   isOverdue(arrangement: SponsorshipArrangement): boolean { return !!arrangement.payment_due_date && !!arrangement.outstanding_amount && Number(arrangement.outstanding_amount) > 0 && arrangement.payment_due_date < new Date().toISOString().slice(0, 10); }
   tone(status: string): StatusBadgeTone { return status === 'CONFIRMED' || status === 'ACTIVE' || status === 'FULFILLED' ? 'success' : status === 'DRAFT' || status === 'SCHEDULED' || status === 'AGREED' ? 'info' : status === 'CANCELLED' || status === 'TERMINATED' ? 'archived' : 'warning'; }
