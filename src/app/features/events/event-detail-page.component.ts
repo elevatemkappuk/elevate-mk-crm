@@ -27,6 +27,7 @@ import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
 import { EventCompletionSectionComponent } from './event-completion-section.component';
 import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
+import { eventReturnQueryParams, EventReturnContext, readEventReturnContext } from './event-navigation-context';
 import { eventDuration, hasSavedLocation, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
@@ -67,6 +68,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly operationError = signal<string | null>(null);
   readonly locationNavigationUrl = signal<string | null>(null);
   readonly locationFreshness = signal<LocationFreshness | null>(null);
+  readonly returnContext: EventReturnContext | null = readEventReturnContext(this.route.snapshot.queryParamMap);
   readonly saving = signal(false);
   readonly mediaSaving = signal(false);
   readonly mediaError = signal<string | null>(null);
@@ -202,7 +204,11 @@ export class EventDetailPageComponent implements OnDestroy {
     }
   }
 
-  selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  selectTab(tab: DetailTab): void { this.activeTab.set(tab); void this.router.navigate([], { queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true }); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  backLink(): string[] { return this.returnContext ? ['/event-series', String(this.returnContext.seriesId)] : ['/events']; }
+  backQueryParams(): Record<string, unknown> { return this.returnContext ? { tab: 'recurrence' } : {}; }
+  backLabel(): string { return this.returnContext ? 'Back to occurrences' : 'Back to events'; }
+  returnQueryParams(): Record<string, unknown> { return eventReturnQueryParams(this.returnContext); }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
     return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
