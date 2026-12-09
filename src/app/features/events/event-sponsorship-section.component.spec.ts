@@ -145,6 +145,6 @@ describe('EventSponsorshipSectionComponent', () => {
 
     expect(fixture.componentInstance.busy()).toBe(false);
     expect(fixture.componentInstance.submissionError()).toContain('not associated');
-    expect(toast.error).toHaveBeenCalledWith('Recognition control failed', expect.stringContaining('not associated'));
+    expect(toast.error).toHaveBeenCalledWith('Could not hide recognition', expect.stringContaining('not associated'));
   });
 });

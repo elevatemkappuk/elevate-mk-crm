@@ -173,14 +173,20 @@ export class EventSponsorshipSectionComponent {
         error: (error: HttpErrorResponse) => {
           const parsed = parseApiValidationError(error);
           this.submissionError.set(parsed.message);
-          this.toast.error('Recognition control failed', parsed.message);
+          const action = item.kind === 'suppression'
+            ? (item.restore ? 'restore' : 'hide')
+            : (item.restore ? 'reinstate' : 'exclude');
+          this.toast.error(`Could not ${action} recognition`, parsed.message);
         },
       });
     } catch {
       this.busy.set(false);
       const message = 'The request could not be started. Please try again.';
       this.submissionError.set(message);
-      this.toast.error('Recognition control failed', message);
+      const action = item.kind === 'suppression'
+        ? (item.restore ? 'restore' : 'hide')
+        : (item.restore ? 'reinstate' : 'exclude');
+      this.toast.error(`Could not ${action} recognition`, message);
     }
   }
 }
