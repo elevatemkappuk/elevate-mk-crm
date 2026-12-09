@@ -87,7 +87,7 @@ export class SponsorshipArrangementDetailPageComponent {
   });
   readonly childForm = this.fb.nonNullable.group({ description: ['', Validators.required], estimated_value_gbp: [''], target_date: [''], status: ['AGREED' as ArrangementChild['status']] });
   readonly amendForm = this.fb.nonNullable.group({ agreement_summary: [''], agreed_amount: [''], received_amount: [''], payment_due_date: [''], start_date: [''], end_date: [''], contribution_type: ['NON_FINANCIAL' as SponsorshipArrangement['contribution_type']], reason: ['', [Validators.required, Validators.pattern(/\S/)]] });
-  readonly renewForm = this.fb.nonNullable.group({ agreement_summary: [''], agreed_amount: [''], payment_due_date: [''], start_date: [''], end_date: [''], contribution_type: ['NON_FINANCIAL' as SponsorshipArrangement['contribution_type']], reason: ['', [Validators.required, Validators.pattern(/\S/)]] });
+  readonly renewForm = this.fb.nonNullable.group({ agreement_summary: [''], agreement_date: [''], agreed_amount: [''], payment_due_date: [''], start_date: [''], end_date: [''], contribution_type: ['NON_FINANCIAL' as SponsorshipArrangement['contribution_type']], reason: ['', [Validators.required, Validators.pattern(/\S/)]] });
 
   constructor() {
     effect(() => {
@@ -148,7 +148,7 @@ export class SponsorshipArrangementDetailPageComponent {
     if (!this.access.hasCapability('EVENTS_READ')) return;
     const version = ++this.requestVersion; const epoch = this.accessEpoch; this.loading.set(true); this.error.set(null);
     this.service.arrangement(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: item => { if (!this.current(version, epoch)) return; this.item.set(item); this.loading.set(false); this.amendForm.patchValue({ agreement_summary: item.agreement_summary, agreed_amount: item.agreed_amount ?? '', received_amount: item.received_amount, payment_due_date: item.payment_due_date ?? '', start_date: item.start_date ?? '', end_date: item.end_date ?? '', contribution_type: item.contribution_type }); this.renewForm.patchValue({ agreement_summary: item.agreement_summary, agreed_amount: item.agreed_amount ?? '', payment_due_date: item.payment_due_date ?? '', start_date: item.start_date ?? '', end_date: item.end_date ?? '', contribution_type: item.contribution_type }); this.loadChildren(version, epoch); this.loadDocuments(version, epoch); if (this.activityLoaded()) this.loadActivity(); },
+      next: item => { if (!this.current(version, epoch)) return; this.item.set(item); this.loading.set(false); this.amendForm.patchValue({ agreement_summary: item.agreement_summary, agreed_amount: item.agreed_amount ?? '', received_amount: item.received_amount, payment_due_date: item.payment_due_date ?? '', start_date: item.start_date ?? '', end_date: item.end_date ?? '', contribution_type: item.contribution_type }); this.loadChildren(version, epoch); this.loadDocuments(version, epoch); if (this.activityLoaded()) this.loadActivity(); },
       error: (error: HttpErrorResponse) => { if (!this.current(version, epoch)) return; this.loading.set(false); this.error.set(error.status === 404 ? 'This arrangement could not be found.' : parseApiValidationError(error).summary ?? 'The arrangement could not be loaded.'); },
     });
   }
@@ -180,6 +180,23 @@ export class SponsorshipArrangementDetailPageComponent {
   closeChildDrawer(): void { if (!this.saving()) { this.childDrawer.set(null); this.editingChild.set(null); } }
   closeDocumentUpload(): void { if (!this.saving()) { this.documentUploadOpen.set(false); this.selectedDocument.set(null); } }
   closeAmend(): void { if (!this.saving()) this.amendOpen.set(false); }
+  openRenew(): void {
+    const item = this.item();
+    if (!item || !this.canManage() || !item.available_actions.includes('renew')) return;
+    this.renewForm.reset({
+      agreement_summary: item.agreement_summary,
+      agreement_date: '',
+      agreed_amount: item.agreed_amount ?? '',
+      payment_due_date: '',
+      start_date: item.end_date ? this.nextCalendarDay(item.end_date) : '',
+      end_date: '',
+      contribution_type: item.contribution_type,
+      reason: '',
+    });
+    this.renewForm.markAsPristine();
+    this.renewForm.markAsUntouched();
+    this.renewOpen.set(true);
+  }
   closeRenew(): void { if (!this.saving()) this.renewOpen.set(false); }
   closeAction(): void { if (!this.saving()) { this.action.set(null); this.actionReason.set(''); } }
   openPublicRecognitionAction(action: ArrangementRecognitionAction): void {
@@ -242,7 +259,7 @@ export class SponsorshipArrangementDetailPageComponent {
   }
 
   amend(): void { clearApiValidationErrors(this.amendForm); const item = this.item(); if (!item || !this.canManage() || item.status !== 'CONFIRMED' || this.amendForm.invalid || this.saving()) { this.amendForm.markAllAsTouched(); return; } this.saving.set(true); const value = this.amendForm.getRawValue(); const payload: Record<string, unknown> = { expected_revision: item.revision, reason: value.reason.trim(), agreement_summary: value.agreement_summary, agreed_amount: value.agreed_amount || null, received_amount: value.received_amount || '0', payment_due_date: value.payment_due_date || null, start_date: value.start_date || null, end_date: value.end_date || null, contribution_type: value.contribution_type }; this.service.amendArrangement(this.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: updated => { this.item.set(updated); this.amendOpen.set(false); this.toast.success('Arrangement amended'); this.load(); this.loadActivity(); }, error: (error: HttpErrorResponse) => this.handleFormError(this.amendForm, error, 'Amendment failed'), complete: () => this.saving.set(false) }); }
-  renew(): void { clearApiValidationErrors(this.renewForm); const item = this.item(); if (!item || !this.canManage() || !item.available_actions.includes('renew') || this.renewForm.invalid || this.saving()) { this.renewForm.markAllAsTouched(); return; } this.saving.set(true); const value = this.renewForm.getRawValue(); const payload: Record<string, unknown> = { expected_revision: item.revision, reason: value.reason.trim(), agreement_summary: value.agreement_summary, agreed_amount: value.agreed_amount || null, payment_due_date: value.payment_due_date || null, start_date: value.start_date || null, end_date: value.end_date || null, contribution_type: value.contribution_type }; this.service.renewArrangement(this.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.renewOpen.set(false); this.toast.success('Arrangement renewed'); this.load(); }, error: (error: HttpErrorResponse) => this.handleFormError(this.renewForm, error, 'Could not renew arrangement'), complete: () => this.saving.set(false) }); }
+  renew(): void { clearApiValidationErrors(this.renewForm); const item = this.item(); if (!item || !this.canManage() || !item.available_actions.includes('renew') || this.renewForm.invalid || this.saving()) { this.renewForm.markAllAsTouched(); return; } this.saving.set(true); const value = this.renewForm.getRawValue(); const payload: Record<string, unknown> = { expected_revision: item.revision, reason: value.reason.trim(), agreement_summary: value.agreement_summary, agreement_date: value.agreement_date || null, agreed_amount: value.agreed_amount || null, payment_due_date: value.payment_due_date || null, start_date: value.start_date || null, end_date: value.end_date || null, contribution_type: value.contribution_type }; this.service.renewArrangement(this.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.renewOpen.set(false); this.toast.success('Arrangement renewed'); this.load(); }, error: (error: HttpErrorResponse) => this.handleFormError(this.renewForm, error, 'Could not renew arrangement'), complete: () => this.saving.set(false) }); }
 
   addChild(kind: ArrangementChildKind): void { clearApiValidationErrors(this.childForm); const item = this.item(); const editing = this.editingChild(); if (!item || !this.canManage() || this.childForm.invalid || this.saving()) { this.childForm.markAllAsTouched(); return; } this.saving.set(true); const value = this.childForm.getRawValue(); const payload = { expected_revision: editing?.revision ?? item.revision, expected_arrangement_revision: item.revision, description: value.description.trim(), estimated_value_gbp: value.estimated_value_gbp || null, target_date: value.target_date || null, status: value.status }; const request = editing ? this.service.updateArrangementChild(this.id, kind, editing.id, payload) : this.service.createArrangementChild(this.id, kind, payload); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.saving.set(false); this.closeChildDrawer(); this.toast.success(editing ? 'Fulfilment updated' : kind === 'contributions' ? 'Contribution added' : 'Commitment added'); this.load(); }, error: (error: HttpErrorResponse) => { this.saving.set(false); this.handleFormError(this.childForm, error, 'Child record failed'); } }); }
   updateChild(kind: ArrangementChildKind, child: ArrangementChild, status: ArrangementChild['status']): void { const item = this.item(); if (!item || !this.canManage() || status === child.status || this.saving()) return; this.saving.set(true); this.service.updateArrangementChild(this.id, kind, child.id, { expected_revision: child.revision, expected_arrangement_revision: item.revision, status }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.saving.set(false); this.toast.success('Fulfilment status updated'); this.load(); }, error: (error: HttpErrorResponse) => { this.saving.set(false); this.toast.error('Status update failed', parseApiValidationError(error).summary ?? 'Refresh the arrangement and try again.'); } }); }
@@ -276,6 +293,7 @@ export class SponsorshipArrangementDetailPageComponent {
   paymentStatusTone(value: SponsorshipArrangement['payment_status']): StatusBadgeTone { return value === 'PAID' ? 'success' : value === 'PARTIALLY_PAID' || value === 'UNPAID' ? 'warning' : 'info'; }
   statusLabel(value: string): string { return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()); }
   formatDate(value: string | null): string { if (!value) return 'Not recorded'; const [year, month, day] = value.slice(0, 10).split('-'); return `${day}/${month}/${year}`; }
+  private nextCalendarDay(value: string): string { const [year, month, day] = value.slice(0, 10).split('-').map(Number); const date = new Date(Date.UTC(year, month - 1, day + 1)); return date.toISOString().slice(0, 10); }
   isOverdue(arrangement: SponsorshipArrangement): boolean { return !!arrangement.payment_due_date && !!arrangement.outstanding_amount && Number(arrangement.outstanding_amount) > 0 && arrangement.payment_due_date < new Date().toISOString().slice(0, 10); }
   tone(status: string): StatusBadgeTone { return status === 'CONFIRMED' || status === 'ACTIVE' || status === 'FULFILLED' ? 'success' : status === 'DRAFT' || status === 'SCHEDULED' || status === 'AGREED' ? 'info' : status === 'CANCELLED' || status === 'TERMINATED' ? 'archived' : 'warning'; }
   fieldError(form: Pick<FormGroup, 'get'>, name: string): string | null { const errors = form.get(name)?.errors; return (errors?.['api'] as string | undefined) ?? (errors?.['currency'] as string | undefined) ?? null; }

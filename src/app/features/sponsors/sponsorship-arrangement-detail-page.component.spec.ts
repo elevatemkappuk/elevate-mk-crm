@@ -115,6 +115,28 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(component.item()?.status).toBe('CONFIRMED');
   });
 
+  it('initialises renewal dates without carrying forward obsolete dates', () => {
+    const component = fixture.componentInstance;
+    component.item.set({ ...arrangement, start_date: '2026-12-09', end_date: '2026-12-31', payment_due_date: '2027-01-15', agreement_date: '2026-12-01' });
+    component.openRenew();
+    expect(component.renewForm.getRawValue()).toEqual(expect.objectContaining({ agreement_date: '', start_date: '2027-01-01', end_date: '', payment_due_date: '', agreed_amount: '' }));
+  });
+
+  it('leaves the renewal start date empty for an open-ended source arrangement', () => {
+    const component = fixture.componentInstance;
+    component.item.set({ ...arrangement, start_date: '2026-12-09', end_date: null });
+    component.openRenew();
+    expect(component.renewForm.controls.start_date.value).toBe('');
+  });
+
+  it('submits an explicitly selected agreement date', () => {
+    const component = fixture.componentInstance;
+    component.openRenew();
+    component.renewForm.patchValue({ agreement_date: '2027-01-02', reason: 'Prepare the next period' });
+    component.renew();
+    expect(renewCalls[0].payload).toEqual(expect.objectContaining({ agreement_date: '2027-01-02' }));
+  });
+
   it('does not infer renewal eligibility from effective status', () => {
     const component = fixture.componentInstance;
     component.item.set({ ...arrangement, available_actions: [] });
