@@ -87,19 +87,22 @@ export class EventSponsorshipSectionComponent {
   }
   provenanceLabel(arrangement: ContextualRecognition['arrangements'][number]): string {
     if (arrangement.scope === 'ORGANIZATION_WIDE') return 'Organisation-wide';
-    if (this.eventSeriesId()) return 'Direct Event Series';
-    return arrangement.scope === 'EVENT' ? 'Direct Event' : 'Inherited from Event Series';
+    const source = this.eventSeriesId() ? 'Direct Event Series' : arrangement.scope === 'EVENT' ? 'Direct Event' : 'Inherited from Event Series';
+    return arrangement.status === 'DRAFT' ? `${source} · Draft` : source;
   }
   isInherited(arrangement: ContextualRecognition['arrangements'][number]): boolean { return !!this.eventId() && arrangement.scope === 'EVENT_SERIES'; }
+  isConfirmed(arrangement: ContextualRecognition['arrangements'][number]): boolean { return !arrangement.status || arrangement.status === 'CONFIRMED'; }
   initials(displayName: string): string {
     return displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
   }
   recognitionLabel(arrangement: ContextualRecognition['arrangements'][number]): string {
+    if (arrangement.status === 'DRAFT') return 'Draft';
     if (arrangement.excluded) return 'Excluded';
     if (arrangement.suppressed) return 'Hidden';
     return arrangement.publication_authorized ? 'Authorised' : 'Private';
   }
   recognitionTone(arrangement: ContextualRecognition['arrangements'][number]): StatusBadgeTone {
+    if (arrangement.status === 'DRAFT') return 'neutral';
     if (arrangement.excluded || arrangement.suppressed) return 'warning';
     return arrangement.publication_authorized ? 'success' : 'neutral';
   }

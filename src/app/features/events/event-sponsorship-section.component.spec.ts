@@ -90,6 +90,28 @@ describe('EventSponsorshipSectionComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Inherited from Event Series');
   });
 
+  it('keeps a Draft commercial arrangement visible without exposing recognition controls', () => {
+    sponsors.eventSponsorships.mockReturnValue(of([{
+      sponsor_id: 4,
+      sponsor: { display_name: 'Example Sponsor' },
+      suppressed: false,
+      recognition_authorized: true,
+      arrangements: [
+        { id: 10, scope: 'EVENT', status: 'DRAFT', revision: 1, publication_authorized: false, provenance: 'DIRECT', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null },
+        { id: 11, scope: 'EVENT_SERIES', status: 'CONFIRMED', revision: 2, publication_authorized: true, provenance: 'INHERITED', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null },
+      ],
+    }]));
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    expect(fixture.nativeElement.textContent).toContain('Direct Event · Draft');
+    expect(rows[0].querySelectorAll('button')).toHaveLength(0);
+    expect(rows[1].querySelectorAll('button')).toHaveLength(2);
+  });
+
   it('uses action-specific suppression wording and eye-off confirmation icon', () => {
     fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
     fixture.componentRef.setInput('eventId', 7);
