@@ -12,7 +12,8 @@ import { Sponsor, SponsorActivityEvent, SponsorBranding, SponsorshipArrangement 
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
-import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 import { ToastService } from '../../shared/ui/toast.service';
 import { SponsorBrandingSectionComponent } from './sponsor-branding-section.component';
 import { SponsorWritePageComponent } from './sponsor-write-page.component';
@@ -66,6 +67,11 @@ export class SponsorDetailPageComponent {
   @HostListener('document:keydown.escape') closeActionsOnEscape(): void { if (this.actionsMenu) this.actionsMenu.nativeElement.open = false; }
   closeActionsMenu(): void { if (this.actionsMenu) this.actionsMenu.nativeElement.open = false; }
   arrangementScopeLabel(value: string): string { return value === 'EVENT_SERIES' ? 'Event Series' : value === 'ORGANIZATION_WIDE' ? 'Organisation-wide' : 'Event'; }
+  arrangementTargetLabel(arrangement: SponsorshipArrangement): string { return arrangement.scope === 'ORGANIZATION_WIDE' ? 'Organisation-wide' : arrangement.target?.name || 'Not provided'; }
+  arrangementContributionLabel(value: string): string { return value === 'NON_FINANCIAL' ? 'Non-financial' : value === 'MIXED' ? 'Mixed' : 'Financial'; }
+  arrangementAmount(arrangement: SponsorshipArrangement): string { return arrangement.contribution_type === 'NON_FINANCIAL' ? 'Not applicable' : arrangement.is_private_projection && arrangement.agreed_amount !== null ? formatGbp(arrangement.agreed_amount) : 'Restricted'; }
+  arrangementStatusLabel(value: string): string { return value === 'ACTIVE' ? 'Active' : value === 'DRAFT' ? 'Draft' : value === 'CONFIRMED' ? 'Confirmed' : value === 'CANCELLED' ? 'Cancelled' : value === 'TERMINATED' ? 'Terminated' : value === 'ENDED' ? 'Ended' : value.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, letter => letter.toUpperCase()); }
+  arrangementStatusTone(value: string): StatusBadgeTone { return value === 'ACTIVE' || value === 'CONFIRMED' ? 'success' : value === 'DRAFT' ? 'info' : value === 'CANCELLED' || value === 'TERMINATED' ? 'archived' : 'warning'; }
   activityLabel(event: SponsorActivityEvent): string { const labels: Record<string, string> = { EVENT_CREATED: 'Sponsor created', SPONSOR_CREATED: 'Sponsor created', SPONSOR_UPDATED: 'Sponsor updated', SPONSOR_ARCHIVED: 'Sponsor archived', SPONSOR_RESTORED: 'Sponsor restored' }; return labels[event.action] ?? event.action.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, value => value.toUpperCase()); }
   activityActor(event: SponsorActivityEvent): string { return event.actor?.email || 'System'; }
   private invalidateProtectedState(): void { this.accessEpoch += 1; this.requestVersion += 1; this.arrangementsVersion += 1; this.activityVersion += 1; this.sponsor.set(null); this.branding.set(null); this.arrangements.set([]); this.activity.set([]); this.activityError.set(null); this.errorMessage.set('Sponsor access is no longer available.'); this.loading.set(false); this.arrangementsLoading.set(false); this.activityLoading.set(false); this.lifecycleAction.set(null); this.lifecycleReason.set(''); this.closeActionsMenu(); }

@@ -158,13 +158,22 @@ export class SponsorBrandingSectionComponent {
         this.items.set([]);
         this.previewErrors.set({});
         this.previewAttempts.set({});
-        this.toast.success('Branding removed', 'The historical branding record remains available to authorised staff.');
+        this.toast.success('Sponsor logo removed');
         this.load(sponsor.id);
         this.changed.emit();
       },
-      error: error => { this.saving.set(false); this.handleError(error); },
+      error: error => {
+        this.saving.set(false);
+        this.handleError(error);
+        const parsed = parseApiValidationError(error);
+        this.toast.error('Could not remove Sponsor logo', parsed.summary ?? 'Refresh the Sponsor and try again.');
+      },
     });
   }
+
+  removeDialogTitle(): string { return 'Remove Sponsor logo?'; }
+  removeDialogMessage(): string { return "This will remove the Sponsor's current logo. Logos preserved for completed Events will remain unchanged."; }
+  removeDialogIconPath(): string { return 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'; }
 
   previewUrl(item: SponsorBranding): string {
     const attempt = this.previewAttempts()[item.id] ?? 0;

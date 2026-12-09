@@ -115,4 +115,59 @@ describe('HistoricalRecognitionsPageComponent', () => {
     component.confirm();
     expect(toastError).toHaveBeenCalledWith('Could not authorise historical recognition', expect.any(String));
   });
+
+  it('submits one supported correction status and prevents unchanged corrections', () => {
+    user.staff_roles = ['CRM_ADMIN'];
+    const item = {
+      id: 7, revision: 4, event_id: 24, event_name: 'Completed Event', event_timezone: 'Europe/London',
+      event_end_at: '2026-12-08T21:00:00Z', completion_recorded_at: '2026-12-09T02:15:00Z', sponsor_id: 9,
+      historical_display_name: 'Historical Sponsor', historical_branding_available: false,
+      historical_branding_preview_url: null, recognition_order: 1, public_recognition_authorized: true,
+      recognition_withdrawn: false, effective_at: '2026-12-08T21:00:00Z', recorded_at: '2026-12-09T02:15:00Z',
+      corrected_at: null, source_arrangements: [], available_actions: ['correct'],
+    } as any;
+    component.action.set({ item, kind: 'correct' });
+    component.justification.set('Corrected after reviewing the preserved record');
+
+    component.confirm();
+    expect(correctHistoricalRecognition).toHaveBeenCalledWith(7, {
+      expected_revision: 4,
+      justification: 'Corrected after reviewing the preserved record',
+      public_recognition_authorized: false,
+      recognition_withdrawn: false,
+    });
+
+    correctHistoricalRecognition.mockClear();
+    component.action.set({ item, kind: 'correct' });
+    component.correctionStatus.set('AUTHORISED');
+    component.confirm();
+    expect(correctHistoricalRecognition).not.toHaveBeenCalled();
+  });
+
+  it('offers only statuses different from the current historical status', () => {
+    const item = { public_recognition_authorized: true, recognition_withdrawn: false, available_actions: ['correct'] } as any;
+    component.action.set({ item, kind: 'correct' });
+
+    expect(component.correctionOptions()).toEqual([
+      { value: 'PRIVATE', label: 'Private' },
+    ]);
+  });
+
+  it('uses Private and a neutral tone for unauthorised recognition', () => {
+    const item = { public_recognition_authorized: false, recognition_withdrawn: false } as any;
+    expect(component.recognitionLabel(item)).toBe('Private');
+    expect(component.recognitionTone(item)).toBe('neutral');
+  });
+
+  it('uses the approved historical authorisation copy and teal eye action', () => {
+    const item = { id: 4, revision: 1, event_id: 24, event_name: 'Completed Event', event_timezone: 'Europe/London', event_end_at: '2026-12-08T21:00:00Z', historical_display_name: 'Historical Sponsor', public_recognition_authorized: false, recognition_withdrawn: false, available_actions: ['retrospective'] } as any;
+    component.action.set({ item, kind: 'retrospective' });
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Authorise historical recognition?');
+    expect(component.message()).toContain('Event publication and eligibility requirements');
+    const button = fixture.nativeElement.querySelector('.crm-button--primary');
+    expect(button?.textContent).toContain('Authorise recognition');
+    expect(button?.classList.contains('confirm-button--caution')).toBe(false);
+  });
 });

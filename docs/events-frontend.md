@@ -734,3 +734,10 @@ Sponsor information when evidence is unavailable. Capability loss clears
 contextual and historical protected state and late responses cannot repopulate
 it. Browser/UAT authorization and protected-media checks remain deployment
 verification responsibilities.
+
+Historical recognition actions are driven by the backend `available_actions`
+projection. Retrospective authorisation handles Private and Withdrawn records;
+dedicated withdrawal handles Private and Authorised records; Admin correction
+only changes Authorised or Withdrawn records back to Private. The CRM hides
+actions not present in that projection and keeps reasons, revisions and audit
+feedback in the shared submission lifecycle.

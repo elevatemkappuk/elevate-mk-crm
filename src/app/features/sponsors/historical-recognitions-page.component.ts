@@ -9,7 +9,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { HistoricalRecognition, PaginatedResponse } from '../../core/sponsors/sponsors.types';
-import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { ConfirmationContextItem, ConfirmationCompactContext, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -35,8 +35,7 @@ export class HistoricalRecognitionsPageComponent {
   readonly error = signal<string | null>(null);
   readonly action = signal<{ item: HistoricalRecognition; kind: RecognitionAction } | null>(null);
   readonly justification = signal('');
-  readonly correctionAuthorized = signal(false);
-  readonly correctionWithdrawn = signal(false);
+  readonly correctionStatus = signal<'PRIVATE' | 'AUTHORISED' | 'WITHDRAWN'>('PRIVATE');
   readonly busy = signal(false);
   readonly logoFailures = signal<Record<number, boolean>>({});
   readonly canManage = computed(() => this.access.hasCapability('EVENTS_READ') && !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'));
@@ -109,8 +108,8 @@ export class HistoricalRecognitionsPageComponent {
     }
   }
   eventEndLabel(item: HistoricalRecognition): string { return item.event_end_at ? this.formatDateTime(item.event_end_at, item.event_timezone) : 'Event end not recorded'; }
-  recognitionLabel(item: HistoricalRecognition): string { return item.recognition_withdrawn ? 'Withdrawn' : item.public_recognition_authorized ? 'Authorised' : 'Not authorised'; }
-  recognitionTone(item: HistoricalRecognition): StatusBadgeTone { return item.recognition_withdrawn ? 'archived' : item.public_recognition_authorized ? 'success' : 'warning'; }
+  recognitionLabel(item: HistoricalRecognition): string { return item.recognition_withdrawn ? 'Withdrawn' : item.public_recognition_authorized ? 'Authorised' : 'Private'; }
+  recognitionTone(item: HistoricalRecognition): StatusBadgeTone { return item.recognition_withdrawn ? 'warning' : item.public_recognition_authorized ? 'success' : 'neutral'; }
   contextItems(): readonly ConfirmationContextItem[] {
     const item = this.action()?.item;
     if (!item) return [];
@@ -122,23 +121,46 @@ export class HistoricalRecognitionsPageComponent {
       { label: 'Recognition status', value: this.recognitionLabel(item) },
     ];
   }
-  openAction(item: HistoricalRecognition, kind: RecognitionAction): void { if (!this.canManage() || (kind === 'correct' && !this.canAdmin())) return; this.justification.set(''); this.correctionAuthorized.set(item.public_recognition_authorized); this.correctionWithdrawn.set(item.recognition_withdrawn); this.action.set({ item, kind }); }
+  compactContext(): ConfirmationCompactContext | null {
+    const item = this.action()?.item;
+    if (!item) return null;
+    const detail = item.event_end_at ? `${this.formatEventDateTime(item.event_end_at, item.event_timezone)} ${this.timezoneAbbreviation(item.event_end_at, item.event_timezone)}` : 'Event end not recorded';
+    return { primary: item.historical_display_name, secondary: item.event_name, detail, status: this.recognitionLabel(item), statusTone: this.recognitionTone(item), accessibleDetail: `Event timezone: ${item.event_timezone}.` };
+  }
+  openAction(item: HistoricalRecognition, kind: RecognitionAction): void { if (!this.canManage() || (kind === 'correct' && !this.canAdmin())) return; this.justification.set(''); this.correctionStatus.set(item.recognition_withdrawn ? 'WITHDRAWN' : item.public_recognition_authorized ? 'AUTHORISED' : 'PRIVATE'); this.action.set({ item, kind }); }
   closeAction(): void { if (!this.busy()) this.action.set(null); }
-  title(): string { const kind = this.action()?.kind; return kind === 'retrospective' ? 'Authorize retrospective recognition?' : kind === 'withdraw' ? 'Withdraw historical recognition?' : 'Correct historical recognition?'; }
+  title(): string { const kind = this.action()?.kind; return kind === 'retrospective' ? 'Authorise historical recognition?' : kind === 'withdraw' ? 'Withdraw historical recognition?' : 'Correct historical recognition?'; }
   message(): string {
     const kind = this.action()?.kind;
     if (kind === 'withdraw') return "This will remove the Sponsor's public recognition for this completed Event.\n\nThe historical sponsorship record, preserved branding, financial information and recognition for other Events will remain unchanged.";
-    if (kind === 'retrospective') return 'This will authorise public recognition for this completed Event using the preserved historical record.\n\nThe historical Sponsor name, branding and source arrangements will remain unchanged.';
-    return 'This will update the authorised historical recognition fields while preserving the original record and correction provenance.';
+    if (kind === 'retrospective') return 'This will authorise public recognition for this completed Event using the preserved historical record.\n\nPublic recognition remains subject to Event publication and eligibility requirements. The historical Sponsor name, branding and source arrangements will remain unchanged.';
+    return 'Correct inaccurate historical recognition information. The original record and the reason for your correction will be retained in the activity history.';
   }
+  correctionOptions(): readonly { value: string; label: string }[] {
+    const current = this.action()?.item;
+    if (!current || !current.available_actions.includes('correct')) return [];
+    const currentStatus = this.currentCorrectionStatus(current);
+    const permitted = currentStatus === 'AUTHORISED' || currentStatus === 'WITHDRAWN' ? ['PRIVATE'] : [];
+    return [
+      { value: 'PRIVATE', label: 'Private' },
+      { value: 'AUTHORISED', label: 'Authorised' },
+      { value: 'WITHDRAWN', label: 'Withdrawn' },
+    ].filter(option => permitted.includes(option.value));
+  }
+  currentCorrectionStatus(item: HistoricalRecognition): 'PRIVATE' | 'AUTHORISED' | 'WITHDRAWN' { return item.recognition_withdrawn ? 'WITHDRAWN' : item.public_recognition_authorized ? 'AUTHORISED' : 'PRIVATE'; }
+  correctionStatusPermitted(): boolean { return this.correctionOptions().some(option => option.value === this.correctionStatus()); }
+  setCorrectionStatus(value: string): void { if (value === 'PRIVATE' || value === 'AUTHORISED' || value === 'WITHDRAWN') this.correctionStatus.set(value); }
   confirm(): void {
     const current = this.action();
     const reason = this.justification().trim();
-    if (!current || !reason || this.busy() || !this.canManage() || (current.kind === 'correct' && !this.canAdmin())) return;
+    if (!current || !reason || this.busy() || !this.canManage() || (current.kind === 'correct' && (!this.canAdmin() || !this.correctionStatusPermitted()))) return;
     this.busy.set(true);
     const { item, kind } = current;
+    const nextStatus = this.correctionStatus();
+    const currentStatus = this.currentCorrectionStatus(item);
+    if (kind === 'correct' && nextStatus === currentStatus) { this.busy.set(false); return; }
     const payload = kind === 'correct'
-      ? { expected_revision: item.revision, justification: reason, public_recognition_authorized: this.correctionAuthorized(), recognition_withdrawn: this.correctionWithdrawn() }
+      ? { expected_revision: item.revision, justification: reason, public_recognition_authorized: nextStatus === 'AUTHORISED', recognition_withdrawn: nextStatus === 'WITHDRAWN' }
       : { expected_revision: item.revision, justification: reason };
     const request = kind === 'correct' ? this.service.correctHistoricalRecognition(item.id, payload) : this.service.authorizeHistoricalRecognition(item.id, payload, kind === 'withdraw');
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

@@ -3,6 +3,7 @@ import { afterRenderEffect, Component, DestroyRef, ElementRef, effect, inject, i
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CrmDatePickerComponent } from './crm-date-picker.component';
+import { CrmSelectComponent } from './crm-select.component';
 import { StatusBadgeComponent, StatusBadgeTone } from './status-badge.component';
 
 let nextDialogId = 0;
@@ -22,9 +23,11 @@ export interface ConfirmationCompactContext {
   readonly accessibleDetail?: string;
 }
 
+export interface ConfirmationChoiceOption { readonly value: string; readonly label: string; }
+
 @Component({
   selector: 'app-confirmation-dialog',
-  imports: [ReactiveFormsModule, CrmDatePickerComponent, StatusBadgeComponent],
+  imports: [ReactiveFormsModule, CrmDatePickerComponent, CrmSelectComponent, StatusBadgeComponent],
   host: { '(document:focusin)': 'containFocus($event)' },
   template: `
     @if (open()) {
@@ -49,6 +52,7 @@ export interface ConfirmationCompactContext {
           <p [id]="messageId">{{ resolvedMessage() }}</p>
           @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
           @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
+          @if (choiceOptions().length) { <div class="reason-field"><label class="crm-label" [for]="choiceId">{{ choiceLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><app-crm-select [id]="choiceId" [value]="choiceValue()" [options]="choiceOptions()" placeholder="Choose a status" [disabled]="busy()" (valueChanged)="choiceChanged.emit($event)" /></div> }
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="3" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
@@ -60,7 +64,7 @@ export interface ConfirmationCompactContext {
           }
           <div class="crm-actions crm-actions--end">
             <button type="button" class="button-secondary crm-button crm-button--neutral" [disabled]="busy()" (click)="cancelButtonClick()">{{ resolvedCancelLabel() }}</button>
-            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim()) || (dateRequired() && !dateValue()) || (timeRequired() && !timeValue())" (click)="confirmButtonClick()">
+            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || !valid() || (requireReason() && !reason().trim()) || (choiceOptions().length && !choiceValue()) || (dateRequired() && !dateValue()) || (timeRequired() && !timeValue())" (click)="confirmButtonClick()">
               @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span aria-live="polite">{{ busy() ? busyLabel() : resolvedConfirmLabel() }}</span>
             </button>
           </div>
@@ -113,6 +117,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly messageId = `${this.titleId}-message`;
   readonly errorId = `${this.titleId}-error`;
   readonly reasonId = `${this.titleId}-reason`;
+  readonly choiceId = `${this.titleId}-choice`;
   readonly contextId = `${this.titleId}-context`;
   readonly open = input(false);
   readonly preset = input<'standard' | 'unsaved-changes'>('standard');
@@ -128,6 +133,11 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly cancelLabel = input('Cancel');
   readonly reasonLabel = input('Reason');
   readonly reasonPlaceholder = input('Enter a reason');
+  readonly choiceLabel = input('Status');
+  readonly choiceOptions = input<readonly ConfirmationChoiceOption[]>([]);
+  readonly choiceValue = input('');
+  readonly choiceChanged = output<string>();
+  readonly valid = input(true);
   readonly actionVariant = input<'primary' | 'destructive' | 'destructive-outline' | 'caution' | 'neutral'>('primary');
   readonly showActionIcon = input(true);
   readonly busy = input(false);
@@ -233,7 +243,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
       detail: items[2].value,
       accessibleDetail: items[2].accessibleValue,
       status,
-      statusTone: status === 'Authorised' ? 'success' : status === 'Withdrawn' ? 'archived' : 'warning',
+      statusTone: status === 'Authorised' ? 'success' : status === 'Withdrawn' ? 'warning' : 'neutral',
     };
   }
 

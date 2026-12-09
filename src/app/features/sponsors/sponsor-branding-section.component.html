@@ -21,4 +21,4 @@
   </app-crm-drawer>
 }
 
-<app-confirmation-dialog [open]="!!removeTarget()" title="Remove Sponsor branding?" [message]="'This branding will no longer be active. Its historical record and protected asset will remain available to authorised staff.'" confirmLabel="Remove branding" cancelLabel="Keep branding" actionVariant="destructive" [busy]="saving()" (cancelled)="cancelRemove()" (confirmed)="confirmRemove()" />
+<app-confirmation-dialog [open]="!!removeTarget()" [title]="removeDialogTitle()" [message]="removeDialogMessage()" confirmLabel="Remove logo" cancelLabel="Cancel" [actionIconPath]="removeDialogIconPath()" actionVariant="destructive" [busy]="saving()" (cancelled)="cancelRemove()" (confirmed)="confirmRemove()" />
