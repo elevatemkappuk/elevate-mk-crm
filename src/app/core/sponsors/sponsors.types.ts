@@ -102,8 +102,12 @@ export interface SponsorActivityEvent {
   action: string;
   occurred_at: string;
   actor: { id: number; email: string | null; display_name?: string | null; full_name?: string | null; contact_restricted?: boolean } | null;
-  changes: Record<string, { changed?: boolean }>;
+  changes: Record<string, { changed?: boolean; from?: string | null; to?: string | null }>;
   metadata: { operation?: string; outcome?: string; reason_provided?: boolean; fields?: string[] };
+  reason?: string | null;
+  context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string } | null;
+  status_before?: string | null;
+  status_after?: string | null;
 }
 
 export interface ArrangementActivityEvent {
@@ -115,6 +119,10 @@ export interface ArrangementActivityEvent {
   entity_id: string | null;
   actor: { id: number; email: string | null; display_name?: string | null; full_name?: string | null; contact_restricted?: boolean } | null;
   fields: string[];
+  reason?: string | null;
+  context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string } | null;
+  status_before?: string | null;
+  status_after?: string | null;
 }
 
 export interface SponsorBranding {

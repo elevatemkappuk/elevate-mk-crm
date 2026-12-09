@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { StateMessageComponent } from './state-message.component';
+import { StatusBadgeComponent, StatusBadgeTone } from './status-badge.component';
 
 export interface AuditTimelineChange {
   label: string;
   from?: string;
   to?: string;
+  status?: boolean;
 }
 
 export interface AuditTimelineEvent {
@@ -15,16 +17,19 @@ export interface AuditTimelineEvent {
   occurred_at: string;
   actor: string;
   target?: string | null;
+  target_label?: string;
   reason?: string | null;
   outcome?: string | null;
   changes?: readonly AuditTimelineChange[];
   icon_path?: string;
   tone?: 'success' | 'warning' | 'danger' | 'info';
+  status_before?: string | null;
+  status_after?: string | null;
 }
 
 @Component({
   selector: 'app-audit-timeline',
-  imports: [CommonModule, StateMessageComponent],
+  imports: [CommonModule, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './audit-timeline.component.html',
   styleUrl: './audit-timeline.component.css',
 })
@@ -63,4 +68,13 @@ export class AuditTimelineComponent {
 
   dateTime(value: string): string { return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
   dateLabel(value: string): string { return new Intl.DateTimeFormat(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(value)); }
+  statusLabel(value: string): string {
+    if (value === 'AUTHORIZED' || value === 'AUTHORISED') return 'Authorised';
+    return value.replace(/[_-]+/g, ' ').toLowerCase().replace(/^\w/, character => character.toUpperCase());
+  }
+  statusTone(value: string): StatusBadgeTone {
+    if (['AUTHORISED', 'VISIBLE', 'INCLUDED'].includes(value)) return 'success';
+    if (['WITHDRAWN', 'HIDDEN', 'EXCLUDED'].includes(value)) return 'warning';
+    return 'neutral';
+  }
 }

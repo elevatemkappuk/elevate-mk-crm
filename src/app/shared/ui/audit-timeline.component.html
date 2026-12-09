@@ -24,9 +24,16 @@
                     <div class="audit-event__meta">
                       <small>{{ dateTime(event.occurred_at) }}</small>
                       <small><span class="audit-event__meta-label">User:</span> {{ event.actor }}</small>
-                      @if (event.target) { <small><span class="audit-event__meta-label">Target:</span> {{ event.target }}</small> }
+                      @if (event.target) { <small><span class="audit-event__meta-label">{{ event.target_label || 'Target' }}:</span> {{ event.target }}</small> }
                     </div>
                     @if (event.reason) { <p class="audit-reason">{{ event.reason }}</p> }
+                    @if (event.status_before || event.status_after) {
+                      <div class="audit-status-change" aria-label="Recognition status change">
+                        @if (event.status_before) { <app-status-badge [label]="statusLabel(event.status_before)" [tone]="statusTone(event.status_before)" /> }
+                        @if (event.status_before && event.status_after) { <span aria-hidden="true">→</span> }
+                        @if (event.status_after) { <app-status-badge [label]="statusLabel(event.status_after)" [tone]="statusTone(event.status_after)" /> }
+                      </div>
+                    }
                     @if (event.outcome) { <span class="audit-outcome">{{ event.outcome }}</span> }
                     @if (event.changes?.length) {
                       <dl class="audit-changes">

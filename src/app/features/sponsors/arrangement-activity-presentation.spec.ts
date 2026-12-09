@@ -15,4 +15,29 @@ describe('arrangementActivityTimeline', () => {
     const event = { id: 5, action: 'EVENT_UPDATED', label: 'Arrangement cancelled', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [] } as ArrangementActivityEvent;
     expect(arrangementActivityTimeline(event).tone).toBe('danger');
   });
+
+  it('preserves arrangement context, reason, actor name and status transition', () => {
+    const event = {
+      id: 6, action: 'EVENT_UPDATED', label: 'Public recognition withdrawn', occurred_at: '2026-12-08T10:00:00Z',
+      entity_type: 'SponsorshipArrangement', entity_id: '9', actor: { id: 2, display_name: 'Arrangement Admin', email: null },
+      fields: [], reason: 'Sponsor requested privacy', context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship arrangement' },
+      status_before: 'AUTHORISED', status_after: 'WITHDRAWN',
+    } as ArrangementActivityEvent;
+    const result = arrangementActivityTimeline(event);
+    expect(result.actor).toBe('Arrangement Admin');
+    expect(result.target).toBe('Winter Event');
+    expect(result.reason).toBe('Sponsor requested privacy');
+    expect(result.status_after).toBe('WITHDRAWN');
+  });
+
+  it('uses Event as the target label and eye-off for recognition withdrawal', () => {
+    const event = {
+      id: 7, action: 'EVENT_UPDATED', label: 'Public recognition withdrawn', occurred_at: '2026-12-08T10:00:00Z',
+      entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [],
+      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship arrangement' },
+    } as ArrangementActivityEvent;
+    const result = arrangementActivityTimeline(event);
+    expect(result.target_label).toBe('Event');
+    expect(result.icon_path).toContain('m3 3');
+  });
 });

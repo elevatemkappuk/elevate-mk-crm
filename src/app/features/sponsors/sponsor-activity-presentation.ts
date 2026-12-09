@@ -8,6 +8,9 @@ const ICON = {
   branding: 'M4 5h16v14H4zM7 15l3-3 2 2 2-2 3 3M8 9h.01',
   remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3',
   lifecycle: 'M12 3 5 6v5c0 4.6 2.9 8.4 7 10 4.1-1.6 7-5.4 7-10V6l-7-3Z',
+  check: 'm5 12 4 4L19 6',
+  eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  eyeOff: 'm3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18.4 18.4 0 0 1-3.2 3.7M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.2-.5',
   generic: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2',
 } as const;
 
@@ -16,6 +19,25 @@ const LABELS: Record<string, string> = {
   SPONSOR_ARCHIVED: 'Sponsor archived', SPONSOR_RESTORED: 'Sponsor restored',
   SPONSOR_BRANDING_UPLOADED: 'Logo uploaded', SPONSOR_BRANDING_REPLACED: 'Logo replaced',
   SPONSOR_BRANDING_METADATA_UPDATED: 'Logo details updated', SPONSOR_BRANDING_REMOVED: 'Logo removed',
+  SPONSOR_ARRANGEMENT_CREATED: 'Arrangement created', SPONSOR_ARRANGEMENT_DRAFT_UPDATED: 'Draft arrangement updated',
+  SPONSOR_ARRANGEMENT_CONFIRMED: 'Arrangement confirmed', SPONSOR_ARRANGEMENT_AMENDED: 'Arrangement amended',
+  SPONSOR_ARRANGEMENT_TERMINATED: 'Arrangement terminated', SPONSOR_ARRANGEMENT_CANCELLED: 'Arrangement cancelled',
+  SPONSOR_ARRANGEMENT_RENEWED: 'Arrangement renewed',
+  SPONSOR_ARRANGEMENT_PUBLIC_RECOGNITION_AUTHORIZED: 'Public recognition authorised',
+  SPONSOR_ARRANGEMENT_PUBLIC_RECOGNITION_WITHDRAWN: 'Public recognition withdrawn',
+  SPONSOR_ARRANGEMENT_CONTRIBUTION_CREATED: 'Non-financial contribution added',
+  SPONSOR_ARRANGEMENT_CONTRIBUTION_UPDATED: 'Non-financial contribution updated',
+  SPONSOR_ARRANGEMENT_COMMITMENT_CREATED: 'Elevate commitment added',
+  SPONSOR_ARRANGEMENT_COMMITMENT_UPDATED: 'Elevate commitment updated',
+  SPONSOR_AGREEMENT_DOCUMENT_UPLOADED: 'Agreement document uploaded',
+  SPONSOR_AGREEMENT_DOCUMENT_REPLACED: 'Agreement document replaced',
+  SPONSOR_AGREEMENT_DOCUMENT_METADATA_UPDATED: 'Agreement document details updated',
+  SPONSOR_AGREEMENT_DOCUMENT_REMOVED: 'Agreement document removed',
+  INHERITANCE_EXCLUSION_UPDATED: 'Recognition inheritance updated',
+  RECOGNITION_SUPPRESSION_UPDATED: 'Recognition hiding updated',
+  HISTORICAL_RECOGNITION_PUBLISHED: 'Historical recognition authorised',
+  HISTORICAL_RECOGNITION_WITHDRAWN: 'Historical recognition withdrawn',
+  HISTORICAL_RECOGNITION_CORRECTED: 'Historical recognition corrected',
 };
 
 export function sponsorActivityTimeline(entry: SponsorActivityEvent): AuditTimelineEvent {
@@ -26,17 +48,36 @@ export function sponsorActivityTimeline(entry: SponsorActivityEvent): AuditTimel
     title: LABELS[action] || safeLabel(action),
     occurred_at: entry.occurred_at,
     actor: formatAuditActor(entry.actor),
+    target: targetLabel(entry),
+    target_label: targetContextLabel(entry),
     changes: projectChanges(entry),
-    reason: entry.metadata?.reason_provided ? 'Reason recorded' : null,
+    reason: entry.reason || (entry.metadata?.reason_provided ? 'Reason recorded' : null),
     outcome: safeOutcome(entry.metadata?.outcome),
-    icon_path: iconFor(action),
+    icon_path: iconFor(action, entry.status_after),
     tone: toneFor(action),
+    status_before: entry.status_before,
+    status_after: entry.status_after,
   };
 }
 
 function projectChanges(entry: SponsorActivityEvent): AuditTimelineChange[] {
   const fields = entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {});
-  return fields.map(field => ({ label: safeLabel(field), to: 'Updated' }));
+  return fields.map(field => {
+    const change = entry.changes?.[field];
+    return { label: safeLabel(field), from: typeof change?.from === 'string' ? change.from : undefined, to: typeof change?.to === 'string' ? change.to : 'Updated' };
+  });
+}
+
+function targetContextLabel(entry: SponsorActivityEvent): string {
+  if (entry.context?.event_name) return 'Event';
+  return entry.context?.arrangement_label || 'Context';
+}
+
+function targetLabel(entry: SponsorActivityEvent): string | null {
+  const context = entry.context;
+  if (!context) return null;
+  if (context.event_name && context.arrangement_label) return `${context.event_name} · ${context.arrangement_label}`;
+  return context.event_name || context.arrangement_label || null;
 }
 
 function safeLabel(value: string): string {
@@ -49,7 +90,13 @@ function safeOutcome(value?: string): string | null {
   return safeLabel(value);
 }
 
-function iconFor(action: string): string {
+function iconFor(action: string, statusAfter?: string | null): string {
+  if (action.includes('PUBLIC_RECOGNITION_AUTHORIZED') || action.includes('HISTORICAL_RECOGNITION_PUBLISHED')) return ICON.check;
+  if (action.includes('PUBLIC_RECOGNITION_WITHDRAWN') || action.includes('HISTORICAL_RECOGNITION_WITHDRAWN')) return ICON.eyeOff;
+  if (action.includes('SUPPRESSION')) return statusAfter === 'VISIBLE' ? ICON.eye : ICON.eyeOff;
+  if (action.includes('EXCLUSION')) return statusAfter === 'INCLUDED' ? ICON.eye : ICON.lifecycle;
+  if (action.includes('CONFIRMED')) return ICON.check;
+  if (action.includes('CORRECTED')) return ICON.edit;
   if (action.includes('BRANDING')) return action.includes('REMOVED') ? ICON.remove : ICON.branding;
   if (action.includes('ARCHIVED') || action.includes('RESTORED')) return ICON.lifecycle;
   if (action.includes('CREATED')) return ICON.add;

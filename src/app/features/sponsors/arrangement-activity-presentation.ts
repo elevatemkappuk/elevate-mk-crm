@@ -7,6 +7,9 @@ const ICONS = {
   edit: 'm14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2',
   remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3',
   document: 'M6 3h9l3 3v15H6zM9 12h6M9 16h6',
+  check: 'm5 12 4 4L19 6',
+  eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  eyeOff: 'm3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18.4 18.4 0 0 1-3.2 3.7M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.2-.5',
   generic: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2',
 } as const;
 
@@ -18,8 +21,13 @@ export function arrangementActivityTimeline(entry: ArrangementActivityEvent): Au
     title: entry.label,
     occurred_at: entry.occurred_at,
     actor: formatAuditActor(entry.actor),
+    target: entry.context?.event_name || entry.context?.arrangement_label || null,
+    target_label: entry.context?.event_name ? 'Event' : entry.context?.arrangement_label ? 'Arrangement' : undefined,
     changes: entry.fields.map(field => ({ label: safeLabel(field), to: 'Updated' })),
-    icon_path: iconFor(operation),
+    reason: entry.reason || null,
+    status_before: entry.status_before,
+    status_after: entry.status_after,
+    icon_path: iconFor(operation, entry.status_after),
     tone: toneFor(operation),
   };
 }
@@ -28,16 +36,22 @@ function safeLabel(value: string): string {
   return value.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, character => character.toUpperCase());
 }
 
-function iconFor(value: string): string {
-  if (value.includes('DOCUMENT')) return ICONS.document;
-  if (value.includes('REMOVED') || value.includes('CANCELLED') || value.includes('TERMINATED')) return ICONS.remove;
-  if (value.includes('CREATED') || value.includes('ADDED')) return ICONS.add;
-  if (value.includes('UPDATED') || value.includes('AMENDED') || value.includes('CONFIRMED') || value.includes('RENEWED')) return ICONS.edit;
+function iconFor(value: string, statusAfter?: string | null): string {
+  const normalized = value.toUpperCase();
+  if (normalized.includes('PUBLIC_RECOGNITION_AUTHORIZED') || normalized.includes('PUBLIC RECOGNITION AUTHORISED') || normalized.includes('HISTORICAL_RECOGNITION_PUBLISHED') || normalized.includes('CONFIRMED')) return ICONS.check;
+  if (normalized.includes('PUBLIC_RECOGNITION_WITHDRAWN') || normalized.includes('PUBLIC RECOGNITION WITHDRAWN') || normalized.includes('HISTORICAL_RECOGNITION_WITHDRAWN')) return ICONS.eyeOff;
+  if (normalized.includes('SUPPRESSION') || normalized.includes('HIDING')) return statusAfter === 'VISIBLE' ? ICONS.eye : ICONS.eyeOff;
+  if (normalized.includes('EXCLUSION')) return statusAfter === 'INCLUDED' ? ICONS.eye : ICONS.remove;
+  if (normalized.includes('DOCUMENT')) return ICONS.document;
+  if (normalized.includes('REMOVED') || normalized.includes('CANCELLED') || normalized.includes('TERMINATED')) return ICONS.remove;
+  if (normalized.includes('CREATED') || normalized.includes('ADDED')) return ICONS.add;
+  if (normalized.includes('UPDATED') || normalized.includes('AMENDED') || normalized.includes('RENEWED')) return ICONS.edit;
   return ICONS.generic;
 }
 
 function toneFor(value: string): AuditTimelineEvent['tone'] {
-  if (value.includes('REMOVED') || value.includes('CANCELLED') || value.includes('TERMINATED')) return 'danger';
-  if (value.includes('CREATED') || value.includes('ADDED') || value.includes('CONFIRMED')) return 'success';
+  const normalized = value.toUpperCase();
+  if (normalized.includes('REMOVED') || normalized.includes('CANCELLED') || normalized.includes('TERMINATED')) return 'danger';
+  if (normalized.includes('CREATED') || normalized.includes('ADDED') || normalized.includes('CONFIRMED') || normalized.includes('AUTHORISED')) return 'success';
   return 'info';
 }
