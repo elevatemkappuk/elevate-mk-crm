@@ -40,4 +40,22 @@ describe('arrangementActivityTimeline', () => {
     expect(result.target_label).toBe('Event');
     expect(result.icon_path).toContain('m3 3');
   });
+
+  it('renders persisted amendment values and formats financial changes as GBP', () => {
+    const event = {
+      id: 8, action: 'EVENT_UPDATED', label: 'Arrangement amended', occurred_at: '2026-12-08T10:00:00Z',
+      entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: ['agreed_amount'],
+      reason: 'Updated sponsorship commitment',
+      changes: {
+        agreed_amount: { from: '10000.00', to: '15000.00' },
+        received_amount: { from: '2000.00', to: '5000.00' },
+      },
+    } as ArrangementActivityEvent;
+    const result = arrangementActivityTimeline(event);
+    expect(result.reason).toBe('Updated sponsorship commitment');
+    expect(result.changes).toEqual([
+      { label: 'Agreed Amount', from: '£10,000.00', to: '£15,000.00' },
+      { label: 'Received Amount', from: '£2,000.00', to: '£5,000.00' },
+    ]);
+  });
 });

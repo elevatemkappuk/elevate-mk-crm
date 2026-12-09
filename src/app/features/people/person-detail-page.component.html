@@ -335,7 +335,7 @@
                   </button>
                   <button
                     type="button"
-                    class="button-secondary"
+                    class="crm-button crm-button--secondary"
                     [disabled]="assigningInterest()"
                     (click)="cancelAddInterestForm()"
                   >
@@ -612,6 +612,7 @@
             description="Update professional details for this person." [busy]="professionalProfileSubmitting()"
             [dirty]="professionalProfileForm.dirty" (closed)="cancelProfessionalProfileForm()">
               <form
+                id="professional-profile-form"
                 class="professional-profile-form"
                 [formGroup]="professionalProfileForm"
                 (ngSubmit)="submitProfessionalProfile()"
@@ -665,23 +666,25 @@
                 }
 
                 </fieldset>
-                <div class="form-actions">
+                </form>
+                <footer drawerFooter class="crm-actions crm-actions--end">
                   <button
                     type="submit"
+                    class="crm-button crm-button--primary"
+                    form="professional-profile-form"
                     [disabled]="professionalProfileSubmitting() || industriesLoading() || !!industriesLoadErrorMessage()"
                   >
                     {{ professionalProfileSubmitting() ? 'Saving...' : 'Save' }}
                   </button>
                   <button
                     type="button"
-                    class="button-secondary"
+                    class="crm-button crm-button--secondary"
                     [disabled]="professionalProfileSubmitting()"
                     (click)="profileDrawer.requestClose()"
                   >
                     Cancel
                   </button>
-                </div>
-              </form>
+                </footer>
               </app-crm-drawer>
         }
       }

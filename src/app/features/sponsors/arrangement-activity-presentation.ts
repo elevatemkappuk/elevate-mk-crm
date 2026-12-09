@@ -1,6 +1,7 @@
 import { ArrangementActivityEvent } from '../../core/sponsors/sponsors.types';
 import { AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatAuditActor } from '../../shared/ui/audit-actor-presentation';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 
 const ICONS = {
   add: 'M12 3v18M3 12h18',
@@ -23,13 +24,35 @@ export function arrangementActivityTimeline(entry: ArrangementActivityEvent): Au
     actor: formatAuditActor(entry.actor),
     target: entry.context?.event_name || entry.context?.arrangement_label || null,
     target_label: entry.context?.event_name ? 'Event' : entry.context?.arrangement_label ? 'Arrangement' : undefined,
-    changes: entry.fields.map(field => ({ label: safeLabel(field), to: 'Updated' })),
+    changes: activityChanges(entry),
     reason: entry.reason || null,
     status_before: entry.status_before,
     status_after: entry.status_after,
     icon_path: iconFor(operation, entry.status_after),
     tone: toneFor(operation),
   };
+}
+
+function activityChanges(entry: ArrangementActivityEvent): AuditTimelineEvent['changes'] {
+  const persisted = entry.changes ?? {};
+  const actual = Object.entries(persisted).filter(([, change]) => change && (change.from !== undefined || change.to !== undefined));
+  if (actual.length) {
+    return actual.map(([field, change]) => ({
+      label: safeLabel(field),
+      ...(change.from !== undefined ? { from: displayChangeValue(field, change.from) } : {}),
+      ...(change.to !== undefined ? { to: displayChangeValue(field, change.to) } : {}),
+    }));
+  }
+  return entry.fields.map(field => ({ label: safeLabel(field), to: 'Updated' }));
+}
+
+function displayChangeValue(field: string, value: string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return 'Not recorded';
+  if (field === 'agreed_amount' || field === 'received_amount') return formatGbp(value);
+  if (field === 'contribution_type') {
+    return value.replaceAll('_', ' ').toLowerCase().replace(/(^|\s)\S/g, character => character.toUpperCase());
+  }
+  return value;
 }
 
 function safeLabel(value: string): string {

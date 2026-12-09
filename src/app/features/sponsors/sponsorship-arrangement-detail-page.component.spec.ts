@@ -93,4 +93,12 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(component.lifecycleActionVariant()).toBe('destructive');
     expect(component.lifecycleActionIconPath()).toContain('m-3 6');
   });
+
+  it('keeps the amendment action disabled for a whitespace-only reason', () => {
+    const component = fixture.componentInstance;
+    component.amendForm.controls.reason.setValue('   ');
+    expect(component.amendForm.invalid).toBe(true);
+    component.amendForm.controls.reason.setValue('Agreed scope change');
+    expect(component.amendForm.valid).toBe(true);
+  });
 });

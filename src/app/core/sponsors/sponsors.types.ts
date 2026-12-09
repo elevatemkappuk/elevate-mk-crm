@@ -119,6 +119,7 @@ export interface ArrangementActivityEvent {
   entity_id: string | null;
   actor: { id: number; email: string | null; display_name?: string | null; full_name?: string | null; contact_restricted?: boolean } | null;
   fields: string[];
+  changes?: Record<string, { changed?: boolean; from?: string | null; to?: string | null }>;
   reason?: string | null;
   context?: { event_id?: number; event_name?: string; arrangement_id?: number; arrangement_label?: string } | null;
   status_before?: string | null;

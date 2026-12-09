@@ -161,6 +161,8 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 }
 .crm-field { display: grid; align-content: start; gap: var(--crm-space-2); min-width: 0; }
 .crm-label { display: block; min-width: 0; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
+.crm-label:has(> span[aria-hidden='true']) { display: block; }
+.crm-label:has(> span[aria-hidden='true']) > :is(.crm-control, app-crm-date-picker, app-crm-currency-input) { display: block; margin-top: var(--crm-space-2); }
 .crm-label > .crm-control { margin-top: var(--crm-space-2); }
 .crm-choice { display: flex; align-items: center; gap: var(--crm-space-2); min-height: var(--crm-control-height); }
 .crm-help, .crm-error { margin: 0; font-size: var(--crm-font-sm); line-height: var(--crm-leading); }
@@ -172,11 +174,14 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .crm-pending, .crm-button[aria-busy='true'] { cursor: progress; }
 .crm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--crm-space-3); }
 .crm-actions--end { justify-content: flex-end; }
+.crm-form-grid--two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); }
 .crm-drawer-actions { display: flex; justify-content: space-between; gap: var(--crm-space-3); }
 /* Projected content inside the shared drawer footer is styled globally so
    Angular view encapsulation cannot leave drawer actions left-aligned. */
 .footer-content > .crm-actions,
-.footer-content > .crm-drawer-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; width: 100%; gap: var(--crm-space-3); }
+.footer-content > .crm-drawer-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; width: 100%; gap: var(--crm-space-3); }
+.footer-content > .crm-actions { justify-content: flex-end; }
+.footer-content > .crm-actions > .crm-button--secondary { order: -1; }
 .action-icon { width: 1rem; height: 1rem; flex: 0 0 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .activity-description { margin: calc(var(--crm-space-2) * -1) 0 var(--crm-space-5); color: var(--crm-text-secondary); }
 .actions-menu__panel button { font-weight: var(--crm-weight-medium); }
@@ -300,5 +305,6 @@ app-crm-drawer:has(.role-drawer) { --crm-drawer-width: var(--crm-width-drawer-wi
 @media (max-width: bp.$compact) {
   .crm-page-heading { flex-direction: column; }
   .crm-filter-panel > * { width: 100%; min-width: 0; }
+  .crm-form-grid--two { grid-template-columns: 1fr; }
   .role-preview__lists { grid-template-columns: 1fr; }
 }
