@@ -180,6 +180,9 @@ textarea.crm-control { min-height: 7rem; resize: vertical; }
 .action-icon { width: 1rem; height: 1rem; flex: 0 0 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .activity-description { margin: calc(var(--crm-space-2) * -1) 0 var(--crm-space-5); color: var(--crm-text-secondary); }
 .actions-menu__panel button { font-weight: var(--crm-weight-medium); }
+.actions-menu__panel button { display: flex; align-items: center; width: 100%; gap: var(--crm-space-3); min-height: 2.25rem; padding: var(--crm-space-2) var(--crm-space-3); border: 0; border-radius: var(--crm-radius-sm); background: transparent; color: var(--crm-text-strong); font: inherit; text-align: left; cursor: pointer; }
+.actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-subtle); outline: 2px solid var(--crm-focus-ring); outline-offset: -2px; }
+.actions-menu__panel button:disabled { cursor: wait; opacity: .65; }
 .actions-menu__panel .action-icon { width: 2rem; height: 2rem; flex-basis: 2rem; box-sizing: border-box; padding: var(--crm-space-2); border-radius: var(--crm-radius-sm); }
 .actions-menu__panel .action-teal { color: var(--crm-action); }
 .actions-menu__panel .action-teal .action-icon { background: var(--crm-info-surface); }
