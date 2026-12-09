@@ -28,6 +28,16 @@ describe('sponsorActivityTimeline', () => {
     expect(result.reason).toBe('Sponsor requested archival');
   });
 
+  it('retains unrelated changes while removing a duplicated lifecycle status field', () => {
+    const event = {
+      id: 52, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null,
+      changes: { is_archived: { from: 'ACTIVE', to: 'ARCHIVED' }, agreement_summary: { from: 'Old', to: 'New' } },
+      metadata: { operation: 'SPONSOR_UPDATED', fields: ['is_archived', 'agreement_summary'] },
+      status_before: 'ACTIVE', status_after: 'ARCHIVED',
+    } as SponsorActivityEvent;
+    expect(sponsorActivityTimeline(event).changes).toEqual([{ label: 'Agreement Summary', from: 'Old', to: 'New' }]);
+  });
+
   it('keeps recorded reason, target context and status transitions', () => {
     const event = {
       id: 6, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z',

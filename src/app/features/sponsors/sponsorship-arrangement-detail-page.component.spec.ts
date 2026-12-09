@@ -128,6 +128,38 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     }));
   });
 
+  it('uses the shared compact summary and cancellation wording', () => {
+    const component = fixture.componentInstance;
+    component.item.set({
+      ...arrangement,
+      sponsor: { display_name: 'Example Sponsor', is_archived: false } as SponsorshipArrangement['sponsor'],
+      contribution_type: 'FINANCIAL',
+      is_private_projection: true,
+      start_date: '2026-12-09',
+      end_date: '2026-12-31',
+      agreed_amount: '10000.00',
+      received_amount: '2000.00',
+      outstanding_amount: '8000.00',
+    });
+    component.openAction('cancel');
+
+    expect(component.actionMessage()).toContain('This will cancel the sponsorship arrangement.');
+    expect(component.actionMessage()).toContain('does not automatically waive outstanding obligations or refund payments.');
+    expect(component.actionReasonLabel()).toBe('Reason for cancellation');
+    expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship arrangement is being cancelled.');
+    expect(component.actionLabel()).toBe('Cancel arrangement');
+    expect(component.lifecycleCompactContext()).toEqual(expect.objectContaining({
+      primary: 'Example Sponsor',
+      secondary: '9 Dec 2026 â€“ 31 Dec 2026',
+      status: 'Active',
+      metrics: [
+        { label: 'Agreed', value: 'Â£10,000.00' },
+        { label: 'Received', value: 'Â£2,000.00' },
+        { label: 'Outstanding', value: 'Â£8,000.00' },
+      ],
+    }));
+  });
+
   it('does not expose termination financial values in a restricted projection', () => {
     const component = fixture.componentInstance;
     component.item.set({ ...arrangement, contribution_type: 'FINANCIAL', is_private_projection: false, agreed_amount: null, received_amount: null, outstanding_amount: null } as unknown as SponsorshipArrangement);

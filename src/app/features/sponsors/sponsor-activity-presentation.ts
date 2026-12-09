@@ -69,11 +69,11 @@ export function sponsorActivityTimeline(entry: SponsorActivityEvent): AuditTimel
 function projectChanges(entry: SponsorActivityEvent): AuditTimelineChange[] {
   const operation = entry.metadata?.operation || entry.action;
   if ([
-    'SPONSOR_ARRANGEMENT_CONFIRMED', 'SPONSOR_ARRANGEMENT_TERMINATED',
-    'SPONSOR_ARRANGEMENT_CANCELLED', 'SPONSOR_ARRANGEMENT_RENEWED',
-    'SPONSOR_ARCHIVED', 'SPONSOR_RESTORED', 'EVENT_ARCHIVED', 'EVENT_RESTORED',
+    'SPONSOR_ARRANGEMENT_RENEWED',
   ].includes(operation)) return [];
-  const fields = entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {});
+  const hasStatusTransition = Boolean(entry.status_before || entry.status_after);
+  const fields = (entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {}))
+    .filter(field => !(hasStatusTransition && ['status', 'is_archived'].includes(field)));
   return fields.map(field => {
     const change = entry.changes?.[field];
     const hasFrom = change && Object.prototype.hasOwnProperty.call(change, 'from');

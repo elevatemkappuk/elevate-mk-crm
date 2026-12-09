@@ -75,8 +75,10 @@ export class AuditTimelineComponent {
     return value.replace(/[_-]+/g, ' ').toLowerCase().replace(/^\w/, character => character.toUpperCase());
   }
   statusTone(value: string): StatusBadgeTone {
-    if (['AUTHORISED', 'VISIBLE', 'INCLUDED'].includes(value)) return 'success';
+    if (['AUTHORISED', 'VISIBLE', 'INCLUDED', 'ACTIVE', 'CONFIRMED'].includes(value)) return 'success';
+    if (['DRAFT', 'SCHEDULED'].includes(value)) return 'info';
     if (['WITHDRAWN', 'HIDDEN', 'EXCLUDED'].includes(value)) return 'warning';
+    if (['TERMINATED', 'CANCELLED', 'ARCHIVED'].includes(value)) return 'archived';
     return 'neutral';
   }
 }
