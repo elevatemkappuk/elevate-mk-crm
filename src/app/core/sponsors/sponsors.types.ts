@@ -156,6 +156,7 @@ export interface SponsorshipArrangement {
   payment_due_date: string | null; start_date: string | null; end_date: string | null;
   status: ArrangementStatus; effective_status: string; payment_status: 'NOT_APPLICABLE' | 'AGREED' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'; payment_overdue: boolean; publication_authorized: boolean;
   recognition_status: ArrangementRecognitionStatus; available_recognition_actions: ArrangementRecognitionAction[];
+  available_actions: string[];
   revision: number; created_at: string; updated_at: string; is_private_projection: boolean;
   contributions: ArrangementChild[]; elevate_commitments: ArrangementChild[];
 }

@@ -15,6 +15,7 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
   let authorizeCalls: Array<{ id: number; payload: unknown }>;
   let arrangementLoads: number;
   let activityLoads: number;
+  let renewCalls: Array<{ id: number; payload: unknown }>;
   const arrangement = {
     id: 12,
     sponsor: { display_name: 'Example Sponsor', is_archived: false },
@@ -23,12 +24,14 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     revision: 7,
     recognition_status: 'PRIVATE',
     available_recognition_actions: ['AUTHORISE'],
+    available_actions: ['renew'],
   } as unknown as SponsorshipArrangement;
 
   beforeEach(async () => {
     authorizeCalls = [];
     arrangementLoads = 0;
     activityLoads = 0;
+    renewCalls = [];
     await TestBed.configureTestingModule({
       imports: [SponsorshipArrangementDetailPageComponent],
       providers: [
@@ -46,6 +49,7 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
               authorizeCalls.push({ id, payload });
               return of({ arrangement_id: id, revision: 8, operation: 'AUTHORISE', arrangement: { ...arrangement, revision: 8, recognition_status: 'AUTHORISED', available_recognition_actions: ['WITHDRAW'] }, recognition_count: 1, recognitions: [] });
             },
+            renewArrangement: (id: number, payload: unknown) => { renewCalls.push({ id, payload }); return of({ ...arrangement, id, status: 'DRAFT', available_actions: [] }); },
           },
         },
         { provide: ProtectedMediaService, useValue: {} },
@@ -100,5 +104,22 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(component.amendForm.invalid).toBe(true);
     component.amendForm.controls.reason.setValue('Agreed scope change');
     expect(component.amendForm.valid).toBe(true);
+  });
+
+  it('submits renewal only when the backend exposes the renewal action and preserves the source detail', () => {
+    const component = fixture.componentInstance;
+    component.renewForm.controls.reason.setValue('Prepare the next period');
+    component.renew();
+    expect(renewCalls).toEqual([{ id: 12, payload: expect.objectContaining({ expected_revision: 7, reason: 'Prepare the next period' }) }]);
+    expect(component.item()?.id).toBe(12);
+    expect(component.item()?.status).toBe('CONFIRMED');
+  });
+
+  it('does not infer renewal eligibility from effective status', () => {
+    const component = fixture.componentInstance;
+    component.item.set({ ...arrangement, available_actions: [] });
+    component.renewForm.controls.reason.setValue('No backend action');
+    component.renew();
+    expect(renewCalls).toHaveLength(0);
   });
 });
