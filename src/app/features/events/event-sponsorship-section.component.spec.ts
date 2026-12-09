@@ -103,6 +103,32 @@ describe('EventSponsorshipSectionComponent', () => {
     expect(fixture.componentInstance.mutationIconPath()).toContain('12 16');
   });
 
+  it('uses unlink styling and sponsorship-specific wording for inherited exclusion', () => {
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.detectChanges();
+    fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 11, kind: 'exclusion', restore: false });
+
+    expect(fixture.componentInstance.mutationTitle()).toBe('Exclude inherited sponsorship?');
+    expect(fixture.componentInstance.mutationMessage()).toContain('exclude the inherited sponsorship from this Event only');
+    expect(fixture.componentInstance.mutationReasonLabel()).toBe('Reason for exclusion');
+    expect(fixture.componentInstance.mutationReasonPlaceholder()).toBe('Explain why this sponsorship is being excluded.');
+    expect(fixture.componentInstance.mutationConfirmLabel()).toBe('Exclude sponsorship');
+    expect(fixture.componentInstance.mutationIconPath()).toContain('M3 3l18 18');
+  });
+
+  it('uses teal link styling and reinstatement wording for inherited restoration', () => {
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.detectChanges();
+    fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 11, kind: 'exclusion', restore: true });
+
+    expect(fixture.componentInstance.mutationTitle()).toBe('Reinstate inherited sponsorship?');
+    expect(fixture.componentInstance.mutationReasonPlaceholder()).toBe('Explain why this sponsorship is being reinstated.');
+    expect(fixture.componentInstance.mutationConfirmLabel()).toBe('Reinstate sponsorship');
+    expect(fixture.componentInstance.mutationIconPath()).toContain('M8 12h8');
+  });
+
   it('recovers the submitting state when request construction throws synchronously', () => {
     sponsors.eventSponsorships.mockReturnValue(of([{
       sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' }, suppressed: false, recognition_authorized: true,

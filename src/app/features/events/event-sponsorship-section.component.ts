@@ -110,7 +110,7 @@ export class EventSponsorshipSectionComponent {
   openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.submissionError.set(null); this.conflict.set(false); this.mutation.set({ eventId, arrangementId, kind, restore }); }
   closeMutation(): void { if (!this.busy()) { this.submissionError.set(null); this.conflict.set(false); this.mutation.set(null); } }
   reloadLatest(): void { if (this.busy()) return; this.submissionError.set(null); this.conflict.set(false); this.load(); }
-  mutationTitle(): string { const item = this.mutation(); return item?.kind === 'exclusion' ? (item.restore ? 'Restore inherited recognition?' : 'Exclude inherited recognition?') : (item?.restore ? 'Restore recognition?' : 'Hide public recognition?'); }
+  mutationTitle(): string { const item = this.mutation(); return item?.kind === 'exclusion' ? (item.restore ? 'Reinstate inherited sponsorship?' : 'Exclude inherited sponsorship?') : (item?.restore ? 'Restore recognition?' : 'Hide public recognition?'); }
   mutationMessage(): string {
     const item = this.mutation();
     if (!item) return '';
@@ -120,8 +120,8 @@ export class EventSponsorshipSectionComponent {
         : 'This will hide the Sponsor’s public recognition under this sponsorship arrangement for this Event.\n\nThe sponsorship agreement, financial records and recognition for other Events will remain unchanged.';
     }
     return item.restore
-      ? 'This will restore the inherited sponsorship relationship for this Event. Recognition remains subject to arrangement authorisation and Event publication rules.'
-      : 'This will exclude the inherited sponsorship relationship from this Event. The underlying Event Series arrangement and other Events will remain unchanged.';
+      ? 'This will reinstate the inherited sponsorship for this Event. The Event Series sponsorship agreement and other Events will remain unchanged.'
+      : 'This will exclude the inherited sponsorship from this Event only. The Event Series sponsorship agreement, financial records and other Events will remain unchanged.';
   }
   mutationReasonLabel(): string {
     const item = this.mutation();
@@ -133,25 +133,25 @@ export class EventSponsorshipSectionComponent {
     const item = this.mutation();
     if (!item) return 'Enter a reason';
     if (item.kind === 'suppression') return item.restore ? 'Enter the reason for restoring recognition.' : 'Enter the reason for hiding recognition.';
-    return item.restore ? 'Enter the reason for reinstating the inherited relationship.' : 'Enter the reason for excluding the inherited relationship.';
+    return item.restore ? 'Explain why this sponsorship is being reinstated.' : 'Explain why this sponsorship is being excluded.';
   }
   mutationConfirmLabel(): string {
     const item = this.mutation();
     if (!item) return 'Confirm';
     if (item.kind === 'suppression') return item.restore ? 'Restore recognition' : 'Hide recognition';
-    return item.restore ? 'Restore inheritance' : 'Exclude inheritance';
+    return item.restore ? 'Reinstate sponsorship' : 'Exclude sponsorship';
   }
   mutationBusyLabel(): string {
     const item = this.mutation();
     if (!item) return 'Working…';
     if (item.kind === 'suppression') return item.restore ? 'Restoring recognition…' : 'Hiding recognition…';
-    return item.restore ? 'Restoring inheritance…' : 'Excluding inheritance…';
+    return item.restore ? 'Reinstating sponsorship…' : 'Excluding sponsorship…';
   }
   mutationIconPath(): string {
     const item = this.mutation();
     if (item?.kind === 'suppression' && !item.restore) return 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Zm4-8 12 16';
     if (item?.kind === 'suppression') return 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z';
-    return item?.restore ? 'm5 12 4 4L19 6' : 'M6 6l12 12M18 6 6 18';
+    return item?.restore ? 'M8 12h8m-5-3 3-3a3 3 0 0 1 4 4l-3 3m-5 2-3 3a3 3 0 0 1-4-4l3-3' : 'M8 12h8m-5-3 3-3a3 3 0 0 1 4 4l-3 3m-5 2-3 3a3 3 0 0 1-4-4l3-3M3 3l18 18';
   }
   confirmMutation(): void {
     const item = this.mutation();
@@ -172,7 +172,7 @@ export class EventSponsorshipSectionComponent {
       request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
         next: () => {
           this.mutation.set(null);
-          this.toast.success(item.kind === 'suppression' ? (item.restore ? 'Recognition restored' : 'Recognition hidden') : 'Recognition inheritance updated');
+          this.toast.success(item.kind === 'suppression' ? (item.restore ? 'Recognition restored' : 'Recognition hidden') : (item.restore ? 'Sponsorship reinstated' : 'Sponsorship excluded'));
           this.load();
         },
         error: (error: HttpErrorResponse) => {
@@ -180,9 +180,9 @@ export class EventSponsorshipSectionComponent {
           this.submissionError.set(parsed.message);
           this.conflict.set(error.status === 409);
           const action = item.kind === 'suppression'
-            ? (item.restore ? 'restore' : 'hide')
-            : (item.restore ? 'reinstate' : 'exclude');
-          this.toast.error(`Could not ${action} recognition`, parsed.message);
+            ? (item.restore ? 'restore recognition' : 'hide recognition')
+            : (item.restore ? 'reinstate sponsorship' : 'exclude sponsorship');
+          this.toast.error(`Could not ${action}`, parsed.message);
         },
       });
     } catch {
@@ -190,9 +190,9 @@ export class EventSponsorshipSectionComponent {
       const message = 'The request could not be started. Please try again.';
       this.submissionError.set(message);
       const action = item.kind === 'suppression'
-        ? (item.restore ? 'restore' : 'hide')
-        : (item.restore ? 'reinstate' : 'exclude');
-      this.toast.error(`Could not ${action} recognition`, message);
+        ? (item.restore ? 'restore recognition' : 'hide recognition')
+        : (item.restore ? 'reinstate sponsorship' : 'exclude sponsorship');
+      this.toast.error(`Could not ${action}`, message);
     }
   }
 }
