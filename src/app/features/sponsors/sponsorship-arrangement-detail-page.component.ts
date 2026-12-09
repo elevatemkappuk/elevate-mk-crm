@@ -22,6 +22,7 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
 import { CrmCurrencyInputComponent } from '../../shared/ui/crm-currency-input.component';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 import { arrangementActivityTimeline } from './arrangement-activity-presentation';
 
 type Action = 'confirm' | 'terminate' | 'cancel';
@@ -188,6 +189,9 @@ export class SponsorshipArrangementDetailPageComponent {
   statusDiffers(arrangement: SponsorshipArrangement): boolean { return arrangement.status !== arrangement.effective_status; }
   scopeLabel(scope: string): string { return scope === 'ORGANIZATION_WIDE' ? 'Organisation-wide' : scope === 'EVENT_SERIES' ? 'Event Series' : 'Event'; }
   contributionLabel(value: string): string { return value === 'NON_FINANCIAL' ? 'Non-financial' : value === 'FINANCIAL' ? 'Financial' : 'Mixed'; }
+  money(value: string | null, restricted = false): string { return restricted ? 'Restricted' : formatGbp(value); }
+  paymentStatusLabel(value: SponsorshipArrangement['payment_status']): string { return ({ NOT_APPLICABLE: 'Not applicable', AGREED: 'Agreed', UNPAID: 'Unpaid', PARTIALLY_PAID: 'Partially paid', PAID: 'Paid' } as Record<string, string>)[value] ?? 'Not recorded'; }
+  paymentStatusTone(value: SponsorshipArrangement['payment_status']): StatusBadgeTone { return value === 'PAID' ? 'success' : value === 'PARTIALLY_PAID' || value === 'UNPAID' ? 'warning' : 'info'; }
   statusLabel(value: string): string { return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()); }
   formatDate(value: string | null): string { if (!value) return 'Not recorded'; const [year, month, day] = value.slice(0, 10).split('-'); return `${day}/${month}/${year}`; }
   isOverdue(arrangement: SponsorshipArrangement): boolean { return !!arrangement.payment_due_date && !!arrangement.outstanding_amount && Number(arrangement.outstanding_amount) > 0 && arrangement.payment_due_date < new Date().toISOString().slice(0, 10); }

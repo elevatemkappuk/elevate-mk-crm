@@ -143,7 +143,7 @@ export interface SponsorshipArrangement {
   received_amount: string; outstanding_amount: string | null; agreement_date: string | null;
   total_contribution_estimate: string | null; total_commitment_estimate: string | null;
   payment_due_date: string | null; start_date: string | null; end_date: string | null;
-  status: ArrangementStatus; effective_status: string; publication_authorized: boolean;
+  status: ArrangementStatus; effective_status: string; payment_status: 'NOT_APPLICABLE' | 'AGREED' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'; payment_overdue: boolean; publication_authorized: boolean;
   revision: number; created_at: string; updated_at: string; is_private_projection: boolean;
   contributions: ArrangementChild[]; elevate_commitments: ArrangementChild[];
 }

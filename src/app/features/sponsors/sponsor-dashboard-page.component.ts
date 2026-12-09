@@ -11,6 +11,7 @@ import { parseApiValidationError } from '../../core/http/api-validation';
 import { SponsorDashboardService } from '../../core/sponsors/sponsor-dashboard.service';
 import { SponsorDashboardData, SponsorDashboardFilters, SponsorDashboardPeriod } from '../../core/sponsors/sponsor-dashboard.types';
 import { SponsorWritePageComponent } from './sponsor-write-page.component';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 
 const DEFAULT_FILTERS: SponsorDashboardFilters = { period: 'current_year', year: null, start_date: '', end_date: '' };
 
@@ -97,7 +98,7 @@ export class SponsorDashboardPageComponent {
   updateDate(key: 'start_date' | 'end_date', value: string): void { this.filters.update(current => ({ ...current, [key]: value })); }
   submit(): void { this.load(); }
   clearFilters(): void { this.filters.set({ ...DEFAULT_FILTERS }); this.load(); }
-  money(value: string): string { return `£${value}`; }
+  money(value: string | null | undefined): string { return formatGbp(value); }
   count(value: string, items: Array<{ value: string; count: number }> | null): number { return items?.find(item => item.value === value)?.count ?? 0; }
   statusLabel(value: string): string {
     const labels: Record<string, string> = {
