@@ -21,6 +21,7 @@ export interface ConfirmationCompactContext {
   readonly status: string;
   readonly statusTone: StatusBadgeTone;
   readonly accessibleDetail?: string;
+  readonly metrics?: readonly { label: string; value: string }[];
 }
 
 export interface ConfirmationChoiceOption { readonly value: string; readonly label: string; }
@@ -46,23 +47,25 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
         >
           @if (resolvedIconPath(); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
           <h2 [id]="titleId">{{ resolvedTitle() }}</h2>
-          @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId"><div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span><small>{{ summary.detail }}</small>@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
-          @else if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
-          @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
-          <p [id]="messageId">{{ resolvedMessage() }}</p>
-          @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
-          @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
-          @if (choiceOptions().length) { <div class="reason-field"><label class="crm-label" [for]="choiceId">{{ choiceLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><app-crm-select [id]="choiceId" [value]="choiceValue()" [options]="choiceOptions()" placeholder="Choose a status" [disabled]="busy()" (valueChanged)="choiceChanged.emit($event)" /></div> }
-          @if (requireReason()) {
-            <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="3" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
-          }
-          @if (dateLabel(); as label) {
-            <div class="reason-field"><label class="crm-label">{{ label }} @if (dateRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><app-crm-date-picker [ariaLabel]="label" [formControl]="dateControl" /><small class="field-help">{{ dateHelp() }}</small></div>
-          }
-          @if (timeLabel(); as label) {
-            <div class="reason-field"><label class="crm-label" [for]="timeId">{{ label }} @if (timeRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><input class="crm-control" [id]="timeId" type="time" step="60" [value]="timeValue()" [required]="timeRequired()" [disabled]="busy()" (input)="timeChanged.emit($any($event.target).value)" /><small class="field-help">{{ timeHelp() }}</small></div>
-          }
-          <div class="crm-actions crm-actions--end">
+          <div class="dialog__content">
+            @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId"><div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span><small>{{ summary.detail }}</small>@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }@if (summary.metrics?.length) { <div class="context-summary__metrics">@for (metric of summary.metrics; track metric.label) { <div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></div> }</div> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
+            @else if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
+            @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
+            <p [id]="messageId">{{ resolvedMessage() }}</p>
+            @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
+            @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
+            @if (choiceOptions().length) { <div class="reason-field"><label class="crm-label" [for]="choiceId">{{ choiceLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><app-crm-select [id]="choiceId" [value]="choiceValue()" [options]="choiceOptions()" placeholder="Choose a status" [disabled]="busy()" (valueChanged)="choiceChanged.emit($event)" /></div> }
+            @if (requireReason()) {
+              <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="3" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
+            }
+            @if (dateLabel(); as label) {
+              <div class="reason-field"><label class="crm-label">{{ label }} @if (dateRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><app-crm-date-picker [ariaLabel]="label" [formControl]="dateControl" /><small class="field-help">{{ dateHelp() }}</small></div>
+            }
+            @if (timeLabel(); as label) {
+              <div class="reason-field"><label class="crm-label" [for]="timeId">{{ label }} @if (timeRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><input class="crm-control" [id]="timeId" type="time" step="60" [value]="timeValue()" [required]="timeRequired()" [disabled]="busy()" (input)="timeChanged.emit($any($event.target).value)" /><small class="field-help">{{ timeHelp() }}</small></div>
+            }
+          </div>
+          <div class="dialog__footer crm-actions crm-actions--end">
             <button type="button" class="button-secondary crm-button crm-button--neutral" [disabled]="busy()" (click)="cancelButtonClick()">{{ resolvedCancelLabel() }}</button>
             <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || !valid() || (requireReason() && !reason().trim()) || (choiceOptions().length && !choiceValue()) || (dateRequired() && !dateValue()) || (timeRequired() && !timeValue())" (click)="confirmButtonClick()">
               @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span aria-live="polite">{{ busy() ? busyLabel() : resolvedConfirmLabel() }}</span>
@@ -74,7 +77,10 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
   `,
   styles: `
     .backdrop { position: fixed; inset: 0; z-index: var(--crm-layer-dialog); display: grid; place-items: center; padding: var(--crm-space-4); background: var(--crm-overlay); }
-    .dialog { width: min(100%, var(--crm-width-dialog)); max-height: calc(100dvh - var(--crm-space-8)); overflow-y: auto; display: grid; gap: var(--crm-space-4); padding: var(--crm-space-6); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-dialog); }
+    .dialog { width: min(100%, var(--crm-width-dialog)); max-height: calc(100dvh - var(--crm-space-8)); overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: var(--crm-space-4); padding: var(--crm-space-6); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-dialog); }
+    .dialog__content { min-height: 0; overflow-y: auto; display: grid; gap: var(--crm-space-4); padding: 0 var(--crm-space-1) var(--crm-space-1) 0; }
+    .dialog__content > p:first-of-type { order: -1; }
+    .dialog__footer { padding-top: var(--crm-space-4); border-top: 1px solid var(--crm-border); background: var(--crm-surface); }
     .dialog:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; }
     h2, p { margin: 0; overflow-wrap: anywhere; }
     h2 { color: var(--crm-text-strong); font-size: var(--crm-font-lg); line-height: var(--crm-leading-heading); }
@@ -90,6 +96,10 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .context-summary__copy strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-semibold); overflow-wrap: anywhere; }
     .context-summary__copy span { color: var(--crm-text-secondary); overflow-wrap: anywhere; }
     .context-summary__copy small { color: var(--crm-text-muted); line-height: var(--crm-leading); overflow-wrap: anywhere; }
+    .context-summary__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-3); margin-top: var(--crm-space-2); }
+    .context-summary__metrics div { display: grid; gap: var(--crm-space-1); min-width: 0; }
+    .context-summary__metrics span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+    .context-summary__metrics strong { color: var(--crm-text-strong); overflow-wrap: anywhere; }
     .context-summary--compact app-status-badge { flex: 0 0 auto; }
     .context-summary__item + .context-summary__item { padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
     .context-summary__item { display: grid; gap: var(--crm-space-1); }
@@ -106,6 +116,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .confirm-button--caution { border-color: var(--crm-warning); background: var(--crm-warning-surface); color: var(--crm-text-strong); }
     .confirm-button--neutral { border-color: var(--crm-control-border); background: var(--crm-surface); color: var(--crm-text-strong); }
     .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    @media (max-width: 42.5rem) { .backdrop { padding: var(--crm-space-2); } .dialog { width: 100%; max-height: calc(100dvh - var(--crm-space-4)); padding: var(--crm-space-4); gap: var(--crm-space-3); } .dialog__content { gap: var(--crm-space-3); } .context-summary__metrics { grid-template-columns: 1fr; gap: var(--crm-space-2); } }
   `,
 })
 export class ConfirmationDialogComponent implements OnDestroy {
@@ -113,6 +124,8 @@ export class ConfirmationDialogComponent implements OnDestroy {
   private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
   private previousFocus: HTMLElement | null = null;
   private activeDialog: HTMLElement | null = null;
+  private previousBodyOverflow = '';
+  private bodyScrollLocked = false;
   readonly titleId = `confirmation-dialog-title-${nextDialogId++}`;
   readonly messageId = `${this.titleId}-message`;
   readonly errorId = `${this.titleId}-error`;
@@ -168,6 +181,18 @@ export class ConfirmationDialogComponent implements OnDestroy {
 
   constructor() {
     this.dateControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => this.dateChanged.emit(value));
+    effect(() => {
+      if (this.open()) {
+        if (!this.bodyScrollLocked) {
+          this.previousBodyOverflow = this.document.body.style.overflow;
+          this.document.body.style.overflow = 'hidden';
+          this.bodyScrollLocked = true;
+        }
+      } else if (this.bodyScrollLocked) {
+        this.document.body.style.overflow = this.previousBodyOverflow;
+        this.bodyScrollLocked = false;
+      }
+    });
     effect(() => {
       const value = this.dateValue();
       if (this.dateControl.value !== value) this.dateControl.setValue(value, { emitEvent: false });
@@ -229,7 +254,10 @@ export class ConfirmationDialogComponent implements OnDestroy {
     this.previousFocus = null;
   }
 
-  ngOnDestroy(): void { this.restoreFocus(); }
+  ngOnDestroy(): void {
+    this.restoreFocus();
+    if (this.bodyScrollLocked) this.document.body.style.overflow = this.previousBodyOverflow;
+  }
 
   compactContextValue(): ConfirmationCompactContext | null {
     const explicit = this.compactContext();

@@ -13,7 +13,7 @@ import { downloadProtectedMedia } from '../../core/media/download-protected-medi
 import { ProtectedMediaService } from '../../core/media/protected-media.service';
 import { ArrangementActivityEvent, ArrangementChild, ArrangementChildKind, ArrangementDocument, ArrangementRecognitionAction, ArrangementStatus, SponsorshipArrangement } from '../../core/sponsors/sponsors.types';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
-import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { ConfirmationCompactContext, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -282,7 +282,30 @@ export class SponsorshipArrangementDetailPageComponent {
     });
   }
   actionTitle(): string { return this.action() === 'confirm' ? 'Confirm arrangement?' : this.action() === 'terminate' ? 'Terminate arrangement?' : 'Cancel arrangement?'; }
-  actionMessage(): string { return this.action() === 'confirm' ? 'Confirming this arrangement finalises the draft agreement. Any subsequent changes to the agreed terms must be made through an amendment.\n\nPublic Sponsor recognition requires separate authorisation.' : 'This closes the arrangement lifecycle while retaining its commercial and historical records.'; }
+  actionMessage(): string {
+    if (this.action() === 'confirm') return 'Confirming this arrangement finalises the draft agreement. Any subsequent changes to the agreed terms must be made through an amendment.\n\nPublic Sponsor recognition requires separate authorisation.';
+    if (this.action() === 'terminate') return 'This will end the sponsorship arrangement early.\n\nExisting financial obligations, agreement documents and historical records will remain unchanged. Separate renewal arrangements will also remain unchanged.';
+    return 'This closes the arrangement lifecycle while retaining its commercial and historical records.';
+  }
+  actionReasonLabel(): string { return this.action() === 'terminate' ? 'Reason for termination' : 'Reason'; }
+  actionReasonPlaceholder(): string { return this.action() === 'terminate' ? 'Explain why this sponsorship arrangement is being terminated.' : 'Enter a reason'; }
+  terminationCompactContext(): ConfirmationCompactContext | null {
+    const item = this.item();
+    if (!item || this.action() !== 'terminate') return null;
+    const financial = (value: string | null): string => item.contribution_type === 'NON_FINANCIAL' ? 'Not applicable' : this.money(value, !item.is_private_projection);
+    return {
+      primary: item.sponsor.display_name,
+      secondary: `${this.formatRenewalDate(item.start_date)} – ${item.end_date ? this.formatRenewalDate(item.end_date) : 'Open-ended'}`,
+      detail: 'Agreement period',
+      status: this.statusLabel(item.effective_status),
+      statusTone: this.tone(item.effective_status),
+      metrics: [
+        { label: 'Agreed', value: financial(item.agreed_amount) },
+        { label: 'Received', value: financial(item.received_amount) },
+        { label: 'Outstanding', value: financial(item.outstanding_amount) },
+      ],
+    };
+  }
   actionLabel(): string { return this.action() === 'confirm' ? 'Confirm arrangement' : this.action() === 'terminate' ? 'Terminate arrangement' : 'Cancel arrangement'; }
   lifecycleActionVariant(): 'primary' | 'destructive' { return this.action() === 'confirm' ? 'primary' : 'destructive'; }
   lifecycleActionIconPath(): string { return this.action() === 'terminate' ? 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9h6v6H9z' : this.action() === 'cancel' ? 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3 6 6 6m0-6-6 6' : 'm5 12 4 4L19 6'; }

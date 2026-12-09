@@ -99,6 +99,47 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(component.lifecycleActionIconPath()).toContain('m-3 6');
   });
 
+  it('provides the termination wording, reason prompt and authorised financial summary', () => {
+    const component = fixture.componentInstance;
+    component.item.set({
+      ...arrangement,
+      sponsor: { display_name: 'Example Sponsor', is_archived: false },
+      contribution_type: 'FINANCIAL',
+      is_private_projection: true,
+      start_date: '2026-12-09',
+      end_date: '2026-12-31',
+      agreed_amount: '10000.00',
+      received_amount: '2000.00',
+      outstanding_amount: '8000.00',
+    });
+    component.openAction('terminate');
+
+    expect(component.actionMessage()).toContain('This will end the sponsorship arrangement early.');
+    expect(component.actionReasonLabel()).toBe('Reason for termination');
+    expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship arrangement is being terminated.');
+    expect(component.terminationCompactContext()).toEqual(expect.objectContaining({
+      primary: 'Example Sponsor',
+      secondary: '9 Dec 2026 – 31 Dec 2026',
+      metrics: [
+        { label: 'Agreed', value: '£10,000.00' },
+        { label: 'Received', value: '£2,000.00' },
+        { label: 'Outstanding', value: '£8,000.00' },
+      ],
+    }));
+  });
+
+  it('does not expose termination financial values in a restricted projection', () => {
+    const component = fixture.componentInstance;
+    component.item.set({ ...arrangement, contribution_type: 'FINANCIAL', is_private_projection: false, agreed_amount: null, received_amount: null, outstanding_amount: null });
+    component.openAction('terminate');
+
+    expect(component.terminationCompactContext()?.metrics).toEqual([
+      { label: 'Agreed', value: 'Restricted' },
+      { label: 'Received', value: 'Restricted' },
+      { label: 'Outstanding', value: 'Restricted' },
+    ]);
+  });
+
   it('keeps the amendment action disabled for a whitespace-only reason', () => {
     const component = fixture.componentInstance;
     component.amendForm.controls.reason.setValue('   ');
