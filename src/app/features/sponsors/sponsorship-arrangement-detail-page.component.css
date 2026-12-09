@@ -13,6 +13,10 @@
 .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: var(--crm-space-5) 0; }
 .card { min-width: 0; background: var(--crm-surface); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); padding: var(--crm-space-5); margin-top: var(--crm-space-4); }
 .card h2 { margin: 0; font-size: var(--crm-font-heading); }
+.recognition-card { margin-top: 0; }
+.recognition-details { margin-bottom: 0; }
+.recognition-actions { margin-top: var(--crm-space-4); }
+.recognition-permission-note { margin: var(--crm-space-4) 0 0; }
 .status-row { display: flex; gap: var(--crm-space-2); flex-wrap: wrap; }
 .detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: var(--crm-space-4) 0 0; }
 .detail-list div { min-width: 0; }

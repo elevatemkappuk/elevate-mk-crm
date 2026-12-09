@@ -18,6 +18,8 @@ import {
   ArrangementChildWritePayload,
   ArrangementDocument,
   ArrangementDocumentUpdatePayload,
+  ArrangementPublicRecognitionResponse,
+  ArrangementRecognitionMutationPayload,
   HistoricalRecognitionMutationPayload,
   RecognitionMutationPayload,
   SponsorshipArrangement,
@@ -121,6 +123,8 @@ export class SponsorsService {
   amendArrangement(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/amend/`, payload); }
   changeArrangementLifecycle(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/lifecycle/`, payload); }
   renewArrangement(id: number, payload: Record<string, unknown>): Observable<SponsorshipArrangement> { return this.http.post<SponsorshipArrangement>(`${this.baseUrl}/arrangements/${id}/renew/`, payload); }
+  authorizeArrangementPublicRecognition(id: number, payload: ArrangementRecognitionMutationPayload): Observable<ArrangementPublicRecognitionResponse> { return this.http.post<ArrangementPublicRecognitionResponse>(`${this.baseUrl}/arrangements/${id}/public-recognition/authorize/`, payload); }
+  withdrawArrangementPublicRecognition(id: number, payload: ArrangementRecognitionMutationPayload): Observable<ArrangementPublicRecognitionResponse> { return this.http.post<ArrangementPublicRecognitionResponse>(`${this.baseUrl}/arrangements/${id}/public-recognition/withdraw/`, payload); }
 
   arrangementChildren(id: number, kind: ArrangementChildKind): Observable<PaginatedResponse<ArrangementChild>> {
     return this.http.get<PaginatedResponse<ArrangementChild>>(`${this.baseUrl}/arrangements/${id}/${kind}/`, { params: new HttpParams().set('page_size', '100') });

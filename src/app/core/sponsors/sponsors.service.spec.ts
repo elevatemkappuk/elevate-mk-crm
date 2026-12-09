@@ -86,6 +86,22 @@ describe('SponsorsService', () => {
     request.flush({ count: 0, next: null, previous: null, results: [] });
   });
 
+  it('posts arrangement public recognition authorisation with the protected revision and justification', () => {
+    service.authorizeArrangementPublicRecognition(12, { expected_revision: 7, justification: 'Confirmed the Sponsor approval.' }).subscribe();
+    const request = http.expectOne(`${base}/sponsors/arrangements/12/public-recognition/authorize/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ expected_revision: 7, justification: 'Confirmed the Sponsor approval.' });
+    request.flush({ arrangement_id: 12, revision: 8, operation: 'AUTHORISE', recognition_count: 1, recognitions: [] });
+  });
+
+  it('posts arrangement public recognition withdrawal with the protected revision and justification', () => {
+    service.withdrawArrangementPublicRecognition(12, { expected_revision: 8, justification: 'The public recognition approval was withdrawn.' }).subscribe();
+    const request = http.expectOne(`${base}/sponsors/arrangements/12/public-recognition/withdraw/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ expected_revision: 8, justification: 'The public recognition approval was withdrawn.' });
+    request.flush({ arrangement_id: 12, revision: 9, operation: 'WITHDRAW', recognition_count: 1, recognitions: [] });
+  });
+
   it('sends only backend-supported historical correction fields', () => {
     service.correctHistoricalRecognition(4, { expected_revision: 6, justification: 'Verified the archived Event record.', public_recognition_authorized: true, recognition_withdrawn: false }).subscribe();
     const request = http.expectOne(`${base}/historical-sponsor-recognitions/4/correct/`);

@@ -135,6 +135,8 @@ export interface SponsorBranding {
 
 export type ArrangementScope = 'EVENT' | 'EVENT_SERIES' | 'ORGANIZATION_WIDE';
 export type ArrangementStatus = 'DRAFT' | 'CONFIRMED' | 'TERMINATED' | 'CANCELLED';
+export type ArrangementRecognitionStatus = 'PRIVATE' | 'AUTHORISED';
+export type ArrangementRecognitionAction = 'AUTHORISE' | 'WITHDRAW';
 
 export interface SponsorshipArrangement {
   id: number; sponsor_id: number; sponsor: Sponsor; display_name: string;
@@ -144,6 +146,7 @@ export interface SponsorshipArrangement {
   total_contribution_estimate: string | null; total_commitment_estimate: string | null;
   payment_due_date: string | null; start_date: string | null; end_date: string | null;
   status: ArrangementStatus; effective_status: string; payment_status: 'NOT_APPLICABLE' | 'AGREED' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'; payment_overdue: boolean; publication_authorized: boolean;
+  recognition_status: ArrangementRecognitionStatus; available_recognition_actions: ArrangementRecognitionAction[];
   revision: number; created_at: string; updated_at: string; is_private_projection: boolean;
   contributions: ArrangementChild[]; elevate_commitments: ArrangementChild[];
 }
@@ -172,6 +175,14 @@ export interface ArrangementDocument {
 }
 export interface ArrangementDocumentUpdatePayload {
   expected_revision: number; expected_arrangement_revision?: number; original_filename?: string; file?: File;
+}
+export interface ArrangementRecognitionMutationPayload { expected_revision: number; justification: string; }
+export interface ArrangementPublicRecognitionResponse {
+  arrangement_id: number;
+  revision: number;
+  operation: string;
+  recognition_count: number;
+  recognitions: Array<{ id: number; revision: number; public_recognition_authorized: boolean; recognition_withdrawn: boolean }>;
 }
 export interface HistoricalSource { id: number; provenance: string; source_revision: number; }
 export interface ContextualRecognition {

@@ -11,7 +11,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { applyApiValidationErrors, clearApiValidationErrors, parseApiValidationError } from '../../core/http/api-validation';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
 import { ProtectedMediaService } from '../../core/media/protected-media.service';
-import { ArrangementActivityEvent, ArrangementChild, ArrangementChildKind, ArrangementDocument, ArrangementStatus, SponsorshipArrangement } from '../../core/sponsors/sponsors.types';
+import { ArrangementActivityEvent, ArrangementChild, ArrangementChildKind, ArrangementDocument, ArrangementRecognitionAction, ArrangementStatus, SponsorshipArrangement } from '../../core/sponsors/sponsors.types';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { MediaFilePickerComponent } from '../../shared/ui/media-file-picker.component';
@@ -59,6 +59,8 @@ export class SponsorshipArrangementDetailPageComponent {
   readonly saving = signal(false);
   readonly action = signal<Action | null>(null);
   readonly actionReason = signal('');
+  readonly publicRecognitionAction = signal<ArrangementRecognitionAction | null>(null);
+  readonly publicRecognitionJustification = signal('');
   readonly selectedDocument = signal<File | null>(null);
   readonly documentToRemove = signal<ArrangementDocument | null>(null);
   readonly documentEditor = signal<ArrangementDocument | null>(null);
@@ -93,7 +95,8 @@ export class SponsorshipArrangementDetailPageComponent {
         this.contributions.set([]); this.commitments.set([]); this.documents.set([]);
         this.activity.set([]); this.activityLoaded.set(false); this.activityError.set(null);
         this.previewDocument.set(null); this.documentEditor.set(null); this.documentToRemove.set(null);
-        this.loading.set(false); this.error.set(ready ? 'You do not have permission to view this arrangement.' : null);
+        this.publicRecognitionAction.set(null); this.publicRecognitionJustification.set('');
+        this.saving.set(false); this.loading.set(false); this.error.set(ready ? 'You do not have permission to view this arrangement.' : null);
       } else if (!this.item()) {
         untracked(() => this.load());
       }
@@ -104,6 +107,8 @@ export class SponsorshipArrangementDetailPageComponent {
         this.managementRecoveryPending = true;
         this.documents.set([]); this.documentsError.set(null);
         this.previewDocument.set(null); this.documentEditor.set(null); this.documentToRemove.set(null);
+        this.publicRecognitionAction.set(null); this.publicRecognitionJustification.set('');
+        this.saving.set(false);
       } else if (this.managementRecoveryPending && this.item()) {
         this.managementRecoveryPending = false;
         untracked(() => this.loadDocuments());
@@ -149,8 +154,52 @@ export class SponsorshipArrangementDetailPageComponent {
   closeAmend(): void { if (!this.saving()) this.amendOpen.set(false); }
   closeRenew(): void { if (!this.saving()) this.renewOpen.set(false); }
   closeAction(): void { if (!this.saving()) { this.action.set(null); this.actionReason.set(''); } }
+  openPublicRecognitionAction(action: ArrangementRecognitionAction): void {
+    const item = this.item();
+    if (!this.canManage() || !item || !item.available_recognition_actions.includes(action)) return;
+    this.publicRecognitionJustification.set('');
+    this.publicRecognitionAction.set(action);
+  }
+  closePublicRecognitionAction(): void {
+    if (!this.saving()) { this.publicRecognitionAction.set(null); this.publicRecognitionJustification.set(''); }
+  }
+  publicRecognitionTitle(): string { return this.publicRecognitionAction() === 'AUTHORISE' ? 'Authorise public recognition?' : 'Withdraw public recognition?'; }
+  publicRecognitionMessage(): string {
+    return this.publicRecognitionAction() === 'AUTHORISE'
+      ? 'This will authorise this confirmed arrangement for eligible public Sponsor recognition. A justification is required.'
+      : 'This will withdraw public recognition authorisation for this arrangement. A justification is required.';
+  }
+  publicRecognitionLabel(): string { return this.publicRecognitionAction() === 'AUTHORISE' ? 'Authorise recognition' : 'Withdraw recognition'; }
+  confirmPublicRecognitionAction(): void {
+    const item = this.item();
+    const action = this.publicRecognitionAction();
+    const justification = this.publicRecognitionJustification().trim();
+    if (!item || !action || !this.canManage() || !item.available_recognition_actions.includes(action) || !justification || this.saving()) return;
+    this.saving.set(true);
+    const version = this.requestVersion;
+    const epoch = this.accessEpoch;
+    const payload = { expected_revision: item.revision, justification };
+    const request = action === 'AUTHORISE'
+      ? this.service.authorizeArrangementPublicRecognition(this.id, payload)
+      : this.service.withdrawArrangementPublicRecognition(this.id, payload);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (!this.current(version, epoch) || !this.canManage()) { this.invalidate(); return; }
+        this.saving.set(false);
+        this.closePublicRecognitionAction();
+        this.toast.success(action === 'AUTHORISE' ? 'Public recognition authorised' : 'Public recognition withdrawn');
+        this.load();
+        this.loadActivity();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (!this.current(version, epoch) || !this.canManage()) { this.invalidate(); return; }
+        this.saving.set(false);
+        this.toast.error('Public recognition update failed', parseApiValidationError(error).summary ?? 'Refresh the arrangement and try again.');
+      },
+    });
+  }
   actionTitle(): string { return this.action() === 'confirm' ? 'Confirm arrangement?' : this.action() === 'terminate' ? 'Terminate arrangement?' : 'Cancel arrangement?'; }
-  actionMessage(): string { return this.action() === 'confirm' ? 'Confirming makes this arrangement eligible for contextual recognition and locks the draft workflow.' : 'This closes the arrangement lifecycle while retaining its commercial and historical records.'; }
+  actionMessage(): string { return this.action() === 'confirm' ? 'Confirming this arrangement finalises the draft agreement. Any subsequent changes to the agreed terms must be made through an amendment.\n\nPublic Sponsor recognition requires separate authorisation.' : 'This closes the arrangement lifecycle while retaining its commercial and historical records.'; }
   actionLabel(): string { return this.action() === 'confirm' ? 'Confirm arrangement' : this.action() === 'terminate' ? 'Terminate arrangement' : 'Cancel arrangement'; }
   confirmAction(): void {
     const item = this.item(); const action = this.action(); if (!item || !action || this.saving() || (action !== 'confirm' && !this.actionReason().trim())) return;
@@ -199,5 +248,5 @@ export class SponsorshipArrangementDetailPageComponent {
   fieldError(form: Pick<FormGroup, 'get'>, name: string): string | null { const errors = form.get(name)?.errors; return (errors?.['api'] as string | undefined) ?? (errors?.['currency'] as string | undefined) ?? null; }
   private handleFormError(form: FormGroup, error: HttpErrorResponse, title: string): void { const parsed = parseApiValidationError(error); const unmapped = applyApiValidationErrors(form, parsed); const message = parsed.summary ?? (Object.keys(parsed.fields).length ? 'Please correct the highlighted fields.' : 'The request could not be completed. Try again.'); this.toast.error(title, unmapped.length ? `${message} ${unmapped.join(' ')}` : message); }
   private current(version: number, epoch: number): boolean { return version === this.requestVersion && epoch === this.accessEpoch && this.access.hasCapability('EVENTS_READ'); }
-  private invalidate(): void { this.accessEpoch += 1; this.requestVersion += 1; this.item.set(null); this.contributions.set([]); this.commitments.set([]); this.documents.set([]); this.activity.set([]); this.activityLoaded.set(false); this.activityError.set(null); this.loading.set(false); this.error.set('Arrangement access is no longer available.'); }
+  private invalidate(): void { this.accessEpoch += 1; this.requestVersion += 1; this.item.set(null); this.contributions.set([]); this.commitments.set([]); this.documents.set([]); this.activity.set([]); this.activityLoaded.set(false); this.activityError.set(null); this.publicRecognitionAction.set(null); this.publicRecognitionJustification.set(''); this.saving.set(false); this.loading.set(false); this.error.set('Arrangement access is no longer available.'); }
 }
