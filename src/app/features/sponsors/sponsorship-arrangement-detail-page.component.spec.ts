@@ -44,7 +44,7 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
             arrangementActivity: () => { activityLoads += 1; return of({ count: 0, next: null, previous: null, results: [] }); },
             authorizeArrangementPublicRecognition: (id: number, payload: unknown) => {
               authorizeCalls.push({ id, payload });
-              return of({ arrangement_id: id, revision: 8, operation: 'AUTHORISE', recognition_count: 1, recognitions: [] });
+              return of({ arrangement_id: id, revision: 8, operation: 'AUTHORISE', arrangement: { ...arrangement, revision: 8, recognition_status: 'AUTHORISED', available_recognition_actions: ['WITHDRAW'] }, recognition_count: 1, recognitions: [] });
             },
           },
         },
@@ -70,6 +70,8 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     component.publicRecognitionJustification.set('Confirmed the Sponsor approval.');
     component.confirmPublicRecognitionAction();
     expect(authorizeCalls).toEqual([{ id: 12, payload: { expected_revision: 7, justification: 'Confirmed the Sponsor approval.' } }]);
+    expect(component.item()?.recognition_status).toBe('AUTHORISED');
+    expect(component.item()?.available_recognition_actions).toEqual(['WITHDRAW']);
     expect(arrangementLoads).toBeGreaterThan(1);
     expect(activityLoads).toBe(1);
   });

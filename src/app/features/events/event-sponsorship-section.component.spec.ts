@@ -62,4 +62,40 @@ describe('EventSponsorshipSectionComponent', () => {
     expect(fixture.componentInstance.loading()).toBe(false);
     expect(fixture.componentInstance.error()).toContain('current Event permissions');
   });
+
+  it('renders every arrangement source as a table row with separate recognition and visibility states', () => {
+    sponsors.eventSponsorships.mockReturnValue(of([{
+      sponsor_id: 4,
+      sponsor: { display_name: 'Example Sponsor' },
+      suppressed: false,
+      recognition_authorized: true,
+      arrangements: [
+        { id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false },
+        { id: 11, scope: 'EVENT_SERIES', revision: 2, publication_authorized: false, provenance: 'INHERITED', excluded: false, suppressed: false },
+      ],
+    }]));
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.componentRef.setInput('eventUnpublished', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(fixture.nativeElement.textContent).toContain('Authorised');
+    expect(fixture.nativeElement.textContent).toContain('Event unpublished');
+    expect(fixture.nativeElement.textContent).toContain('Direct Event');
+    expect(fixture.nativeElement.textContent).toContain('Inherited from Event Series');
+  });
+
+  it('uses action-specific suppression wording and eye-off confirmation icon', () => {
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.detectChanges();
+    fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 10, kind: 'suppression', restore: false });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mutationTitle()).toBe('Hide public recognition?');
+    expect(fixture.componentInstance.mutationReasonLabel()).toBe('Reason for hiding recognition');
+    expect(fixture.componentInstance.mutationConfirmLabel()).toBe('Hide recognition');
+    expect(fixture.componentInstance.mutationIconPath()).toContain('12 16');
+  });
 });

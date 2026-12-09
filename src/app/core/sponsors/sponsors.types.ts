@@ -181,6 +181,7 @@ export interface ArrangementPublicRecognitionResponse {
   arrangement_id: number;
   revision: number;
   operation: string;
+  arrangement: SponsorshipArrangement;
   recognition_count: number;
   recognitions: Array<{ id: number; revision: number; public_recognition_authorized: boolean; recognition_withdrawn: boolean }>;
 }

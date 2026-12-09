@@ -185,8 +185,9 @@ export class SponsorshipArrangementDetailPageComponent {
       ? this.service.authorizeArrangementPublicRecognition(this.id, payload)
       : this.service.withdrawArrangementPublicRecognition(this.id, payload);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: response => {
         if (!this.current(version, epoch) || !this.canManage()) { this.invalidate(); return; }
+        this.item.set(response.arrangement);
         this.saving.set(false);
         this.closePublicRecognitionAction();
         this.toast.success(action === 'AUTHORISE' ? 'Public recognition authorised' : 'Public recognition withdrawn');
