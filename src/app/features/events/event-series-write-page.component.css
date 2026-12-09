@@ -39,6 +39,14 @@
 .series-preview__summary dt { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .series-preview__summary dd { margin: 0; color: var(--crm-text-strong); }
 .series-preview__sentence { margin: 0; color: var(--crm-text-strong); font-weight: 700; }
+.occurrence-preview { display: grid; gap: var(--crm-space-3); min-width: 0; }
+.occurrence-preview h3 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-md); }
+.occurrence-preview__list { max-height: 20rem; overflow: auto; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); }
+.occurrence-preview table { width: 100%; border-collapse: collapse; }
+.occurrence-preview th, .occurrence-preview td { padding: var(--crm-space-2) var(--crm-space-3); border-bottom: 1px solid var(--crm-border); text-align: left; vertical-align: top; }
+.occurrence-preview th { background: var(--crm-table-header); color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
+.occurrence-preview tr:last-child td { border-bottom: 0; }
+.occurrence-preview td span { display: block; }
 .event-series-write-page--drawer { gap: var(--crm-space-4); }
 .event-series-write-page--drawer .series-form { gap: var(--crm-space-4); }
 .event-series-write-page--drawer .series-layout { grid-template-columns: 1fr; gap: var(--crm-space-4); }

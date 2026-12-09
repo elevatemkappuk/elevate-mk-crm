@@ -6,7 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventSeries, EventSeriesWriteRequest, EventTag, LocationSource } from '../../core/events/events.types';
+import { EventCategory, EventSeries, EventSeriesWriteRequest, EventTag, LocationSource, PrecreationRecurrencePreview } from '../../core/events/events.types';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
 import { CrmSelectComponent, CrmSelectOption } from '../../shared/ui/crm-select.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
@@ -37,6 +37,8 @@ export class EventSeriesWritePageComponent {
   readonly cancelled = output<void>();
   readonly step = signal<1 | 2>(1);
   readonly previewReady = signal(false);
+  readonly preview = signal<PrecreationRecurrencePreview | null>(null);
+  readonly previewLoading = signal(false);
   readonly previewError = signal<string | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
@@ -103,6 +105,7 @@ export class EventSeriesWritePageComponent {
   setGenerationMode(value: 'FINITE' | 'ROLLING'): void { this.form.controls.generation_mode.setValue(value); this.invalidatePreview(); }
   previewSchedule(): void {
     this.previewError.set(null);
+    if (this.previewLoading()) return;
     this.form.markAllAsTouched();
     const raw = this.form.getRawValue();
     if (!this.canManage() || this.form.invalid || (raw.generation_mode === 'FINITE' && !this.generationUntilValue())) {
@@ -113,11 +116,21 @@ export class EventSeriesWritePageComponent {
       this.previewError.set('The generation end must not be before the first occurrence.');
       return;
     }
-    this.previewReady.set(true);
-    this.step.set(2);
+    this.previewLoading.set(true);
+    this.preview.set(null);
+    this.service.precreationRecurrencePreview({
+      timezone: raw.timezone.trim(), first_start_at: this.toIso(this.firstStartValue(), raw.timezone),
+      default_duration_minutes: raw.default_duration_minutes, frequency: raw.frequency, interval: raw.interval,
+      generation_mode: raw.generation_mode, generation_until: raw.generation_mode === 'FINITE' ? this.toIso(this.generationUntilValue(), raw.timezone) : null,
+      rolling_horizon_days: raw.rolling_horizon_days,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: value => { this.previewLoading.set(false); this.preview.set(value); this.previewReady.set(true); this.step.set(2); },
+      error: () => { this.previewLoading.set(false); this.previewReady.set(false); this.previewError.set('The schedule preview could not be loaded. Check the recurrence settings and try again.'); },
+    });
   }
   backToSchedule(): void { if (!this.saving()) this.step.set(1); }
-  invalidatePreview(): void { if (this.step() === 2) { this.previewReady.set(false); this.step.set(1); } }
+  invalidatePreview(): void { this.previewReady.set(false); this.preview.set(null); if (this.step() === 2) this.step.set(1); }
+  occurrenceDisplay(value: string): SeriesDateTimeDisplay | null { return formatSeriesDateTime(value, this.preview()?.timezone || this.form.controls.timezone.value); }
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
     let details = null;
@@ -199,8 +212,8 @@ export class EventSeriesWritePageComponent {
       request.online_access_instructions = this.canOnlineAccess() ? location.online_access_instructions : '';
     }
     this.service.createSeries(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: series => { this.saving.set(false); this.toast.success('Event Series created', 'Preview the schedule before applying occurrences.'); if (this.drawer()) this.saved.emit(series); else void this.router.navigate(['/event-series', series.id]); },
-      error: () => { this.saving.set(false); this.error.set(null); this.toast.error('Event Series could not be saved', 'Check the recurrence boundary and your permissions, then try again.'); },
+      next: series => { this.saving.set(false); this.form.markAsPristine(); this.toast.success('Event Series created', 'The Event Series was created.'); if (this.drawer()) this.saved.emit(series); else void this.router.navigate(['/event-series', series.id]); },
+      error: () => { this.saving.set(false); this.error.set('Event Series could not be created. Your entered details and confirmed preview are still available.'); this.toast.error('Event Series could not be created', 'Review the highlighted details and try again.'); },
     });
   }
 

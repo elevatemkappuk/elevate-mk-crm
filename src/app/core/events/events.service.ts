@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { ProtectedMediaService } from '../media/protected-media.service';
-import { EventActivity, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventPageSize, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+import { EventActivity, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventPageSize, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PrecreationRecurrencePreview, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -74,6 +74,9 @@ export class EventsService {
   }
   createSeries(request: EventSeriesWriteRequest): Observable<EventSeries> { return this.http.post<EventSeries>(`${this.seriesUrl}/`, request); }
   recurrencePreview(seriesId: number): Observable<RecurrenceOccurrence[]> { return this.http.get<RecurrenceOccurrence[]>(`${this.seriesUrl}/${seriesId}/recurrence-preview/`); }
+  precreationRecurrencePreview(request: { timezone: string; first_start_at: string; default_duration_minutes: number; frequency: string; interval: number; generation_mode: string; generation_until: string | null; rolling_horizon_days: number }): Observable<PrecreationRecurrencePreview> {
+    return this.http.post<PrecreationRecurrencePreview>(`${this.seriesUrl}/recurrence-preview/`, request);
+  }
   generateOccurrences(seriesId: number, limit = 100): Observable<EventRecord[]> { return this.http.post<EventRecord[]>(`${this.seriesUrl}/${seriesId}/generate/`, { limit }); }
   updateSeries(id: number, request: Partial<EventSeriesWriteRequest>): Observable<EventSeries> { return this.http.patch<EventSeries>(`${this.seriesUrl}/${id}/`, request); }
   applyFutureSeriesUpdate(id: number, fromOccurrenceKey: string, changes: Record<string, unknown>, includeCustomized = false): Observable<{ updated_count: number; updated_event_ids: number[] }> {

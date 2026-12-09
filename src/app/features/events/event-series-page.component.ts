@@ -135,5 +135,5 @@ export class EventSeriesPageComponent {
   statusTone(series: EventSeries): StatusBadgeTone { return series.is_active ? 'success' : 'muted'; }
   openCreate(): void { if (this.canManage()) this.createDrawerOpen.set(true); }
   closeCreate(): void { this.createDrawerOpen.set(false); }
-  seriesCreated(series: EventSeries): void { this.createDrawerOpen.set(false); void this.router.navigate(['/event-series', series.id]); }
+  seriesCreated(series: EventSeries): void { this.createDrawerOpen.set(false); this.load(); void this.router.navigate(['/event-series', series.id]); }
 }

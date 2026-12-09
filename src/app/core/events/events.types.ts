@@ -141,6 +141,16 @@ export interface RecurrenceOccurrence {
   end_at: string;
 }
 
+export interface PrecreationRecurrencePreview {
+  occurrences: RecurrenceOccurrence[];
+  total_count: number;
+  returned_count: number;
+  truncated: boolean;
+  timezone: string;
+  duration_minutes: number;
+  generated_events_unpublished: boolean;
+}
+
 export interface EventMedia {
   id: number;
   public_id: string;

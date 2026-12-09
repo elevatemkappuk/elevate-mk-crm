@@ -42,10 +42,10 @@
     } @else {
       <section class="series-preview" aria-labelledby="series-preview-heading">
         <h2 id="series-preview-heading" class="series-section__heading">Schedule preview</h2>
-        <p class="crm-help">Review the recurrence settings before creating the Event Series. No Events are created by this preview.</p>
+        <p class="crm-help">Review the Events that will be generated before creating the Event Series. The generated Events will remain unpublished.</p>
         <p class="series-preview__sentence">{{ scheduleSummarySentence() }}</p>
-        <dl class="series-preview__summary"><div><dt>First occurrence</dt><dd>{{ firstOccurrenceDisplay()?.date || 'Not set' }} · {{ firstOccurrenceDisplay()?.time || 'Not set' }}</dd></div><div><dt>Duration</dt><dd>{{ durationSummary() }}</dd></div><div><dt>Generation</dt><dd>{{ generationSummary() }}</dd></div></dl>
-        <div class="crm-banner crm-banner--info"><p>The complete occurrence list will be available from the Event Series details page after creation, using the backend recurrence preview.</p></div>
+        <dl class="series-preview__summary"><div><dt>Series</dt><dd>{{ form.controls.title.value }}</dd></div><div><dt>Occurrences</dt><dd>{{ preview()?.total_count || 0 }}</dd></div><div><dt>Duration</dt><dd>{{ durationSummary() }}</dd></div><div><dt>Timezone</dt><dd>{{ preview()?.timezone }}</dd></div></dl>
+        @if (preview(); as result) { <section class="occurrence-preview" aria-labelledby="occurrence-preview-heading"><h3 id="occurrence-preview-heading">Events to be generated</h3><div class="occurrence-preview__list"><table><caption class="visually-hidden">Preview of Events to be generated</caption><thead><tr><th scope="col">#</th><th scope="col">Starts</th><th scope="col">Ends</th></tr></thead><tbody>@for (occurrence of result.occurrences; track occurrence.occurrence_key; let index = $index) { <tr><td>{{ index + 1 }}</td><td>@if (occurrenceDisplay(occurrence.start_at); as start) { <span>{{ start.date }}</span><span>{{ start.time }}</span> }</td><td>@if (occurrenceDisplay(occurrence.end_at); as end) { <span>{{ end.date }}</span><span>{{ end.time }}</span> }</td></tr> }</tbody></table></div>@if (result.truncated) { <p class="crm-help">Showing the first {{ result.returned_count }} of {{ result.total_count }} Events.</p> }</section> }
       </section>
       <form id="event-series-editor" (ngSubmit)="submit()"></form>
     }
