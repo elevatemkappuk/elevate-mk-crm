@@ -36,6 +36,7 @@ export class EventSponsorshipSectionComponent {
   readonly mutation = signal<{ eventId: number; arrangementId: number; kind: 'exclusion' | 'suppression'; restore: boolean } | null>(null);
   readonly reason = signal('');
   readonly submissionError = signal<string | null>(null);
+  readonly conflict = signal(false);
   readonly busy = signal(false);
   readonly canManage = computed(() => this.access.hasCapability('EVENTS_READ') && !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'));
   private requestVersion = 0;
@@ -106,8 +107,9 @@ export class EventSponsorshipSectionComponent {
     return sponsor.sponsor_type === 'ORGANIZATION' ? 'Organisation' : 'Individual';
   }
   arrangementCount(): number { return this.rows().reduce((count, row) => count + row.arrangements.length, 0); }
-  openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.submissionError.set(null); this.mutation.set({ eventId, arrangementId, kind, restore }); }
-  closeMutation(): void { if (!this.busy()) { this.submissionError.set(null); this.mutation.set(null); } }
+  openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.submissionError.set(null); this.conflict.set(false); this.mutation.set({ eventId, arrangementId, kind, restore }); }
+  closeMutation(): void { if (!this.busy()) { this.submissionError.set(null); this.conflict.set(false); this.mutation.set(null); } }
+  reloadLatest(): void { if (this.busy()) return; this.submissionError.set(null); this.conflict.set(false); this.load(); }
   mutationTitle(): string { const item = this.mutation(); return item?.kind === 'exclusion' ? (item.restore ? 'Restore inherited recognition?' : 'Exclude inherited recognition?') : (item?.restore ? 'Restore recognition?' : 'Hide public recognition?'); }
   mutationMessage(): string {
     const item = this.mutation();
@@ -159,7 +161,10 @@ export class EventSponsorshipSectionComponent {
     if (!item || !arrangement || !reason || this.busy()) return;
     this.busy.set(true);
     this.submissionError.set(null);
-    const payload = { expected_revision: arrangement.revision, reason };
+    const expectedRevision = item.kind === 'suppression'
+      ? (arrangement.suppression_revision ?? arrangement.revision)
+      : (arrangement.exclusion_revision ?? arrangement.revision);
+    const payload = { expected_revision: expectedRevision, reason };
     try {
       const request = item.kind === 'exclusion'
         ? this.service.setEventRecognitionExclusion(item.eventId, item.arrangementId, payload, item.restore)
@@ -173,6 +178,7 @@ export class EventSponsorshipSectionComponent {
         error: (error: HttpErrorResponse) => {
           const parsed = parseApiValidationError(error);
           this.submissionError.set(parsed.message);
+          this.conflict.set(error.status === 409);
           const action = item.kind === 'suppression'
             ? (item.restore ? 'restore' : 'hide')
             : (item.restore ? 'reinstate' : 'exclude');

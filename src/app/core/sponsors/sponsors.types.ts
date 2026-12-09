@@ -188,7 +188,7 @@ export interface ArrangementPublicRecognitionResponse {
 export interface HistoricalSource { id: number; provenance: string; source_revision: number; }
 export interface ContextualRecognition {
   sponsor: Sponsor; sponsor_id: number;
-  arrangements: Array<{ id: number; scope: ArrangementScope; revision: number; publication_authorized: boolean; provenance: string; excluded: boolean; suppressed: boolean }>;
+  arrangements: Array<{ id: number; scope: ArrangementScope; revision: number; publication_authorized: boolean; provenance: string; excluded: boolean; suppressed: boolean; exclusion_revision: number | null; suppression_revision: number | null }>;
   recognition_authorized: boolean; suppressed: boolean;
 }
 export interface HistoricalRecognition {

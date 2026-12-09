@@ -32,6 +32,7 @@ export interface ConfirmationContextItem {
           @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
           <p [id]="messageId">{{ resolvedMessage() }}</p>
           @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
+          @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
@@ -64,6 +65,7 @@ export interface ConfirmationContextItem {
     .context-summary__item strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .reason-field { display: grid; gap: var(--crm-space-2); }
     .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
+    .confirmation-error-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
     textarea { min-height: 6rem; box-sizing: border-box; resize: vertical; }
     .crm-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .confirm-button--destructive { border-color: var(--crm-destructive); background: var(--crm-destructive); color: var(--crm-on-action); }
@@ -99,6 +101,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly showActionIcon = input(true);
   readonly busy = input(false);
   readonly error = input<string | null>(null);
+  readonly errorActionLabel = input<string | null>(null);
   readonly requireReason = input(false);
   readonly reason = input('');
   readonly confirmed = output<void>();
@@ -106,6 +109,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly discardRequested = output<void>();
   readonly continueEditing = output<void>();
   readonly reasonChanged = output<string>();
+  readonly errorAction = output<void>();
 
   constructor() {
     afterRenderEffect(() => {

@@ -74,8 +74,8 @@ describe('EventSponsorshipSectionComponent', () => {
       suppressed: false,
       recognition_authorized: true,
       arrangements: [
-        { id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false },
-        { id: 11, scope: 'EVENT_SERIES', revision: 2, publication_authorized: false, provenance: 'INHERITED', excluded: false, suppressed: false },
+        { id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null },
+        { id: 11, scope: 'EVENT_SERIES', revision: 2, publication_authorized: false, provenance: 'INHERITED', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null },
       ],
     }]));
     fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
@@ -106,7 +106,7 @@ describe('EventSponsorshipSectionComponent', () => {
   it('recovers the submitting state when request construction throws synchronously', () => {
     sponsors.eventSponsorships.mockReturnValue(of([{
       sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' }, suppressed: false, recognition_authorized: true,
-      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false }],
+      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null }],
     }]));
     sponsors.eventSponsorships.mockReturnValue(of([]));
     const service = sponsors as unknown as { setEventRecognitionSuppression: ReturnType<typeof vi.fn> };
@@ -116,7 +116,7 @@ describe('EventSponsorshipSectionComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.rows.set([{
       sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' } as any, suppressed: false, recognition_authorized: true,
-      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false }],
+      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null }],
     }]);
     fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 10, kind: 'suppression', restore: false });
     fixture.componentInstance.reason.set('Approved hiding reason');
@@ -137,7 +137,7 @@ describe('EventSponsorshipSectionComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.rows.set([{
       sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' } as any, suppressed: false, recognition_authorized: true,
-      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false }],
+      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false, exclusion_revision: null, suppression_revision: null }],
     }]);
     fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 10, kind: 'suppression', restore: false });
     fixture.componentInstance.reason.set('Approved hiding reason');
