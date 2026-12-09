@@ -12,6 +12,8 @@ const ICON = {
   archive: 'M3 7h18v13H3zM3 7l2-4h14l2 4M9 12h6',
   archiveRestore: 'M12 3v8m0 0-3-3m3 3 3-3M5 12v8h14v-8',
   check: 'm5 12 4 4L19 6',
+  circleStop: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9h6v6H9z',
+  circleX: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0-18Zm-3 6 6 6m0-6-6 6',
   eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   eyeOff: 'm3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18.4 18.4 0 0 1-3.2 3.7M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.2-.5',
   generic: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2',
@@ -72,8 +74,13 @@ function projectChanges(entry: SponsorActivityEvent): AuditTimelineChange[] {
     'SPONSOR_ARRANGEMENT_RENEWED',
   ].includes(operation)) return [];
   const hasStatusTransition = Boolean(entry.status_before || entry.status_after);
+  const lifecycleOperation = [
+    'SPONSOR_ARRANGEMENT_CONFIRMED', 'SPONSOR_ARRANGEMENT_TERMINATED',
+    'SPONSOR_ARRANGEMENT_CANCELLED', 'SPONSOR_ARCHIVED', 'SPONSOR_RESTORED',
+    'EVENT_ARCHIVED', 'EVENT_RESTORED',
+  ].includes(operation);
   const fields = (entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {}))
-    .filter(field => !(hasStatusTransition && ['status', 'is_archived'].includes(field)));
+    .filter(field => !((hasStatusTransition || lifecycleOperation) && ['status', 'is_archived', 'reason'].includes(field)));
   return fields.map(field => {
     const change = entry.changes?.[field];
     const hasFrom = change && Object.prototype.hasOwnProperty.call(change, 'from');
@@ -118,6 +125,8 @@ function safeOutcome(value?: string): string | null {
 
 function iconFor(action: string, statusAfter?: string | null): string {
   if (action.includes('RENEWED')) return ICON.refresh;
+  if (action.includes('TERMINATED')) return ICON.circleStop;
+  if (action.includes('CANCELLED')) return ICON.circleX;
   if (action.includes('PUBLIC_RECOGNITION_AUTHORIZED') || action.includes('HISTORICAL_RECOGNITION_PUBLISHED')) return ICON.check;
   if (action.includes('PUBLIC_RECOGNITION_WITHDRAWN') || action.includes('HISTORICAL_RECOGNITION_WITHDRAWN')) return ICON.eyeOff;
   if (action.includes('SUPPRESSION')) return statusAfter === 'VISIBLE' ? ICON.eye : ICON.eyeOff;

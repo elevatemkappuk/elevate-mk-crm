@@ -28,6 +28,14 @@ describe('sponsorActivityTimeline', () => {
     expect(result.reason).toBe('Sponsor requested archival');
   });
 
+  it('uses lifecycle icons and removes legacy lifecycle-only Updated rows', () => {
+    const terminated = { id: 53, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null, changes: { status: { changed: true }, reason: { changed: true } }, metadata: { operation: 'SPONSOR_ARRANGEMENT_TERMINATED', fields: ['status', 'reason'] } } as SponsorActivityEvent;
+    const cancelled = { ...terminated, id: 54, metadata: { operation: 'SPONSOR_ARRANGEMENT_CANCELLED', fields: ['status', 'reason'] } } as SponsorActivityEvent;
+    expect(sponsorActivityTimeline(terminated).icon_path).toContain('M12 3a9 9');
+    expect(sponsorActivityTimeline(cancelled).icon_path).toContain('m-3 6');
+    expect(sponsorActivityTimeline(terminated).changes).toEqual([]);
+  });
+
   it('retains unrelated changes while removing a duplicated lifecycle status field', () => {
     const event = {
       id: 52, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null,

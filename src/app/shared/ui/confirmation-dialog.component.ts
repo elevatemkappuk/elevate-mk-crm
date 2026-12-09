@@ -20,6 +20,8 @@ export interface ConfirmationCompactContext {
   readonly detail: string;
   readonly status: string;
   readonly statusTone: StatusBadgeTone;
+  readonly avatarUrl?: string | null;
+  readonly avatarInitials?: string;
   readonly accessibleDetail?: string;
   readonly metrics?: readonly { label: string; value: string }[];
 }
@@ -48,7 +50,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
           @if (resolvedIconPath(); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
           <h2 [id]="titleId">{{ resolvedTitle() }}</h2>
           <div class="dialog__content">
-            @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId"><div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span><small>{{ summary.detail }}</small>@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }@if (summary.metrics?.length) { <div class="context-summary__metrics">@for (metric of summary.metrics; track metric.label) { <div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></div> }</div> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
+            @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId">@if (summary.avatarUrl || summary.avatarInitials) { <span class="context-summary__avatar">@if (summary.avatarUrl) { <img [src]="summary.avatarUrl" [alt]="summary.primary" /> } @else { <span aria-hidden="true">{{ summary.avatarInitials }}</span> }</span> }<div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span>@if (summary.detail) { <small>{{ summary.detail }}</small> }@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }@if (summary.metrics?.length) { <div class="context-summary__metrics">@for (metric of summary.metrics; track metric.label) { <div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></div> }</div> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
             @else if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
             @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
             <p [id]="messageId">{{ resolvedMessage() }}</p>
@@ -92,6 +94,8 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .context-summary { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .context-summary--stacked { display: grid; gap: var(--crm-space-3); }
     .context-summary--compact { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-4); }
+    .context-summary__avatar { flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-weight: var(--crm-weight-semibold); }
+    .context-summary__avatar img { width: 100%; height: 100%; object-fit: contain; background: var(--crm-surface); }
     .context-summary__copy { min-width: 0; display: grid; gap: var(--crm-space-1); }
     .context-summary__copy strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-semibold); overflow-wrap: anywhere; }
     .context-summary__copy span { color: var(--crm-text-secondary); overflow-wrap: anywhere; }

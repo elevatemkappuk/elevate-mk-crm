@@ -40,7 +40,10 @@ export function arrangementActivityTimeline(entry: ArrangementActivityEvent): Au
 function activityChanges(entry: ArrangementActivityEvent): AuditTimelineEvent['changes'] {
   const persisted = entry.changes ?? {};
   const hasStatusTransition = Boolean(entry.status_before || entry.status_after);
-  const actual = Object.entries(persisted).filter(([field, change]) => field !== 'status' || !hasStatusTransition).filter(([, change]) => change && (change.from !== undefined || change.to !== undefined));
+  const operation = `${entry.action} ${entry.label}`.toUpperCase();
+  const lifecycleOperation = ['CONFIRMED', 'TERMINATED', 'CANCELLED'].some(value => operation.includes(value));
+  const omitLifecycleField = (field: string) => (hasStatusTransition || lifecycleOperation) && ['status', 'reason'].includes(field);
+  const actual = Object.entries(persisted).filter(([field]) => !omitLifecycleField(field)).filter(([, change]) => change && (change.from !== undefined || change.to !== undefined));
   if (actual.length) {
     return actual.map(([field, change]) => ({
       label: safeLabel(field),
@@ -48,7 +51,7 @@ function activityChanges(entry: ArrangementActivityEvent): AuditTimelineEvent['c
       ...(change.to !== undefined ? { to: displayChangeValue(field, change.to) } : {}),
     }));
   }
-  return entry.fields.filter(field => field !== 'status' || !hasStatusTransition).map(field => ({ label: safeLabel(field), to: 'Updated' }));
+  return entry.fields.filter(field => !omitLifecycleField(field)).map(field => ({ label: safeLabel(field), to: 'Updated' }));
 }
 
 function displayChangeValue(field: string, value: string | null | undefined): string {

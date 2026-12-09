@@ -24,6 +24,11 @@ describe('arrangementActivityTimeline', () => {
     expect(arrangementActivityTimeline(cancelled).icon_path).toContain('m-3 6');
   });
 
+  it('does not expose legacy lifecycle fields as generic Updated rows', () => {
+    const event = { id: 53, action: 'EVENT_UPDATED', label: 'Arrangement terminated', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: ['status', 'reason'] } as ArrangementActivityEvent;
+    expect(arrangementActivityTimeline(event).changes).toEqual([]);
+  });
+
   it('preserves arrangement context, reason, actor name and status transition', () => {
     const event = {
       id: 6, action: 'EVENT_UPDATED', label: 'Public recognition withdrawn', occurred_at: '2026-12-08T10:00:00Z',
