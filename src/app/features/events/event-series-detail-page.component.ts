@@ -44,6 +44,7 @@ export class EventSeriesDetailPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(StaffAccessService);
   readonly id = Number(this.route.snapshot.paramMap.get('id'));
+  arrangementReturnQueryParams(): Record<string, unknown> { return { event_series_id: this.id, return_context: 'event-series-sponsorships', return_series_id: this.id }; }
   readonly series = signal<EventSeries | null>(null);
   readonly preview = signal<RecurrenceOccurrence[]>([]);
   readonly generatedEvents = signal<EventRecord[]>([]);

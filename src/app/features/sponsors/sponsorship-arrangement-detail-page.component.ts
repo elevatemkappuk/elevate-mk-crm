@@ -24,6 +24,7 @@ import { CrmCurrencyInputComponent } from '../../shared/ui/crm-currency-input.co
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatGbp } from '../../shared/ui/crm-currency-format';
 import { arrangementActivityTimeline } from './arrangement-activity-presentation';
+import { arrangementReturnQueryParams, ArrangementReturnContext, readArrangementReturnContext } from './arrangement-navigation-context';
 
 type Action = 'confirm' | 'terminate' | 'cancel';
 
@@ -43,6 +44,7 @@ export class SponsorshipArrangementDetailPageComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   readonly id = Number(this.route.snapshot.paramMap.get('id'));
+  readonly returnContext: ArrangementReturnContext | null = readArrangementReturnContext(this.route.snapshot.queryParamMap);
   readonly item = signal<SponsorshipArrangement | null>(null);
   readonly contributions = signal<ArrangementChild[]>([]);
   readonly commitments = signal<ArrangementChild[]>([]);
@@ -115,6 +117,31 @@ export class SponsorshipArrangementDetailPageComponent {
       }
     });
   }
+
+  backLink(): string[] {
+    const context = this.returnContext;
+    if (context?.kind === 'event-sponsorships') return ['/events', String(context.eventId)];
+    if (context?.kind === 'event-series-sponsorships') return ['/event-series', String(context.seriesId)];
+    if (context?.kind === 'sponsor') return ['/sponsors', String(context.sponsorId)];
+    return ['/sponsorship-arrangements'];
+  }
+  backQueryParams(): Record<string, unknown> {
+    const context = this.returnContext;
+    if (context?.kind === 'event-sponsorships') {
+      return { tab: 'sponsorships', ...(context.parentSeriesId ? { return_context: 'event-series-occurrences', return_series_id: context.parentSeriesId } : {}) };
+    }
+    if (context?.kind === 'event-series-sponsorships') return { tab: 'sponsorships' };
+    if (context?.kind === 'sponsor') return { tab: 'arrangements' };
+    return {};
+  }
+  backLabel(): string {
+    const context = this.returnContext;
+    if (context?.kind === 'event-sponsorships') return 'Back to event sponsorships';
+    if (context?.kind === 'event-series-sponsorships') return 'Back to series sponsorships';
+    if (context?.kind === 'sponsor') return 'Back to sponsor';
+    return 'Back to arrangements';
+  }
+  returnQueryParams(): Record<string, unknown> { return arrangementReturnQueryParams(this.returnContext); }
 
   load(): void {
     if (!this.access.hasCapability('EVENTS_READ')) return;

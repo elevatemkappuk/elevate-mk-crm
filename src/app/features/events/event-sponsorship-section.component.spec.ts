@@ -8,6 +8,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { SponsorsService } from '../../core/sponsors/sponsors.service';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
+import { ActivatedRoute } from '@angular/router';
 
 describe('EventSponsorshipSectionComponent', () => {
   let fixture: ComponentFixture<EventSponsorshipSectionComponent>;
@@ -29,6 +30,7 @@ describe('EventSponsorshipSectionComponent', () => {
         { provide: SponsorsService, useValue: sponsors },
         { provide: AuthService, useValue: { currentUser: vi.fn(() => ({ staff_roles: ['CRM_MANAGER'] })) } },
         { provide: ToastService, useValue: toast },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
       ],
     }).compileComponents();
   });

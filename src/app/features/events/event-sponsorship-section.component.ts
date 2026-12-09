@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
 import { RouterLink } from '@angular/router';
@@ -25,6 +26,7 @@ export class EventSponsorshipSectionComponent {
   readonly eventId = input<number | null>(null);
   readonly eventSeriesId = input<number | null>(null);
   readonly eventUnpublished = input(false);
+  private readonly route = inject(ActivatedRoute);
   private readonly service = inject(SponsorsService);
   private readonly access = inject(StaffAccessService);
   private readonly auth = inject(AuthService);
@@ -110,6 +112,16 @@ export class EventSponsorshipSectionComponent {
     return sponsor.sponsor_type === 'ORGANIZATION' ? 'Organisation' : 'Individual';
   }
   arrangementCount(): number { return this.rows().reduce((count, row) => count + row.arrangements.length, 0); }
+  arrangementQueryParams(): Record<string, unknown> {
+    const eventId = this.eventId();
+    if (eventId) {
+      const parentContext = this.route.snapshot.queryParamMap.get('return_context');
+      const parentSeriesId = Number(this.route.snapshot.queryParamMap.get('return_series_id'));
+      return { event_id: eventId, return_context: 'event-sponsorships', return_event_id: eventId, ...(parentContext === 'event-series-occurrences' && Number.isInteger(parentSeriesId) && parentSeriesId > 0 ? { return_event_parent_context: parentContext, return_event_parent_series_id: parentSeriesId } : {}) };
+    }
+    const seriesId = this.eventSeriesId();
+    return seriesId ? { event_series_id: seriesId, return_context: 'event-series-sponsorships', return_series_id: seriesId } : {};
+  }
   openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.submissionError.set(null); this.conflict.set(false); this.mutation.set({ eventId, arrangementId, kind, restore }); }
   closeMutation(): void { if (!this.busy()) { this.submissionError.set(null); this.conflict.set(false); this.mutation.set(null); } }
   reloadLatest(): void { if (this.busy()) return; this.submissionError.set(null); this.conflict.set(false); this.load(); }

@@ -209,6 +209,14 @@ export class EventDetailPageComponent implements OnDestroy {
   backQueryParams(): Record<string, unknown> { return this.returnContext ? { tab: 'recurrence' } : {}; }
   backLabel(): string { return this.returnContext ? 'Back to occurrences' : 'Back to events'; }
   returnQueryParams(): Record<string, unknown> { return eventReturnQueryParams(this.returnContext); }
+  arrangementReturnQueryParams(): Record<string, unknown> {
+    return {
+      event_id: this.id,
+      return_context: 'event-sponsorships',
+      return_event_id: this.id,
+      ...(this.returnContext ? { return_event_parent_context: this.returnContext.kind, return_event_parent_series_id: this.returnContext.seriesId } : {}),
+    };
+  }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
     return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';

@@ -17,6 +17,7 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
 import { CrmCurrencyInputComponent } from '../../shared/ui/crm-currency-input.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { arrangementReturnQueryParams, ArrangementReturnContext, readArrangementCreationContext } from './arrangement-navigation-context';
 
 @Component({
   selector: 'app-sponsorship-arrangement-write-page',
@@ -34,6 +35,7 @@ export class SponsorshipArrangementWritePageComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   readonly id = Number(this.route.snapshot.paramMap.get('id')) || null;
+  readonly returnContext: ArrangementReturnContext | null = readArrangementCreationContext(this.route.snapshot.queryParamMap);
   readonly editing = this.id !== null;
   readonly loading = signal(this.editing);
   readonly saving = signal(false);
@@ -141,7 +143,22 @@ export class SponsorshipArrangementWritePageComponent {
     this.selectorLoading.update(state => ({ ...state, [kind]: loading }));
     this.selectorError.update(state => ({ ...state, [kind]: error }));
   }
-  close(): void { this.router.navigate(['/sponsorship-arrangements']); }
+  backLink(): string[] {
+    const context = this.returnContext;
+    if (context?.kind === 'event-sponsorships') return ['/events', String(context.eventId)];
+    if (context?.kind === 'event-series-sponsorships') return ['/event-series', String(context.seriesId)];
+    if (context?.kind === 'sponsor') return ['/sponsors', String(context.sponsorId)];
+    return ['/sponsorship-arrangements'];
+  }
+  backQueryParams(): Record<string, unknown> {
+    const context = this.returnContext;
+    if (context?.kind === 'event-sponsorships') return { tab: 'sponsorships', ...(context.parentSeriesId ? { return_context: 'event-series-occurrences', return_series_id: context.parentSeriesId } : {}) };
+    if (context?.kind === 'event-series-sponsorships') return { tab: 'sponsorships' };
+    if (context?.kind === 'sponsor') return { tab: 'arrangements' };
+    return {};
+  }
+  returnQueryParams(): Record<string, unknown> { return arrangementReturnQueryParams(this.returnContext); }
+  close(): void { void this.router.navigate(this.backLink(), { queryParams: this.backQueryParams() }); }
 
   load(): void {
     if (!this.id) return;
@@ -160,7 +177,7 @@ export class SponsorshipArrangementWritePageComponent {
     const payload = this.payload(); this.saving.set(true); this.error.set(null);
     const request = this.editing && this.id !== null ? this.service.updateArrangement(this.id, { ...payload, expected_revision: this.item()?.revision }) : this.service.createArrangement(payload);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: item => { this.saving.set(false); this.toast.success(this.editing ? 'Arrangement updated' : 'Arrangement created'); this.router.navigate(['/sponsorship-arrangements', item.id]); },
+      next: item => { this.saving.set(false); this.toast.success(this.editing ? 'Arrangement updated' : 'Arrangement created'); void this.router.navigate(['/sponsorship-arrangements', item.id], { queryParams: this.returnQueryParams() }); },
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
         const parsed = parseApiValidationError(error);
