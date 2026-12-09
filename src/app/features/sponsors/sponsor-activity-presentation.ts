@@ -1,6 +1,7 @@
 import { SponsorActivityEvent } from '../../core/sponsors/sponsors.types';
 import { AuditTimelineChange, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatAuditActor } from '../../shared/ui/audit-actor-presentation';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 
 const ICON = {
   add: 'M12 3v18M3 12h18',
@@ -64,8 +65,20 @@ function projectChanges(entry: SponsorActivityEvent): AuditTimelineChange[] {
   const fields = entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {});
   return fields.map(field => {
     const change = entry.changes?.[field];
-    return { label: safeLabel(field), from: typeof change?.from === 'string' ? change.from : undefined, to: typeof change?.to === 'string' ? change.to : 'Updated' };
+    const hasFrom = change && Object.prototype.hasOwnProperty.call(change, 'from');
+    const hasTo = change && Object.prototype.hasOwnProperty.call(change, 'to');
+    return {
+      label: safeLabel(field),
+      ...(hasFrom ? { from: displayChangeValue(field, change.from) } : {}),
+      ...(hasTo ? { to: displayChangeValue(field, change.to) } : { to: 'Updated' }),
+    };
   });
+}
+
+function displayChangeValue(field: string, value: string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return 'Not recorded';
+  if (field === 'agreed_amount' || field === 'received_amount' || field === 'estimated_value_gbp') return formatGbp(value);
+  return value;
 }
 
 function targetContextLabel(entry: SponsorActivityEvent): string {

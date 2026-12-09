@@ -84,4 +84,20 @@ describe('sponsorActivityTimeline', () => {
     const legacy = { ...event, changes: { agreed_amount: { changed: true } }, reason: null } as SponsorActivityEvent;
     expect(sponsorActivityTimeline(legacy).changes?.[0]).toEqual({ label: 'Agreed Amount', to: 'Updated' });
   });
+
+  it('formats only known monetary amendment fields, including explicit null values', () => {
+    const event = {
+      id: 10, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null,
+      changes: {
+        received_amount: { from: '0.00', to: '1250000.00' },
+        agreement_summary: { from: null, to: 'Agreed terms' },
+        unrelated_numeric_field: { from: '1234.5', to: '5678.9' },
+      },
+      metadata: { operation: 'SPONSOR_ARRANGEMENT_AMENDED' },
+    } as SponsorActivityEvent;
+    const changes = sponsorActivityTimeline(event).changes;
+    expect(changes).toContainEqual({ label: 'Received Amount', from: formatGbp('0.00'), to: formatGbp('1250000.00') });
+    expect(changes).toContainEqual({ label: 'Agreement Summary', from: 'Not recorded', to: 'Agreed terms' });
+    expect(changes).toContainEqual({ label: 'Unrelated Numeric Field', from: '1234.5', to: '5678.9' });
+  });
 });
