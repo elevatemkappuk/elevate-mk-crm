@@ -16,6 +16,14 @@ describe('arrangementActivityTimeline', () => {
     expect(arrangementActivityTimeline(event).tone).toBe('danger');
   });
 
+  it('uses lifecycle-specific icons and persisted status changes', () => {
+    const terminated = { id: 51, action: 'EVENT_UPDATED', label: 'Arrangement terminated', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [], changes: { status: { from: 'CONFIRMED', to: 'TERMINATED' } }, status_before: 'CONFIRMED', status_after: 'TERMINATED', reason: 'Agreement ended early' } as ArrangementActivityEvent;
+    const cancelled = { ...terminated, id: 52, label: 'Arrangement cancelled', status_after: 'CANCELLED', changes: { status: { from: 'DRAFT', to: 'CANCELLED' } } } as ArrangementActivityEvent;
+    expect(arrangementActivityTimeline(terminated).icon_path).toContain('M12 3a9 9');
+    expect(arrangementActivityTimeline(terminated).changes).toEqual([{ label: 'Status', from: 'CONFIRMED', to: 'TERMINATED' }]);
+    expect(arrangementActivityTimeline(cancelled).icon_path).toContain('m-3 6');
+  });
+
   it('preserves arrangement context, reason, actor name and status transition', () => {
     const event = {
       id: 6, action: 'EVENT_UPDATED', label: 'Public recognition withdrawn', occurred_at: '2026-12-08T10:00:00Z',

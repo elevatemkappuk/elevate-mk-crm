@@ -103,7 +103,7 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     const component = fixture.componentInstance;
     component.item.set({
       ...arrangement,
-      sponsor: { display_name: 'Example Sponsor', is_archived: false },
+      sponsor: { display_name: 'Example Sponsor', is_archived: false } as SponsorshipArrangement['sponsor'],
       contribution_type: 'FINANCIAL',
       is_private_projection: true,
       start_date: '2026-12-09',
@@ -130,7 +130,7 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
 
   it('does not expose termination financial values in a restricted projection', () => {
     const component = fixture.componentInstance;
-    component.item.set({ ...arrangement, contribution_type: 'FINANCIAL', is_private_projection: false, agreed_amount: null, received_amount: null, outstanding_amount: null });
+    component.item.set({ ...arrangement, contribution_type: 'FINANCIAL', is_private_projection: false, agreed_amount: null, received_amount: null, outstanding_amount: null } as unknown as SponsorshipArrangement);
     component.openAction('terminate');
 
     expect(component.terminationCompactContext()?.metrics).toEqual([

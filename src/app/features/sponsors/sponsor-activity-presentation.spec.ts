@@ -19,6 +19,15 @@ describe('sponsorActivityTimeline', () => {
     expect(sponsorActivityTimeline(event).title).toBe('Sponsor updated');
   });
 
+  it('uses archive lifecycle icons and does not render generic change rows', () => {
+    const archived = { id: 51, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null, changes: {}, metadata: { operation: 'EVENT_ARCHIVED', fields: ['is_archived'] }, reason: 'Sponsor requested archival', status_before: 'ACTIVE', status_after: 'ARCHIVED' } as SponsorActivityEvent;
+    const result = sponsorActivityTimeline(archived);
+    expect(result.title).toBe('Sponsor archived');
+    expect(result.icon_path).toContain('M3 7h18');
+    expect(result.changes).toEqual([]);
+    expect(result.reason).toBe('Sponsor requested archival');
+  });
+
   it('keeps recorded reason, target context and status transitions', () => {
     const event = {
       id: 6, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z',

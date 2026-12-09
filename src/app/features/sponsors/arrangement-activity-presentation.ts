@@ -7,6 +7,8 @@ const ICONS = {
   add: 'M12 3v18M3 12h18',
   edit: 'm14 6 4 4-8 8H6v-4l8-8Zm0 0 2-2 4 4-2 2',
   remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3',
+  circleStop: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9h6v6H9z',
+  circleX: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3 6 6 6m0-6-6 6',
   document: 'M6 3h9l3 3v15H6zM9 12h6M9 16h6',
   check: 'm5 12 4 4L19 6',
   eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -69,7 +71,9 @@ function iconFor(value: string, statusAfter?: string | null): string {
   if (normalized.includes('SUPPRESSION') || normalized.includes('HIDING')) return statusAfter === 'VISIBLE' ? ICONS.eye : ICONS.eyeOff;
   if (normalized.includes('EXCLUSION')) return statusAfter === 'INCLUDED' ? ICONS.eye : ICONS.remove;
   if (normalized.includes('DOCUMENT')) return ICONS.document;
-  if (normalized.includes('REMOVED') || normalized.includes('CANCELLED') || normalized.includes('TERMINATED')) return ICONS.remove;
+  if (normalized.includes('TERMINATED')) return ICONS.circleStop;
+  if (normalized.includes('CANCELLED')) return ICONS.circleX;
+  if (normalized.includes('REMOVED')) return ICONS.remove;
   if (normalized.includes('CREATED') || normalized.includes('ADDED')) return ICONS.add;
   if (normalized.includes('UPDATED') || normalized.includes('AMENDED') || normalized.includes('RENEWED')) return ICONS.edit;
   return ICONS.generic;

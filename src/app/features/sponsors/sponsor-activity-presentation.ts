@@ -9,6 +9,8 @@ const ICON = {
   branding: 'M4 5h16v14H4zM7 15l3-3 2 2 2-2 3 3M8 9h.01',
   remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3',
   lifecycle: 'M12 3 5 6v5c0 4.6 2.9 8.4 7 10 4.1-1.6 7-5.4 7-10V6l-7-3Z',
+  archive: 'M3 7h18v13H3zM3 7l2-4h14l2 4M9 12h6',
+  archiveRestore: 'M12 3v8m0 0-3-3m3 3 3-3M5 12v8h14v-8',
   check: 'm5 12 4 4L19 6',
   eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   eyeOff: 'm3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18.4 18.4 0 0 1-3.2 3.7M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.2-.5',
@@ -19,6 +21,7 @@ const ICON = {
 const LABELS: Record<string, string> = {
   SPONSOR_CREATED: 'Sponsor created', EVENT_CREATED: 'Sponsor created', EVENT_UPDATED: 'Sponsor updated', SPONSOR_UPDATED: 'Sponsor updated',
   SPONSOR_ARCHIVED: 'Sponsor archived', SPONSOR_RESTORED: 'Sponsor restored',
+  EVENT_ARCHIVED: 'Sponsor archived', EVENT_RESTORED: 'Sponsor restored',
   SPONSOR_BRANDING_UPLOADED: 'Logo uploaded', SPONSOR_BRANDING_REPLACED: 'Logo replaced',
   SPONSOR_BRANDING_METADATA_UPDATED: 'Logo details updated', SPONSOR_BRANDING_REMOVED: 'Logo removed',
   SPONSOR_ARRANGEMENT_CREATED: 'Arrangement created', SPONSOR_ARRANGEMENT_DRAFT_UPDATED: 'Draft arrangement updated',
@@ -64,7 +67,12 @@ export function sponsorActivityTimeline(entry: SponsorActivityEvent): AuditTimel
 }
 
 function projectChanges(entry: SponsorActivityEvent): AuditTimelineChange[] {
-  if ((entry.metadata?.operation || entry.action) === 'SPONSOR_ARRANGEMENT_RENEWED') return [];
+  const operation = entry.metadata?.operation || entry.action;
+  if ([
+    'SPONSOR_ARRANGEMENT_CONFIRMED', 'SPONSOR_ARRANGEMENT_TERMINATED',
+    'SPONSOR_ARRANGEMENT_CANCELLED', 'SPONSOR_ARRANGEMENT_RENEWED',
+    'SPONSOR_ARCHIVED', 'SPONSOR_RESTORED', 'EVENT_ARCHIVED', 'EVENT_RESTORED',
+  ].includes(operation)) return [];
   const fields = entry.metadata?.fields?.length ? entry.metadata.fields : Object.keys(entry.changes || {});
   return fields.map(field => {
     const change = entry.changes?.[field];
@@ -117,7 +125,8 @@ function iconFor(action: string, statusAfter?: string | null): string {
   if (action.includes('CONFIRMED')) return ICON.check;
   if (action.includes('CORRECTED')) return ICON.edit;
   if (action.includes('BRANDING')) return action.includes('REMOVED') ? ICON.remove : ICON.branding;
-  if (action.includes('ARCHIVED') || action.includes('RESTORED')) return ICON.lifecycle;
+  if (action.includes('ARCHIVED')) return ICON.archive;
+  if (action.includes('RESTORED')) return ICON.archiveRestore;
   if (action.includes('CREATED')) return ICON.add;
   if (action.includes('UPDATED')) return ICON.edit;
   return ICON.generic;
