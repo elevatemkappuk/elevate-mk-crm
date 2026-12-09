@@ -67,6 +67,7 @@ export interface EventRecord {
   tag_names: string[];
   created_at?: string;
   updated_at?: string;
+  deletion_eligible?: boolean;
 }
 
 export interface EventWriteRequest {

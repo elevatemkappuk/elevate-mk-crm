@@ -30,10 +30,29 @@ export class EventCompletionSectionComponent {
   readonly error = signal<string | null>(null);
   readonly justification = signal('');
   readonly actualEndAt = signal('');
-  readonly canComplete = computed(() => this.access.hasCapability('EVENTS_EDIT') && this.event().status === 'SCHEDULED' && !this.event().is_archived && !!this.event().end_at && new Date(this.event().end_at!).getTime() <= Date.now());
+  readonly canComplete = computed(() => {
+    const event = this.event();
+    if (!this.access.hasCapability('EVENTS_EDIT') || event.status !== 'SCHEDULED' || event.is_archived) return false;
+    return new Date(event.end_at ?? event.start_at).getTime() <= Date.now();
+  });
+  readonly requiresActualEndAt = computed(() => !this.event().end_at);
 
   constructor() { effect(() => { this.event(); if (this.event().status !== 'SCHEDULED') this.open.set(false); }); }
   openDialog(): void { if (!this.canComplete()) return; this.error.set(null); this.justification.set(''); this.actualEndAt.set(''); this.open.set(true); }
   closeDialog(): void { if (!this.busy()) this.open.set(false); }
-  confirm(): void { const reason = this.justification().trim(); if (!reason || !this.canComplete() || this.busy()) return; this.busy.set(true); this.error.set(null); this.service.complete(this.event().id, { confirm_completion: true, justification: reason, actual_end_at: this.actualEndAt() ? new Date(this.actualEndAt()).toISOString() : null }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: item => { this.busy.set(false); this.open.set(false); this.toast.success('Event completed', 'Historical Sponsor recognition was captured from the authoritative Event record.'); this.changed.emit(item); }, error: (error: HttpErrorResponse) => { this.busy.set(false); this.error.set(parseApiValidationError(error).summary ?? 'The Event could not be completed.'); } }); }
+  confirm(): void {
+    const reason = this.justification().trim();
+    const actualEndAt = this.actualEndAt();
+    if (!reason || (this.requiresActualEndAt() && !actualEndAt) || !this.canComplete() || this.busy()) return;
+    if (actualEndAt) {
+      const parsed = new Date(actualEndAt);
+      const start = new Date(this.event().start_at);
+      if (Number.isNaN(parsed.getTime()) || parsed <= start || parsed > new Date()) {
+        this.error.set('Enter an actual end time after the Event start and no later than now.');
+        return;
+      }
+    }
+    this.busy.set(true); this.error.set(null);
+    this.service.complete(this.event().id, { confirm_completion: true, justification: reason, actual_end_at: actualEndAt ? new Date(actualEndAt).toISOString() : null }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: item => { this.busy.set(false); this.open.set(false); this.toast.success('Event completed', 'Historical Sponsor recognition was captured from the authoritative Event record.'); this.changed.emit(item); }, error: (error: HttpErrorResponse) => { this.busy.set(false); this.error.set(parseApiValidationError(error).summary ?? 'The Event could not be completed.'); } });
+  }
 }

@@ -36,9 +36,12 @@ export interface ConfirmationContextItem {
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
+          @if (dateTimeLabel(); as label) {
+            <div class="reason-field"><label class="crm-label" [for]="dateTimeId">{{ label }} @if (dateTimeRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><input class="crm-control" [id]="dateTimeId" type="datetime-local" [value]="dateTimeValue()" [required]="dateTimeRequired()" [disabled]="busy()" (input)="dateTimeChanged.emit($any($event.target).value)" /><small class="field-help">{{ dateTimeHelp() }}</small></div>
+          }
           <div class="crm-actions crm-actions--end">
             <button type="button" class="button-secondary crm-button crm-button--neutral" [disabled]="busy()" (click)="cancelButtonClick()">{{ resolvedCancelLabel() }}</button>
-            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim())" (click)="confirmButtonClick()">
+            <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim()) || (dateTimeRequired() && !dateTimeValue())" (click)="confirmButtonClick()">
               @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span aria-live="polite">{{ busy() ? busyLabel() : resolvedConfirmLabel() }}</span>
             </button>
           </div>
@@ -64,6 +67,7 @@ export interface ConfirmationContextItem {
     .context-summary__item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
     .context-summary__item strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .reason-field { display: grid; gap: var(--crm-space-2); }
+    .field-help { color: var(--crm-text-muted); line-height: var(--crm-leading); }
     .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
     .confirmation-error-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
     textarea { min-height: 6rem; box-sizing: border-box; resize: vertical; }
@@ -83,6 +87,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly messageId = `${this.titleId}-message`;
   readonly errorId = `${this.titleId}-error`;
   readonly reasonId = `${this.titleId}-reason`;
+  readonly dateTimeId = `${this.titleId}-date-time`;
   readonly contextId = `${this.titleId}-context`;
   readonly open = input(false);
   readonly preset = input<'standard' | 'unsaved-changes'>('standard');
@@ -104,11 +109,16 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly errorActionLabel = input<string | null>(null);
   readonly requireReason = input(false);
   readonly reason = input('');
+  readonly dateTimeValue = input('');
+  readonly dateTimeLabel = input<string | null>(null);
+  readonly dateTimeHelp = input('');
+  readonly dateTimeRequired = input(false);
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
   readonly discardRequested = output<void>();
   readonly continueEditing = output<void>();
   readonly reasonChanged = output<string>();
+  readonly dateTimeChanged = output<string>();
   readonly errorAction = output<void>();
 
   constructor() {
@@ -149,7 +159,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
     if (event.key !== 'Tab') return;
     const element = this.activeDialog;
     if (!element) return;
-    const focusables = Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled)'));
+    const focusables = Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), input:not(:disabled)'));
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
     const current = this.document.activeElement;
@@ -190,7 +200,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   }
 
   confirmButtonClick(): void {
-    if (this.busy() || (this.requireReason() && !this.reason().trim())) return;
+    if (this.busy() || (this.requireReason() && !this.reason().trim()) || (this.dateTimeRequired() && !this.dateTimeValue())) return;
     if (this.preset() === 'unsaved-changes') this.continueEditing.emit();
     else this.confirmed.emit();
   }

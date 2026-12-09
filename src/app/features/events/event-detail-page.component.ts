@@ -113,7 +113,12 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly canArchive = () => this.access.hasCapability('EVENTS_ARCHIVE') && !this.event()?.is_archived;
   readonly canRestore = () => this.access.hasCapability('EVENTS_RESTORE') && !!this.event()?.is_archived;
   readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
-  readonly canComplete = () => this.access.hasCapability('EVENTS_EDIT') && this.event()?.status === 'SCHEDULED' && !this.event()?.is_archived && !!this.event()?.end_at && new Date(this.event()!.end_at!).getTime() <= Date.now();
+  readonly canComplete = () => {
+    const current = this.event();
+    if (!current || !this.access.hasCapability('EVENTS_EDIT') || current.status !== 'SCHEDULED' || current.is_archived) return false;
+    const eligibilityTime = current.end_at ?? current.start_at;
+    return new Date(eligibilityTime).getTime() <= Date.now();
+  };
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
   readonly canReschedule = () => !!this.event() && this.event()!.status === 'POSTPONED' && this.access.hasCapability('EVENTS_EDIT') && this.access.hasCapability('EVENTS_CANCEL') && !this.event()!.is_archived;
   readonly hasAvailableActions = () => {
@@ -539,7 +544,7 @@ export class EventDetailPageComponent implements OnDestroy {
   private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
   private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
   private toDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
-  private isDeletableDraft(item: EventRecord | null): boolean { return !!item && !item.is_archived && item.status === 'SCHEDULED' && item.publication_status === 'UNPUBLISHED' && !item.first_published_at; }
+  private isDeletableDraft(item: EventRecord | null): boolean { return !!item && item.deletion_eligible === true; }
   private idempotencyKey(): string { return globalThis.crypto?.randomUUID?.() ?? `crm-${this.id}-${Date.now()}`; }
   private toIso(value: string): string | null {
     const date = new Date(value);

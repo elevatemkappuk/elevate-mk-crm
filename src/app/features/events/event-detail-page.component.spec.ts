@@ -90,6 +90,28 @@ describe('EventDetailPageComponent', () => {
     expect(page.hasAvailableActions()).toBe(false);
   });
 
+  it('exposes completion for an ended Event without an end time', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, start_at: '2020-01-01T10:00:00Z', end_at: null } as EventRecord);
+
+    expect(page.canComplete()).toBe(true);
+    expect(page.hasAvailableActions()).toBe(true);
+  });
+
+  it('does not expose completion before an Event with no end time has started', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, start_at: '2099-01-01T10:00:00Z', end_at: null } as EventRecord);
+
+    expect(page.canComplete()).toBe(false);
+  });
+
+  it('does not infer draft deletion eligibility without the authoritative API flag', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED', first_published_at: null } as EventRecord);
+
+    expect(page.canDelete()).toBe(false);
+  });
+
   it('opens the media workspace when directly navigated with the media tab query parameter', () => {
     routeTab = 'media';
     const directNavigation = TestBed.createComponent(EventDetailPageComponent);
