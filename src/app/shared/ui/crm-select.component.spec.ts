@@ -24,4 +24,11 @@ describe('CrmSelectComponent', () => {
     expect(fixture.nativeElement.querySelector('.crm-select__chevron')).not.toBeNull();
     expect(selected).toBe('PRIVATE');
   });
+
+  it('applies an initial value after options are rendered', () => {
+    fixture.componentRef.setInput('value', 'PRIVATE');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement.querySelector('select') as HTMLSelectElement).value).toBe('PRIVATE');
+  });
 });

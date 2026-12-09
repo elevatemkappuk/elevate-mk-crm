@@ -1,12 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventSeriesWriteRequest, EventTag, LocationSource } from '../../core/events/events.types';
+import { EventCategory, EventSeries, EventSeriesWriteRequest, EventTag, LocationSource } from '../../core/events/events.types';
+import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
+import { CrmSelectComponent, CrmSelectOption } from '../../shared/ui/crm-select.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -19,7 +21,7 @@ import { formatSeriesDateTime, formatSeriesDuration, formatSeriesRecurrence, Ser
 
 @Component({
   selector: 'app-event-series-write-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, CrmSectionCardComponent, EventLocationEditorComponent, EventClassificationEditorComponent, VenueWriteDrawerComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, CrmSectionCardComponent, CrmDatePickerComponent, CrmSelectComponent, EventLocationEditorComponent, EventClassificationEditorComponent, VenueWriteDrawerComponent],
   templateUrl: './event-series-write-page.component.html',
   styleUrl: './event-series-write-page.component.css',
 })
@@ -30,6 +32,12 @@ export class EventSeriesWritePageComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(StaffAccessService);
+  readonly drawer = input(false);
+  readonly saved = output<EventSeries>();
+  readonly cancelled = output<void>();
+  readonly step = signal<1 | 2>(1);
+  readonly previewReady = signal(false);
+  readonly previewError = signal<string | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   readonly venues = signal<EventLocationOption[]>([]);
@@ -41,13 +49,15 @@ export class EventSeriesWritePageComponent {
     title: ['', [Validators.required, Validators.maxLength(255)]],
     short_description: ['', Validators.maxLength(500)],
     description_html: [''],
-    first_start_at: ['', Validators.required],
+    first_start_date: ['', Validators.required],
+    first_start_time: ['', Validators.required],
     default_duration_minutes: [60, [Validators.required, Validators.min(1), Validators.max(1440)]],
     timezone: ['Europe/London', Validators.required],
     frequency: ['WEEKLY' as 'WEEKLY' | 'MONTHLY' | 'ANNUALLY', Validators.required],
     interval: [1, [Validators.required, Validators.min(1), Validators.max(52)]],
     generation_mode: ['FINITE' as 'FINITE' | 'ROLLING', Validators.required],
-    generation_until: [''],
+    generation_until_date: [''],
+    generation_until_time: ['23:59'],
     rolling_horizon_days: [180, [Validators.required, Validators.min(1), Validators.max(1095)]],
     format: ['IN_PERSON' as 'IN_PERSON' | 'ONLINE', Validators.required],
     location_source: ['REUSABLE_VENUE' as LocationSource | null],
@@ -68,12 +78,46 @@ export class EventSeriesWritePageComponent {
   readonly canManageCategory = () => this.access.hasCapability('EVENTS_CATEGORY_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canManageTag = () => this.access.hasCapability('EVENTS_TAG_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
-  frequencyUnit(): string { return this.form.controls.frequency.value === 'MONTHLY' ? 'month' : this.form.controls.frequency.value === 'ANNUALLY' ? 'year' : 'week'; }
-  firstOccurrenceDisplay(): SeriesDateTimeDisplay | null { return formatSeriesDateTime(this.form.controls.first_start_at.value, this.form.controls.timezone.value); }
-  generationUntilDisplay(): SeriesDateTimeDisplay | null { return formatSeriesDateTime(this.form.controls.generation_until.value, this.form.controls.timezone.value); }
+  readonly frequencyOptions: readonly CrmSelectOption[] = [{ value: 'WEEKLY', label: 'week' }, { value: 'MONTHLY', label: 'month' }, { value: 'ANNUALLY', label: 'year' }];
+  readonly timezoneOptions = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Europe/London', 'Europe/Dublin', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Asia/Dubai', 'Asia/Kolkata', 'Australia/Sydney'];
+  frequencyValue(): string { return this.form.controls.frequency.value || 'WEEKLY'; }
+  frequencyUnit(): string { const unit = this.form.controls.frequency.value === 'MONTHLY' ? 'month' : this.form.controls.frequency.value === 'ANNUALLY' ? 'year' : 'week'; return this.form.controls.interval.value === 1 ? unit : `${unit}s`; }
+  firstStartValue(): string { return this.combineDateTime(this.form.controls.first_start_date.value, this.form.controls.first_start_time.value); }
+  generationUntilValue(): string { return this.combineDateTime(this.form.controls.generation_until_date.value, this.form.controls.generation_until_time.value); }
+  firstOccurrenceDisplay(): SeriesDateTimeDisplay | null { return formatSeriesDateTime(this.firstStartValue(), this.form.controls.timezone.value); }
+  generationUntilDisplay(): SeriesDateTimeDisplay | null { return formatSeriesDateTime(this.generationUntilValue(), this.form.controls.timezone.value); }
   recurrenceSummary(): string { return formatSeriesRecurrence(this.form.controls.interval.value, this.form.controls.frequency.value); }
   durationSummary(): string { return formatSeriesDuration(this.form.controls.default_duration_minutes.value); }
   generationSummary(): string { return this.form.controls.generation_mode.value === 'FINITE' ? (this.generationUntilDisplay() ? 'Finite schedule' : 'Choose an end date') : `${this.form.controls.rolling_horizon_days.value || 0} days ahead`; }
+  scheduleSummarySentence(): string {
+    const repeat = `Repeats every ${this.frequencyUnit()}`;
+    if (this.form.controls.generation_mode.value === 'FINITE' && this.form.controls.generation_until_date.value) {
+      const [year, month, day] = this.form.controls.generation_until_date.value.split('-').map(Number);
+      const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day)));
+      return `${repeat} until ${date}.`;
+    }
+    return `${repeat} with an ongoing ${this.form.controls.rolling_horizon_days.value || 0}-day window.`;
+  }
+  setFrequency(value: string): void { this.form.controls.frequency.setValue(value as 'WEEKLY' | 'MONTHLY' | 'ANNUALLY'); this.invalidatePreview(); }
+  setTimezone(value: string): void { this.form.controls.timezone.setValue(value); this.invalidatePreview(); }
+  setGenerationMode(value: 'FINITE' | 'ROLLING'): void { this.form.controls.generation_mode.setValue(value); this.invalidatePreview(); }
+  previewSchedule(): void {
+    this.previewError.set(null);
+    this.form.markAllAsTouched();
+    const raw = this.form.getRawValue();
+    if (!this.canManage() || this.form.invalid || (raw.generation_mode === 'FINITE' && !this.generationUntilValue())) {
+      if (raw.generation_mode === 'FINITE' && !this.generationUntilValue()) this.previewError.set('Choose an end date before previewing the schedule.');
+      return;
+    }
+    if (raw.generation_mode === 'FINITE' && this.generationUntilValue() < this.firstStartValue()) {
+      this.previewError.set('The generation end must not be before the first occurrence.');
+      return;
+    }
+    this.previewReady.set(true);
+    this.step.set(2);
+  }
+  backToSchedule(): void { if (!this.saving()) this.step.set(1); }
+  invalidatePreview(): void { if (this.step() === 2) { this.previewReady.set(false); this.step.set(1); } }
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
     let details = null;
@@ -105,13 +149,14 @@ export class EventSeriesWritePageComponent {
   }
 
   submit(): void {
+    if (this.drawer() && (this.step() !== 2 || !this.previewReady())) return;
     const raw = this.form.getRawValue();
     if (!this.canManage() || this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
       return;
     }
-    if (raw.generation_mode === 'FINITE' && !raw.generation_until) {
-      this.form.controls.generation_until.markAsTouched();
+    if (raw.generation_mode === 'FINITE' && !this.generationUntilValue()) {
+      this.form.controls.generation_until_date.markAsTouched();
       this.error.set('Finite series need a generation end date.');
       return;
     }
@@ -129,36 +174,57 @@ export class EventSeriesWritePageComponent {
       tags: raw.tags,
       venue: null,
       venue_space: null,
-      format: raw.format,
+      format: this.drawer() ? 'IN_PERSON' : raw.format,
       online_platform: '',
       online_join_url: '',
       online_access_instructions: '',
       visibility: raw.visibility,
       timezone: raw.timezone.trim(),
-      first_start_at: this.toIso(raw.first_start_at),
+      first_start_at: this.toIso(this.firstStartValue(), raw.timezone),
       default_duration_minutes: raw.default_duration_minutes,
       recurrence_rule: JSON.stringify({ frequency: raw.frequency, interval: raw.interval }),
       generation_mode: raw.generation_mode,
-      generation_until: raw.generation_mode === 'FINITE' ? this.toIso(raw.generation_until) : null,
+      generation_until: raw.generation_mode === 'FINITE' ? this.toIso(this.generationUntilValue(), raw.timezone) : null,
       rolling_horizon_days: raw.rolling_horizon_days,
     };
-    const location = locationWriteFields(this.locationEditorValue(), this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_MANAGE'));
-    request.format = location.format;
-    request.location_source = location.location_source;
-    if (location.location_details !== undefined) request.location_details = location.location_details;
-    request.venue = location.venue;
-    request.venue_space = location.venue_space;
-    request.online_platform = this.canOnlineAccess() ? location.online_platform : '';
-    request.online_join_url = this.canOnlineAccess() ? location.online_join_url : '';
-    request.online_access_instructions = this.canOnlineAccess() ? location.online_access_instructions : '';
+    if (!this.drawer()) {
+      const location = locationWriteFields(this.locationEditorValue(), this.access.hasCapability('EVENTS_LOCATION_RESTRICTED_MANAGE'));
+      request.format = location.format;
+      request.location_source = location.location_source;
+      if (location.location_details !== undefined) request.location_details = location.location_details;
+      request.venue = location.venue;
+      request.venue_space = location.venue_space;
+      request.online_platform = this.canOnlineAccess() ? location.online_platform : '';
+      request.online_join_url = this.canOnlineAccess() ? location.online_join_url : '';
+      request.online_access_instructions = this.canOnlineAccess() ? location.online_access_instructions : '';
+    }
     this.service.createSeries(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: series => { this.saving.set(false); this.toast.success('Event Series created', 'Preview the schedule before applying occurrences.'); void this.router.navigate(['/event-series', series.id]); },
+      next: series => { this.saving.set(false); this.toast.success('Event Series created', 'Preview the schedule before applying occurrences.'); if (this.drawer()) this.saved.emit(series); else void this.router.navigate(['/event-series', series.id]); },
       error: () => { this.saving.set(false); this.error.set(null); this.toast.error('Event Series could not be saved', 'Check the recurrence boundary and your permissions, then try again.'); },
     });
   }
 
-  private toIso(value: string): string {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toISOString();
+  hasUnsavedChanges(): boolean { return this.form.dirty; }
+  cancel(): void { if (!this.saving()) this.cancelled.emit(); }
+
+  private toIso(value: string, timezone: string): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+    if (!match || !timezone) return value;
+    const wallTime = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]));
+    let candidate = wallTime;
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map(part => [part.type, part.value]));
+      const represented = Date.UTC(Number(parts['year']), Number(parts['month']) - 1, Number(parts['day']), Number(parts['hour']), Number(parts['minute']), Number(parts['second']));
+      const next = wallTime - (represented - candidate);
+      if (next === candidate) return new Date(next).toISOString();
+      candidate = next;
+    }
+    return new Date(candidate).toISOString();
   }
+
+  private combineDateTime(date: string, time: string): string { return date && time ? `${date}T${time}` : ''; }
 }

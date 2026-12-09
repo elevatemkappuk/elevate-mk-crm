@@ -1,0 +1,8 @@
+<app-crm-drawer title="Create Event Series" description="Define the recurring schedule, then preview it before generating events." [busy]="writer()?.saving() ?? false" [dirty]="writer()?.hasUnsavedChanges() ?? false" (closed)="closed.emit()">
+  <app-event-series-write-page [drawer]="true" (cancelled)="requestClose()" (saved)="saved.emit($event)" />
+  <div drawerFooter class="crm-actions">
+    @if (writer()?.step() === 2) { <button class="crm-form-button crm-form-button--secondary" type="button" (click)="writer()?.backToSchedule()" [disabled]="writer()?.saving()">Back</button> }
+    <button class="crm-form-button crm-form-button--secondary" type="button" (click)="requestClose()" [disabled]="writer()?.saving()">Cancel</button>
+    @if (writer()?.step() === 1) { <button class="crm-form-button crm-form-button--primary" type="button" (click)="writer()?.previewSchedule()" [disabled]="writer()?.saving() || writer()?.form?.invalid || writer()?.form?.pending || !writer()?.canManage()">Preview schedule</button> } @else { <button class="crm-form-button crm-form-button--primary" type="submit" form="event-series-editor" [disabled]="writer()?.saving() || !writer()?.canManage()" [attr.aria-busy]="writer()?.saving()">{{ writer()?.saving() ? 'Creating...' : 'Create series' }}</button> }
+  </div>
+</app-crm-drawer>

@@ -5,7 +5,7 @@
       <p class="crm-page-heading__description">Create and manage recurring events.</p>
     </div>
     <div class="crm-actions">
-      @if (canManage()) { <a class="crm-button crm-button--primary" routerLink="/event-series/new"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Create series</a> }
+      @if (canManage()) { <button class="crm-button crm-button--primary" type="button" (click)="openCreate()"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>Create series</button> }
     </div>
   </header>
 
@@ -64,3 +64,4 @@
     <div drawerFooter class="filter-drawer-actions"><button class="crm-button crm-button--quiet" type="button" (click)="clearClassificationFilters()">Clear classifications</button><button class="crm-button crm-button--neutral" type="button" (click)="filtersOpen.set(false)">Cancel</button><button class="crm-button crm-button--primary" type="button" (click)="applyFilters()">Apply filters</button></div>
   </app-crm-drawer>
 }
+@if (createDrawerOpen()) { <app-event-series-write-drawer (closed)="closeCreate()" (saved)="seriesCreated($event)" /> }

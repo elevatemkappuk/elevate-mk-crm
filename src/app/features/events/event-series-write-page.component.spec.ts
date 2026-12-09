@@ -50,7 +50,7 @@ describe('EventSeriesWritePageComponent location contract', () => {
 
   function preparePage(): EventSeriesWritePageComponent {
     const page = fixture.componentInstance;
-    page.form.patchValue({ title: 'New workshop series', first_start_at: '2030-01-15T10:00', generation_until: '2030-02-15T10:00' });
+    page.form.patchValue({ title: 'New workshop series', first_start_date: '2030-01-15', first_start_time: '10:00', generation_until_date: '2030-02-15', generation_until_time: '10:00' });
     return page;
   }
 
@@ -94,5 +94,33 @@ describe('EventSeriesWritePageComponent location contract', () => {
     const payload = service.createSeries.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     expect(payload).toEqual(expect.objectContaining({ format: 'IN_PERSON', location_source: 'ONE_OFF_STRUCTURED', location_details: { address_line_1: '1 Market Street' }, venue: null, venue_space: null }));
     expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('emits the created series to the shared drawer instead of navigating', () => {
+    const page = preparePage();
+    fixture.componentRef.setInput('drawer', true);
+    let created: EventSeries | null = null;
+    page.saved.subscribe(value => created = value);
+
+    page.previewSchedule();
+    expect(page.step()).toBe(2);
+    page.submit();
+
+    expect(created).toEqual(seriesRecord);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the weekly default and pluralises the repeat interval unit', () => {
+    const page = fixture.componentInstance;
+    expect(page.frequencyValue()).toBe('WEEKLY');
+    expect(page.frequencyUnit()).toBe('week');
+    expect(page.frequencyOptions[0]).toEqual({ value: 'WEEKLY', label: 'week' });
+    page.form.patchValue({ interval: 2 });
+    expect(page.frequencyUnit()).toBe('weeks');
+  });
+
+  it('summarises a finite schedule using the selected end date', () => {
+    const page = preparePage();
+    expect(page.scheduleSummarySentence()).toBe('Repeats every week until 15 February 2030.');
   });
 });
