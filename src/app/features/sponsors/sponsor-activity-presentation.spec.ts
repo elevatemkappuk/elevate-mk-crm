@@ -1,4 +1,5 @@
 import { SponsorActivityEvent } from '../../core/sponsors/sponsors.types';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 import { sponsorActivityTimeline } from './sponsor-activity-presentation';
 
 describe('sponsorActivityTimeline', () => {
@@ -59,5 +60,28 @@ describe('sponsorActivityTimeline', () => {
     expect(result.target_label).toBe('Event');
     expect(result.changes?.[0]).toEqual({ label: 'Status', from: 'PRIVATE', to: 'AUTHORISED' });
     expect(result.icon_path).toContain('m5 12');
+  });
+
+  it('renders persisted amendment values and keeps legacy evidence limitations explicit', () => {
+    const event = {
+      id: 9, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null,
+      changes: {
+        agreement_summary: { from: 'Initial terms', to: 'Updated terms' },
+        agreed_amount: { from: '10000.00', to: '15000.00' },
+        received_amount: { from: '2000.00', to: '5000.00' },
+      },
+      metadata: { operation: 'SPONSOR_ARRANGEMENT_AMENDED', fields: ['agreement_summary', 'agreed_amount', 'received_amount'] },
+      reason: 'Updated sponsorship commitment',
+    } as SponsorActivityEvent;
+    const result = sponsorActivityTimeline(event);
+    expect(result.reason).toBe('Updated sponsorship commitment');
+    expect(result.changes).toEqual([
+      { label: 'Agreement Summary', from: 'Initial terms', to: 'Updated terms' },
+      { label: 'Agreed Amount', from: formatGbp('10000.00'), to: formatGbp('15000.00') },
+      { label: 'Received Amount', from: formatGbp('2000.00'), to: formatGbp('5000.00') },
+    ]);
+
+    const legacy = { ...event, changes: { agreed_amount: { changed: true } }, reason: null } as SponsorActivityEvent;
+    expect(sponsorActivityTimeline(legacy).changes?.[0]).toEqual({ label: 'Agreed Amount', to: 'Updated' });
   });
 });
