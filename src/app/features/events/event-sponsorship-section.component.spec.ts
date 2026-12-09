@@ -98,4 +98,26 @@ describe('EventSponsorshipSectionComponent', () => {
     expect(fixture.componentInstance.mutationConfirmLabel()).toBe('Hide recognition');
     expect(fixture.componentInstance.mutationIconPath()).toContain('12 16');
   });
+
+  it('recovers the submitting state when request construction throws synchronously', () => {
+    sponsors.eventSponsorships.mockReturnValue(of([{
+      sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' }, suppressed: false, recognition_authorized: true,
+      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false }],
+    }]));
+    sponsors.eventSponsorships.mockReturnValue(of([]));
+    const service = sponsors as unknown as { setEventRecognitionSuppression: ReturnType<typeof vi.fn> };
+    service.setEventRecognitionSuppression = vi.fn(() => { throw new Error('synchronous request setup failure'); });
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.detectChanges();
+    fixture.componentInstance.rows.set([{
+      sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' } as any, suppressed: false, recognition_authorized: true,
+      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false }],
+    }]);
+    fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 10, kind: 'suppression', restore: false });
+    fixture.componentInstance.reason.set('Approved hiding reason');
+    fixture.componentInstance.confirmMutation();
+
+    expect(fixture.componentInstance.busy()).toBe(false);
+  });
 });

@@ -37,7 +37,7 @@ export interface ConfirmationContextItem {
           <div class="crm-actions crm-actions--end">
             <button type="button" class="button-secondary crm-button crm-button--neutral" [disabled]="busy()" (click)="cancelButtonClick()">{{ resolvedCancelLabel() }}</button>
             <button type="button" class="button-primary crm-button" [class.crm-button--primary]="resolvedActionVariant() === 'primary'" [class.crm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.crm-button--destructive-outline]="resolvedActionVariant() === 'destructive-outline'" [class.confirm-button--destructive]="resolvedActionVariant() === 'destructive'" [class.confirm-button--caution]="resolvedActionVariant() === 'caution'" [class.confirm-button--neutral]="resolvedActionVariant() === 'neutral'" [attr.aria-busy]="busy()" [disabled]="busy() || (requireReason() && !reason().trim())" (click)="confirmButtonClick()">
-              @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span>{{ resolvedConfirmLabel() }}</span>
+              @if (preset() !== 'unsaved-changes' && showActionIcon() && resolvedActionVariant() !== 'neutral') { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="confirmIconPath()" /></svg> }<span aria-live="polite">{{ busy() ? busyLabel() : resolvedConfirmLabel() }}</span>
             </button>
           </div>
         </section>
@@ -88,6 +88,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly context = input<string | null>(null);
   readonly contextItems = input<readonly ConfirmationContextItem[]>([]);
   readonly confirmLabel = input('Confirm');
+  readonly busyLabel = input('Working…');
   readonly cancelLabel = input('Cancel');
   readonly reasonLabel = input('Reason');
   readonly reasonPlaceholder = input('Enter a reason');

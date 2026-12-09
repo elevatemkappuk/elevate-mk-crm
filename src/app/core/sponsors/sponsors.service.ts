@@ -164,19 +164,19 @@ export class SponsorsService {
   }
 
   setEventRecognitionExclusion(eventId: number, arrangementId: number, payload: RecognitionMutationPayload, restore = false): Observable<{ id: number; revision: number; is_active: boolean }> {
-    return this.http.post<{ id: number; revision: number; is_active: boolean }>(`${inject(API_CONFIG).apiBaseUrl}/events/${eventId}/sponsorship-arrangements/${arrangementId}/exclusion${restore ? '/restore' : ''}/`, payload);
+    return this.http.post<{ id: number; revision: number; is_active: boolean }>(`${this.apiBaseUrl}/events/${eventId}/sponsorship-arrangements/${arrangementId}/exclusion${restore ? '/restore' : ''}/`, payload);
   }
 
   setEventRecognitionSuppression(eventId: number, arrangementId: number, payload: RecognitionMutationPayload, restore = false): Observable<{ id: number; revision: number; is_active: boolean }> {
-    return this.http.post<{ id: number; revision: number; is_active: boolean }>(`${inject(API_CONFIG).apiBaseUrl}/events/${eventId}/sponsorship-arrangements/${arrangementId}/suppression${restore ? '/restore' : ''}/`, payload);
+    return this.http.post<{ id: number; revision: number; is_active: boolean }>(`${this.apiBaseUrl}/events/${eventId}/sponsorship-arrangements/${arrangementId}/suppression${restore ? '/restore' : ''}/`, payload);
   }
 
   authorizeHistoricalRecognition(id: number, payload: HistoricalRecognitionMutationPayload, withdraw = false): Observable<HistoricalRecognition> {
-    return this.http.post<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/${withdraw ? 'withdraw' : 'retrospective'}/`, payload);
+    return this.http.post<HistoricalRecognition>(`${this.apiBaseUrl}/historical-sponsor-recognitions/${id}/${withdraw ? 'withdraw' : 'retrospective'}/`, payload);
   }
 
   correctHistoricalRecognition(id: number, payload: HistoricalRecognitionMutationPayload & { public_recognition_authorized?: boolean; recognition_withdrawn?: boolean }): Observable<HistoricalRecognition> {
-    return this.http.post<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/correct/`, payload);
+    return this.http.post<HistoricalRecognition>(`${this.apiBaseUrl}/historical-sponsor-recognitions/${id}/correct/`, payload);
   }
 
   eventSponsorships(eventId: number): Observable<ContextualRecognition[]> { return this.http.get<ContextualRecognition[]>(`${this.apiBaseUrl}/events/${eventId}/sponsorships/`); }
@@ -185,11 +185,11 @@ export class SponsorsService {
 
   historicalRecognitions(eventId?: number, sponsorId?: number, page = 1, pageSize = 25): Observable<PaginatedResponse<HistoricalRecognition>> {
     let params = new HttpParams().set('page', String(page)).set('page_size', String(pageSize)); if (eventId !== undefined) params = params.set('event_id', String(eventId)); if (sponsorId !== undefined) params = params.set('sponsor_id', String(sponsorId));
-    return this.http.get<HistoricalRecognition[] | PaginatedResponse<HistoricalRecognition>>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/`, { params }).pipe(
+    return this.http.get<HistoricalRecognition[] | PaginatedResponse<HistoricalRecognition>>(`${this.apiBaseUrl}/historical-sponsor-recognitions/`, { params }).pipe(
       map(response => Array.isArray(response) ? { count: response.length, next: null, previous: null, results: response } : response),
     );
   }
 
-  historicalRecognition(id: number): Observable<HistoricalRecognition> { return this.http.get<HistoricalRecognition>(`${inject(API_CONFIG).apiBaseUrl}/historical-sponsor-recognitions/${id}/`); }
+  historicalRecognition(id: number): Observable<HistoricalRecognition> { return this.http.get<HistoricalRecognition>(`${this.apiBaseUrl}/historical-sponsor-recognitions/${id}/`); }
 }
 

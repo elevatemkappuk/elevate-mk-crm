@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs/operators';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -137,11 +138,43 @@ export class EventSponsorshipSectionComponent {
     if (item.kind === 'suppression') return item.restore ? 'Restore recognition' : 'Hide recognition';
     return item.restore ? 'Restore inheritance' : 'Exclude inheritance';
   }
+  mutationBusyLabel(): string {
+    const item = this.mutation();
+    if (!item) return 'Working…';
+    if (item.kind === 'suppression') return item.restore ? 'Restoring recognition…' : 'Hiding recognition…';
+    return item.restore ? 'Restoring inheritance…' : 'Excluding inheritance…';
+  }
   mutationIconPath(): string {
     const item = this.mutation();
     if (item?.kind === 'suppression' && !item.restore) return 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Zm4-8 12 16';
     if (item?.kind === 'suppression') return 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z';
     return item?.restore ? 'm5 12 4 4L19 6' : 'M6 6l12 12M18 6 6 18';
   }
-  confirmMutation(): void { const item = this.mutation(); const reason = this.reason().trim(); const row = item && this.rows().find(value => value.arrangements.some(arrangement => arrangement.id === item.arrangementId)); const arrangement = row?.arrangements.find(value => value.id === item?.arrangementId); if (!item || !arrangement || !reason || this.busy()) return; this.busy.set(true); const payload = { expected_revision: arrangement.revision, reason }; const request = item.kind === 'exclusion' ? this.service.setEventRecognitionExclusion(item.eventId, item.arrangementId, payload, item.restore) : this.service.setEventRecognitionSuppression(item.eventId, item.arrangementId, payload, item.restore); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); this.mutation.set(null); this.toast.success(item.kind === 'suppression' ? (item.restore ? 'Recognition restored' : 'Recognition hidden') : 'Recognition inheritance updated'); this.load(); }, error: (error: HttpErrorResponse) => { this.busy.set(false); this.toast.error('Recognition control failed', parseApiValidationError(error).summary ?? 'Refresh the Event and try again.'); } }); }
+  confirmMutation(): void {
+    const item = this.mutation();
+    const reason = this.reason().trim();
+    const row = item && this.rows().find(value => value.arrangements.some(arrangement => arrangement.id === item.arrangementId));
+    const arrangement = row?.arrangements.find(value => value.id === item?.arrangementId);
+    if (!item || !arrangement || !reason || this.busy()) return;
+    this.busy.set(true);
+    const payload = { expected_revision: arrangement.revision, reason };
+    try {
+      const request = item.kind === 'exclusion'
+        ? this.service.setEventRecognitionExclusion(item.eventId, item.arrangementId, payload, item.restore)
+        : this.service.setEventRecognitionSuppression(item.eventId, item.arrangementId, payload, item.restore);
+      request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
+        next: () => {
+          this.mutation.set(null);
+          this.toast.success(item.kind === 'suppression' ? (item.restore ? 'Recognition restored' : 'Recognition hidden') : 'Recognition inheritance updated');
+          this.load();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.toast.error('Recognition control failed', parseApiValidationError(error).summary ?? 'Refresh the Event and try again.');
+        },
+      });
+    } catch {
+      this.busy.set(false);
+      this.toast.error('Recognition control failed', 'The request could not be started. Please try again.');
+    }
+  }
 }
