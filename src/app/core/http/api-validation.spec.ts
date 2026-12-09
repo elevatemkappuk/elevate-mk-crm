@@ -20,6 +20,12 @@ describe('parseApiValidationError', () => {
     expect(form.controls.agreed_amount.errors?.['api']).toBe('A valid number is required.');
   });
 
+  it('retains an unmapped DRF field error as safe form-level text', () => {
+    const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { arrangement: ['The arrangement is not associated with this Event.'] } }));
+    expect(parsed.fields['arrangement']).toContain('not associated');
+    expect(parsed.message).toContain('not associated');
+  });
+
   it('does not expose technical constraint messages', () => {
     const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { __all__: ['Constraint "event_end_after_start" is violated.'] } }));
     expect(parsed.summary).toContain('request could not be completed');

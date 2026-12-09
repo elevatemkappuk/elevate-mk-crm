@@ -21,7 +21,7 @@ export interface ConfirmationContextItem {
           role="dialog"
           aria-modal="true"
           [attr.aria-labelledby]="titleId"
-          [attr.aria-describedby]="context() ? messageId + ' ' + contextId : messageId"
+          [attr.aria-describedby]="(context() ? messageId + ' ' + contextId : messageId) + (error() ? ' ' + errorId : '')"
           (click)="$event.stopPropagation()"
           (keydown.escape)="cancel()"
           (keydown)="trapTab($event)"
@@ -31,6 +31,7 @@ export interface ConfirmationContextItem {
           @if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
           @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
           <p [id]="messageId">{{ resolvedMessage() }}</p>
+          @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
           @if (requireReason()) {
             <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="4" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
           }
@@ -62,6 +63,7 @@ export interface ConfirmationContextItem {
     .context-summary__item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
     .context-summary__item strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .reason-field { display: grid; gap: var(--crm-space-2); }
+    .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
     textarea { min-height: 6rem; box-sizing: border-box; resize: vertical; }
     .crm-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .confirm-button--destructive { border-color: var(--crm-destructive); background: var(--crm-destructive); color: var(--crm-on-action); }
@@ -77,6 +79,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   private activeDialog: HTMLElement | null = null;
   readonly titleId = `confirmation-dialog-title-${nextDialogId++}`;
   readonly messageId = `${this.titleId}-message`;
+  readonly errorId = `${this.titleId}-error`;
   readonly reasonId = `${this.titleId}-reason`;
   readonly contextId = `${this.titleId}-context`;
   readonly open = input(false);
@@ -95,6 +98,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly actionVariant = input<'primary' | 'destructive' | 'destructive-outline' | 'caution' | 'neutral'>('primary');
   readonly showActionIcon = input(true);
   readonly busy = input(false);
+  readonly error = input<string | null>(null);
   readonly requireReason = input(false);
   readonly reason = input('');
   readonly confirmed = output<void>();

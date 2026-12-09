@@ -17,4 +17,4 @@
     }
   </tbody></table></div>
 }
-@if (mutation()) { <app-confirmation-dialog [open]="true" [title]="mutationTitle()" [message]="mutationMessage()" [confirmLabel]="mutationConfirmLabel()" [busyLabel]="mutationBusyLabel()" [actionIconPath]="mutationIconPath()" [reasonLabel]="mutationReasonLabel()" [reasonPlaceholder]="mutationReasonPlaceholder()" [actionVariant]="'primary'" [busy]="busy()" [requireReason]="true" [reason]="reason()" (reasonChanged)="reason.set($event)" (confirmed)="confirmMutation()" (cancelled)="closeMutation()" /> }
+@if (mutation()) { <app-confirmation-dialog [open]="true" [title]="mutationTitle()" [message]="mutationMessage()" [confirmLabel]="mutationConfirmLabel()" [busyLabel]="mutationBusyLabel()" [actionIconPath]="mutationIconPath()" [actionVariant]="'primary'" [busy]="busy()" [error]="submissionError()" [requireReason]="true" [reason]="reason()" [reasonLabel]="mutationReasonLabel()" [reasonPlaceholder]="mutationReasonPlaceholder()" (reasonChanged)="reason.set($event)" (confirmed)="confirmMutation()" (cancelled)="closeMutation()" /> }

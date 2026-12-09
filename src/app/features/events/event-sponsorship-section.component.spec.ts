@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
@@ -11,6 +13,7 @@ describe('EventSponsorshipSectionComponent', () => {
   let fixture: ComponentFixture<EventSponsorshipSectionComponent>;
   let access: { status: ReturnType<typeof vi.fn>; hasCapability: ReturnType<typeof vi.fn> };
   let sponsors: { eventSponsorships: ReturnType<typeof vi.fn>; eventSeriesSponsorships: ReturnType<typeof vi.fn> };
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     access = { status: vi.fn(() => 'ready'), hasCapability: vi.fn(() => true) };
@@ -18,13 +21,14 @@ describe('EventSponsorshipSectionComponent', () => {
       eventSponsorships: vi.fn(() => of([])),
       eventSeriesSponsorships: vi.fn(() => of([])),
     };
+    toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [EventSponsorshipSectionComponent],
       providers: [
         { provide: StaffAccessService, useValue: access },
         { provide: SponsorsService, useValue: sponsors },
         { provide: AuthService, useValue: { currentUser: vi.fn(() => ({ staff_roles: ['CRM_MANAGER'] })) } },
-        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
   });
@@ -119,5 +123,28 @@ describe('EventSponsorshipSectionComponent', () => {
     fixture.componentInstance.confirmMutation();
 
     expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
+  it('shows an unmapped backend validation error in the confirmation dialog and toast', () => {
+    sponsors.eventSponsorships.mockReturnValue(of([]));
+    const service = sponsors as unknown as { setEventRecognitionSuppression: ReturnType<typeof vi.fn> };
+    service.setEventRecognitionSuppression = vi.fn(() => throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: { arrangement: ['The arrangement is not associated with this Event.'] },
+    })));
+    fixture = TestBed.createComponent(EventSponsorshipSectionComponent);
+    fixture.componentRef.setInput('eventId', 7);
+    fixture.detectChanges();
+    fixture.componentInstance.rows.set([{
+      sponsor_id: 4, sponsor: { display_name: 'Example Sponsor' } as any, suppressed: false, recognition_authorized: true,
+      arrangements: [{ id: 10, scope: 'EVENT', revision: 1, publication_authorized: true, provenance: 'DIRECT', excluded: false, suppressed: false }],
+    }]);
+    fixture.componentInstance.mutation.set({ eventId: 7, arrangementId: 10, kind: 'suppression', restore: false });
+    fixture.componentInstance.reason.set('Approved hiding reason');
+    fixture.componentInstance.confirmMutation();
+
+    expect(fixture.componentInstance.busy()).toBe(false);
+    expect(fixture.componentInstance.submissionError()).toContain('not associated');
+    expect(toast.error).toHaveBeenCalledWith('Recognition control failed', expect.stringContaining('not associated'));
   });
 });

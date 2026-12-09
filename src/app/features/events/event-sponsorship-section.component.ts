@@ -35,6 +35,7 @@ export class EventSponsorshipSectionComponent {
   readonly error = signal<string | null>(null);
   readonly mutation = signal<{ eventId: number; arrangementId: number; kind: 'exclusion' | 'suppression'; restore: boolean } | null>(null);
   readonly reason = signal('');
+  readonly submissionError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly canManage = computed(() => this.access.hasCapability('EVENTS_READ') && !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'));
   private requestVersion = 0;
@@ -105,8 +106,8 @@ export class EventSponsorshipSectionComponent {
     return sponsor.sponsor_type === 'ORGANIZATION' ? 'Organisation' : 'Individual';
   }
   arrangementCount(): number { return this.rows().reduce((count, row) => count + row.arrangements.length, 0); }
-  openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.mutation.set({ eventId, arrangementId, kind, restore }); }
-  closeMutation(): void { if (!this.busy()) this.mutation.set(null); }
+  openMutation(eventId: number, arrangementId: number, kind: 'exclusion' | 'suppression', restore: boolean): void { if (!this.canManage() || !this.eventId()) return; this.reason.set(''); this.submissionError.set(null); this.mutation.set({ eventId, arrangementId, kind, restore }); }
+  closeMutation(): void { if (!this.busy()) { this.submissionError.set(null); this.mutation.set(null); } }
   mutationTitle(): string { const item = this.mutation(); return item?.kind === 'exclusion' ? (item.restore ? 'Restore inherited recognition?' : 'Exclude inherited recognition?') : (item?.restore ? 'Restore recognition?' : 'Hide public recognition?'); }
   mutationMessage(): string {
     const item = this.mutation();
@@ -157,6 +158,7 @@ export class EventSponsorshipSectionComponent {
     const arrangement = row?.arrangements.find(value => value.id === item?.arrangementId);
     if (!item || !arrangement || !reason || this.busy()) return;
     this.busy.set(true);
+    this.submissionError.set(null);
     const payload = { expected_revision: arrangement.revision, reason };
     try {
       const request = item.kind === 'exclusion'
@@ -169,12 +171,16 @@ export class EventSponsorshipSectionComponent {
           this.load();
         },
         error: (error: HttpErrorResponse) => {
-          this.toast.error('Recognition control failed', parseApiValidationError(error).summary ?? 'Refresh the Event and try again.');
+          const parsed = parseApiValidationError(error);
+          this.submissionError.set(parsed.message);
+          this.toast.error('Recognition control failed', parsed.message);
         },
       });
     } catch {
       this.busy.set(false);
-      this.toast.error('Recognition control failed', 'The request could not be started. Please try again.');
+      const message = 'The request could not be started. Please try again.';
+      this.submissionError.set(message);
+      this.toast.error('Recognition control failed', message);
     }
   }
 }
