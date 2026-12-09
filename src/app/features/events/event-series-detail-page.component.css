@@ -30,8 +30,22 @@
 dt { color: var(--crm-text-muted); font-size: var(--crm-font-sm); } dd { margin: var(--crm-space-1) 0 0; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
 .description { margin-top: var(--crm-space-5); color: var(--crm-text-secondary); line-height: var(--crm-leading); }
 .help-copy { margin: 0; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.occurrence-metrics { display: flex; flex-wrap: wrap; gap: var(--crm-space-5); margin: var(--crm-space-4) 0; }
+.occurrence-metrics > div { display: grid; gap: var(--crm-space-1); min-width: 8rem; }
+.occurrence-metrics strong { color: var(--crm-text-strong); font-size: 1.25rem; line-height: 1.1; }
+.occurrence-metrics span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.occurrence-table { table-layout: fixed; }
+.occurrence-table th:nth-child(1), .occurrence-table td:nth-child(1) { width: 24%; }
+.occurrence-table th:nth-child(2), .occurrence-table td:nth-child(2) { width: 32%; white-space: nowrap; }
+.occurrence-table th:nth-child(3), .occurrence-table td:nth-child(3) { width: 38%; }
+.occurrence-table th:last-child, .occurrence-table td:last-child { width: 6%; min-width: 4rem; }
+.occurrence-row-action { text-align: center; vertical-align: middle; }
+.occurrence-row-action .row-chevron { display: inline-flex; align-items: center; justify-content: center; }
+.occurrence-row-action .row-chevron svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.crm-table-wrap + .help-copy { margin-top: var(--crm-space-4); }
 .limit-control { width: 5rem; }
+.crm-table tbody th { background: var(--crm-surface); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
 .crm-error { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 900px) { .workspace-grid { grid-template-columns: 1fr; } }
-@media (max-width: 680px) { .detail-list { grid-template-columns: 1fr; } .detail-list__wide { grid-column: auto; } .preview-heading { align-items: flex-start; flex-direction: column; } .preview-heading .crm-actions { width: 100%; } .preview-heading .crm-button { flex: 1 1 auto; } }
+@media (max-width: 680px) { .detail-list { grid-template-columns: 1fr; } .detail-list__wide { grid-column: auto; } .preview-heading { align-items: flex-start; flex-direction: column; } .preview-heading .crm-actions { width: 100%; } .preview-heading .crm-button { flex: 1 1 auto; } .occurrence-metrics { gap: var(--crm-space-4); } .occurrence-metrics > div { min-width: 7rem; } }

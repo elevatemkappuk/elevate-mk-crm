@@ -1,4 +1,4 @@
-import { formatSeriesDateTime, formatSeriesDuration, formatSeriesRecurrence } from './event-series-formatting';
+import { formatSeriesDateTime, formatSeriesDuration, formatSeriesGenerationBoundary, formatSeriesOccurrencePeriod, formatSeriesRecurrence } from './event-series-formatting';
 
 describe('event series formatting', () => {
   it('formats timezone-less form values without converting their entered local time', () => {
@@ -20,5 +20,21 @@ describe('event series formatting', () => {
     expect(formatSeriesDuration(60)).toBe('1 hour');
     expect(formatSeriesDuration(90)).toBe('1 hour 30 minutes');
     expect(formatSeriesDuration(120)).toBe('2 hours');
+  });
+
+  it('formats date-only generation boundaries without a cutoff time', () => {
+    expect(formatSeriesGenerationBoundary('2026-12-24T23:59:00Z', 'Europe/London')).toBe('Until 24 December 2026');
+  });
+
+  it('retains advanced time-specific generation boundaries', () => {
+    expect(formatSeriesGenerationBoundary('2026-12-24T15:30:00Z', 'Europe/London')).toBe('Until 24 December 2026, 15:30');
+  });
+
+  it('formats same-day occurrence times with the Series timezone abbreviation', () => {
+    expect(formatSeriesOccurrencePeriod('2030-01-15T18:00:00Z', '2030-01-15T19:00:00Z', 'Europe/London')).toEqual({ date: '15 Jan 2030', time: '18:00–19:00 GMT' });
+  });
+
+  it('shows both local dates when an occurrence spans midnight', () => {
+    expect(formatSeriesOccurrencePeriod('2030-01-15T23:30:00Z', '2030-01-16T00:30:00Z', 'Europe/London')).toEqual({ date: '15 Jan 2030 – 16 Jan 2030', time: '23:30–00:30 GMT' });
   });
 });

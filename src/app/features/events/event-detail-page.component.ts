@@ -27,7 +27,7 @@ import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
 import { EventCompletionSectionComponent } from './event-completion-section.component';
 import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
-import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
+import { eventDuration, hasSavedLocation, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
 type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'sponsorships' | 'activity';
@@ -176,6 +176,8 @@ export class EventDetailPageComponent implements OnDestroy {
     }
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
     const requestVersion = ++this.requestVersion;
+    this.locationNavigationUrl.set(null);
+    this.locationFreshness.set(null);
     this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -192,7 +194,7 @@ export class EventDetailPageComponent implements OnDestroy {
       && !event.is_archived
       && !['CANCELLED', 'COMPLETED'].includes(event.status)
       && !event.is_customized_occurrence;
-    if (eligible) {
+    if (eligible && hasSavedLocation(event)) {
       this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); },
         error: () => { if (requestVersion === this.requestVersion) this.locationFreshness.set(null); },

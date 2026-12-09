@@ -79,6 +79,16 @@ describe('EventDetailPageComponent', () => {
     expect(events.locationFreshness).not.toHaveBeenCalled();
   });
 
+  it('does not request freshness for an eligible Event without a saved location', () => {
+    const page = fixture.componentInstance as unknown as { loadLocationMeta: (version: number, event: EventRecord) => void };
+    events.locationFreshness.mockClear();
+    page.loadLocationMeta(1, {
+      start_at: '2099-01-01T10:00:00Z', is_archived: false, status: 'SCHEDULED', location_source: null, venue: null,
+    } as EventRecord);
+
+    expect(events.locationFreshness).not.toHaveBeenCalled();
+  });
+
   it('does not expose the action menu when no effective lifecycle or publication action is available', () => {
     const page = fixture.componentInstance;
     vi.spyOn(page, 'canPublish').mockReturnValue(false);
