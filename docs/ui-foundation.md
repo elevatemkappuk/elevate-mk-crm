@@ -400,6 +400,39 @@ Every invalid control must retain the shared error border, expose
 Keep unsaved values, clear resolved errors on correction, and use an error toast
 for a failed submission without replacing the persistent inline message.
 
+### Shared API validation and field-error standard
+
+`src/app/core/http/api-validation.ts` is the canonical CRM boundary for mapping
+safe API validation responses into reactive forms. New forms and drawers must
+use `parseApiValidationError` and `applyApiValidationErrors`; consumers may
+provide explicit field aliases when an API field name differs from the form
+control name. Unmapped, cross-field and transport errors remain at form level;
+field-addressable errors must stay beside their owning control.
+
+Use `FieldErrorComponent` from `src/app/shared/ui/field-error.component.ts` for
+the common inline presentation. Each control must have one stable, unique error
+ID, bind `aria-invalid` and `aria-describedby`, and only announce messages once
+they are actionable (touched or submitted). Domain-specific messages may be
+passed explicitly, but must not replace a more precise server message without
+an intentional precedence rule.
+
+On value changes, clear only the edited control's API error while preserving
+other API errors and client validators. Do not clear the whole form's server
+state because an unrelated field changed. On submission, reveal invalid fields,
+focus the first invalid control, prevent duplicate requests, preserve entered
+values after recoverable failures, and keep safe form-level errors persistent.
+For `409` revision conflicts, retain the draft for review, refresh authoritative
+state where appropriate, and prevent retrying with stale revisions until the
+user deliberately reopens or otherwise obtains a fresh baseline. Never expose
+raw response payloads, technical implementation details, restricted values,
+credentials or tokens. Collection and nested-form extensions must retain these
+same invariants and add focused traversal/error-mapping tests before adoption.
+
+This is an adoption standard, not an application-wide migration mandate. New
+and materially changed forms must follow it; existing local handlers remain
+documented migration exceptions until an incremental module migration is
+approved.
+
 Helper text must explain what staff should enter or what the action does. Do not
 mention missing dependencies, internal sanitization, database constraints,
 framework limitations or development configuration. Shared drawers and dialogs

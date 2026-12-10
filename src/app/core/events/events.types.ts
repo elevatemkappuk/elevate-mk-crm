@@ -72,7 +72,7 @@ export interface EventRecord {
 }
 
 export type AgendaPublicationStatus = 'DRAFT' | 'PUBLISHED';
-export interface AgendaSpeakerProjection { id: number; display_name: string; primary_role: string; }
+export interface AgendaSpeakerProjection { event_speaker_id: number; display_name: string; primary_role: string; }
 export interface AgendaItem { id: number; title: string; description: string; start_at: string; revision: number; speakers: AgendaSpeakerProjection[]; }
 export interface EventAgenda { agenda_id: number | null; event_id: number; publication_status: AgendaPublicationStatus; revision: number | null; items: AgendaItem[]; }
 export interface AgendaMutationResponse { item: AgendaItem; agenda: EventAgenda; }

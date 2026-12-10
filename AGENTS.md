@@ -38,6 +38,15 @@ errors, and do not add global HTTP-error toasts or duplicate notifications.
 Validation and helper messages must never alter the dimensions or alignment of
 neighbouring form controls. Use established shared form field wrappers, layout
 utilities, design tokens and validation components.
+New and materially changed CRM forms and drawers must use the shared API
+validation and `FieldErrorComponent` standard documented in
+`docs/ui-foundation.md`: stable unique error IDs, `aria-invalid`/
+`aria-describedby`, touched/submitted visibility, selective edited-field error
+clearing, first-invalid focus, safe form-level fallbacks, preserved drafts and
+conflict-aware revision handling. Keep domain-specific validation beside the
+owning control and do not introduce competing field-error components or local
+API parsers. Existing forms are not migrated automatically; migrate them in
+approved incremental slices with focused regression coverage.
 Use `StaffCrmShellPageComponent` and `crm-navigation.ts` for CRM navigation;
 do not create feature-local sidebars. Preserve the stationary-brand,
 scrollable-navigation split, collapsed icon-only accessibility, active-group

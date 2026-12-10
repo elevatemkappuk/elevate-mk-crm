@@ -24,7 +24,7 @@ describe('EventAgendaWorkspaceComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(EventAgendaWorkspaceComponent);
-    fixture.componentRef.setInput('event', { id: 7, timezone: 'Europe/London', end_at: '2027-01-10T12:00:00Z', is_archived: false } as EventRecord);
+    fixture.componentRef.setInput('event', { id: 7, timezone: 'Europe/London', start_at: '2027-01-10T10:00:00Z', end_at: '2027-01-10T12:00:00Z', is_archived: false } as EventRecord);
     fixture.detectChanges();
   });
 
@@ -34,8 +34,20 @@ describe('EventAgendaWorkspaceComponent', () => {
   });
 
   it('does not enable agenda mutation for archived Events', () => {
-    fixture.componentRef.setInput('event', { id: 7, timezone: 'Europe/London', end_at: '2027-01-10T12:00:00Z', is_archived: true } as EventRecord);
+    fixture.componentRef.setInput('event', { id: 7, timezone: 'Europe/London', start_at: '2027-01-10T10:00:00Z', end_at: '2027-01-10T12:00:00Z', is_archived: true } as EventRecord);
     fixture.detectChanges();
     expect(fixture.componentInstance.canManage()).toBe(false);
+  });
+
+  it('formats the drawer schedule with the Event timezone and both boundaries', () => {
+    expect(fixture.componentInstance.eventScheduleLabel()).toContain('10 Jan');
+    expect(fixture.componentInstance['agendaBoundaryMessage']()).toContain('before');
+  });
+
+  it('preserves API speaker identifiers when opening an item for editing', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    fixture.componentInstance.openEdit({ id: 4, title: 'Panel', description: '', start_at: '2027-01-10T10:30:00.000Z', revision: 3, speakers: [{ event_speaker_id: 22, display_name: 'Ada Lovelace', primary_role: 'WORKSHOP_LEADER' }] });
+    expect(fixture.componentInstance.form.controls.event_speaker_ids.value).toEqual([22]);
   });
 });

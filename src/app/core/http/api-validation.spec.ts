@@ -1,8 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { parseApiValidationError } from './api-validation';
-import { applyApiValidationErrors } from './api-validation';
+import { applyApiValidationErrors, clearApiValidationErrorForField, parseApiValidationError } from './api-validation';
 import { FormControl, FormGroup } from '@angular/forms';
 
 describe('parseApiValidationError', () => {
@@ -38,5 +37,22 @@ describe('parseApiValidationError', () => {
     expect(parseApiValidationError(new HttpErrorResponse({ status: 403 })).summary).toContain('permission');
     expect(parseApiValidationError(new HttpErrorResponse({ status: 503 })).summary).toContain('server could not complete');
     expect(parseApiValidationError(new HttpErrorResponse({ status: 0 })).kind).toBe('network');
+  });
+
+  it('supports field aliases and clears only the edited server error', () => {
+    const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { speaker_ids: ['Select an eligible speaker.'], title: ['Title is already in use.'] } }));
+    const form = new FormGroup({ event_speaker_ids: new FormControl(''), title: new FormControl('') });
+    applyApiValidationErrors(form, parsed, { speaker_ids: 'event_speaker_ids' });
+    clearApiValidationErrorForField(form, 'event_speaker_ids');
+    expect(form.controls.event_speaker_ids.errors).toBeNull();
+    expect(form.controls.title.errors?.['api']).toContain('already in use');
+  });
+
+  it('preserves unrelated server errors when a later response addresses one field', () => {
+    const form = new FormGroup({ title: new FormControl(''), description: new FormControl('') });
+    applyApiValidationErrors(form, parseApiValidationError(new HttpErrorResponse({ status: 400, error: { title: ['Title is invalid.'], description: ['Description is invalid.'] } })));
+    applyApiValidationErrors(form, parseApiValidationError(new HttpErrorResponse({ status: 400, error: { title: ['Title is still invalid.'] } })));
+    expect(form.controls.title.errors?.['api']).toContain('still invalid');
+    expect(form.controls.description.errors?.['api']).toContain('Description is invalid');
   });
 });

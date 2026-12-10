@@ -51,12 +51,12 @@ function flattenFieldMessages(value: unknown, path: string): Array<[string, stri
   return safeMessage(value) ? [[path, value]] : [];
 }
 
-export function applyApiValidationErrors(form: FormGroup, parsed: ParsedApiValidationError): string[] {
-  clearApiValidationErrors(form);
+export function applyApiValidationErrors(form: FormGroup, parsed: ParsedApiValidationError, fieldAliases: Record<string, string> = {}): string[] {
   const unmapped: string[] = [];
   for (const [name, message] of Object.entries(parsed.fields)) {
-    const control = form.get(name);
+    const control = form.get(fieldAliases[name] ?? name);
     if (!control) { unmapped.push(message); continue; }
+    clearApiValidationError(control);
     control.setErrors({ ...(control.errors ?? {}), api: message });
     control.markAsTouched();
   }
@@ -67,13 +67,23 @@ export function applyApiValidationErrors(form: FormGroup, parsed: ParsedApiValid
 
 export function clearApiValidationErrors(control: AbstractControl): void {
   if (control instanceof FormGroup) Object.values(control.controls).forEach(clearApiValidationErrors);
+  clearApiValidationError(control);
+}
+
+/** Clear only one server-provided error while retaining client and other API errors. */
+export function clearApiValidationError(control: AbstractControl): void {
   if (!control.errors?.['api']) return;
   const { api: _api, ...remaining } = control.errors;
   control.setErrors(Object.keys(remaining).length ? remaining : null);
 }
 
-function focusFirstInvalidControl(form: FormGroup): void {
-  const name = Object.keys(form.controls).find(key => form.get(key)?.errors?.['api']);
+export function clearApiValidationErrorForField(form: FormGroup, name: string): void {
+  const control = form.get(name);
+  if (control) clearApiValidationError(control);
+}
+
+export function focusFirstInvalidControl(form: FormGroup): void {
+  const name = Object.keys(form.controls).find(key => form.get(key)?.invalid);
   if (!name || typeof document === 'undefined') return;
-  queueMicrotask(() => (document.querySelector(`[formControlName="${name}"]`) as HTMLElement | null)?.focus());
+  queueMicrotask(() => (document.querySelector(`[formControlName="${name}"], [data-form-control-name="${name}"]`) as HTMLElement | null)?.focus());
 }
