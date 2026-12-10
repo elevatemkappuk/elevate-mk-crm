@@ -30,13 +30,14 @@ import { EventCompletionSectionComponent } from './event-completion-section.comp
 import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
 import { eventReturnQueryParams, EventReturnContext, readEventReturnContext } from './event-navigation-context';
 import { eventDuration, hasSavedLocation, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
+import { EventAgendaWorkspaceComponent } from './event-agenda-workspace.component';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
-type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'sponsorships' | 'activity';
+type DetailTab = 'overview' | 'media' | 'publication' | 'agenda' | 'speakers' | 'sponsorships' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent, CrmActionMenuDirective],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventAgendaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent, CrmActionMenuDirective],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -55,7 +56,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly activeTab = signal<DetailTab>('overview');
   readonly tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'publication', label: 'Publication' }, { id: 'speakers', label: 'Speakers' }, { id: 'sponsorships', label: 'Sponsorships' }, { id: 'activity', label: 'Activity history' },
+    { id: 'publication', label: 'Publication' }, { id: 'agenda', label: 'Agenda' }, { id: 'speakers', label: 'Speakers' }, { id: 'sponsorships', label: 'Sponsorships' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly media = signal<EventMedia[]>([]);
   readonly mediaState = signal<'loading' | 'success' | 'error'>('loading');
@@ -220,7 +221,7 @@ export class EventDetailPageComponent implements OnDestroy {
   }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'publication' || requested === 'agenda' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
   }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
@@ -400,7 +401,8 @@ export class EventDetailPageComponent implements OnDestroy {
       return;
     }
     if (action === 'delete') {
-      this.service.delete(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: () => { this.toast.error('Draft not deleted', 'The draft could not be deleted. The current lifecycle state may not allow this action.'); this.confirmBusy.set(false); } });
+      const consequence = this.event()?.agenda_deletion_consequences;
+      this.service.delete(this.id, consequence ? { agenda_revision: consequence.revision, agenda_publication_status: consequence.publication_status, agenda_item_count: consequence.item_count } : undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.toast.success('Draft deleted', 'The event draft was permanently removed.'); void this.router.navigateByUrl('/events'); }, error: error => { this.toast.error('Draft not deleted', error?.status === 409 ? 'The agenda changed. Refresh the event and review the deletion consequences again.' : 'The draft could not be deleted. The current lifecycle state may not allow this action.'); this.confirmBusy.set(false); if (error?.status === 409) this.load(); } });
       return;
     }
     this.service.transition(this.id, action, this.confirmReason().trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -551,7 +553,8 @@ export class EventDetailPageComponent implements OnDestroy {
       const location = item?.purpose === 'COVER' ? 'as this event’s cover image' : item?.purpose === 'RESOURCE' ? 'from this event’s resources' : 'from this event’s gallery';
       return `Remove “${name}” ${location}? It will no longer be part of the event’s active media. This does not permanently delete the stored file.`;
     }
-    return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'delete' ? 'This permanently deletes an eligible never-published draft. This cannot be undone.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'This event will be marked as postponed. You can set a new date when it has been confirmed.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.';
+    if (action === 'delete') { const consequence = this.event()?.agenda_deletion_consequences; return consequence ? `This permanently deletes the eligible Event draft and its ${consequence.item_count} programme item${consequence.item_count === 1 ? '' : 's'}. This cannot be undone.` : 'This permanently deletes an eligible never-published draft. This cannot be undone.'; }
+    return action === 'publish' ? 'Publishing records the event as published according to the configured visibility. Consumer-facing delivery is not part of this operation.' : action === 'unpublish' ? 'Unpublishing removes the event from its currently published state without deleting the event record.' : action === 'cancelSchedule' ? 'The pending publication action will not run. The event publication state will remain unchanged.' : action === 'cancel' ? 'Cancellation is recorded as part of the event lifecycle and requires a reason.' : action === 'postpone' ? 'This event will be marked as postponed. You can set a new date when it has been confirmed.' : action === 'archive' ? 'The event will leave the active workspace but remain available for historical review.' : action === 'restore' ? 'The event will return to the active workspace without changing its lifecycle or publication state.' : 'Confirm this Events action.';
   }
   private confirmedMedia(): EventMedia | null { const id = this.confirmMediaId(); return id === null ? null : this.media().find(item => item.id === id) ?? null; }
   private mediaDisplayName(item: EventMedia): string { return item.title.trim() || item.original_filename.trim() || (item.external_provider ? `${item.external_provider} video` : 'Untitled media'); }

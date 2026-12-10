@@ -68,7 +68,18 @@ export interface EventRecord {
   created_at?: string;
   updated_at?: string;
   deletion_eligible?: boolean;
+  agenda_deletion_consequences?: { agenda_id: number; publication_status: AgendaPublicationStatus; revision: number; item_count: number; will_be_removed: boolean } | null;
 }
+
+export type AgendaPublicationStatus = 'DRAFT' | 'PUBLISHED';
+export interface AgendaSpeakerProjection { id: number; display_name: string; primary_role: string; }
+export interface AgendaItem { id: number; title: string; description: string; start_at: string; revision: number; speakers: AgendaSpeakerProjection[]; }
+export interface EventAgenda { agenda_id: number | null; event_id: number; publication_status: AgendaPublicationStatus; revision: number | null; items: AgendaItem[]; }
+export interface AgendaMutationResponse { item: AgendaItem; agenda: EventAgenda; }
+export interface AgendaItemWrite { title: string; description?: string; start_at: string; event_speaker_ids?: number[]; expected_agenda_revision: number | null; }
+export interface AgendaItemUpdate { expected_revision: number; title?: string; description?: string; start_at?: string; event_speaker_ids?: number[]; }
+export interface AgendaItemRemoval { expected_revision: number; expected_agenda_revision: number; expected_agenda_publication_status: AgendaPublicationStatus; expected_agenda_item_count: number; confirm_deletion: true; }
+export interface AgendaReschedulePreview { agenda_id: number | null; agenda_revision: number | null; publication_status: AgendaPublicationStatus; original_schedule: { start_at: string; end_at: string | null; timezone: string }; proposed_schedule: { start_at: string; end_at: string; timezone: string }; items: Array<{ id: number; start_at: string }>; }
 
 export interface EventWriteRequest {
   name: string;

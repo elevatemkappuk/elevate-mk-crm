@@ -34,7 +34,8 @@ const ICON = {
 
 export function eventActivityTimeline(entry: EventActivity, parent: ParentKind): AuditTimelineEvent {
   const isMedia = entry.entity_type === 'EventMedia';
-  const title = isMedia ? mediaTitle(entry) : parentTitle(entry, parent);
+  const isAgenda = entry.entity_type === 'EventAgenda' || entry.entity_type === 'EventAgendaItem';
+  const title = isMedia ? mediaTitle(entry) : isAgenda ? agendaTitle(entry) : parentTitle(entry, parent);
   return {
     id: entry.id,
     event_type: entry.action,
@@ -43,9 +44,22 @@ export function eventActivityTimeline(entry: EventActivity, parent: ParentKind):
     actor: entry.actor_name || 'System',
     ...(isMedia && entry.media ? { target: mediaTarget(entry) } : {}),
     changes: projectChanges(entry.changes, isMedia),
-    icon_path: isMedia ? mediaIcon(entry.operation) : eventIcon(entry.action),
-    tone: isMedia ? mediaTone(entry.operation) : eventTone(entry.action),
+    icon_path: isMedia ? mediaIcon(entry.operation) : isAgenda ? ICON.pencil : eventIcon(entry.action),
+    tone: isMedia ? mediaTone(entry.operation) : isAgenda ? 'info' : eventTone(entry.action),
   };
+}
+
+function agendaTitle(entry: EventActivity): string {
+  switch (entry.operation) {
+    case 'AGENDA_ITEM_CREATED': return 'Agenda item added';
+    case 'AGENDA_ITEM_UPDATED': return 'Agenda item updated';
+    case 'AGENDA_ITEM_DELETED': return 'Agenda item removed';
+    case 'AGENDA_PUBLISHED': return 'Agenda published';
+    case 'AGENDA_UNPUBLISHED': return 'Agenda unpublished';
+    case 'AGENDA_RETURNED_TO_DRAFT': return 'Agenda returned to Draft';
+    case 'AGENDA_RESCHEDULED': return 'Agenda rescheduled';
+    default: return 'Agenda activity recorded';
+  }
 }
 
 export function eventActivityActionLabel(action: string): string {

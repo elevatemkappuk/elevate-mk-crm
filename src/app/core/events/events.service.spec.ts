@@ -41,6 +41,42 @@ describe('EventsService', () => {
     request.flush({ id: 7, status: 'SCHEDULED' });
   });
 
+  it('uses the agenda contract for retrieval, item mutation, deletion and publication', () => {
+    service.getAgenda(7).subscribe();
+    expect(http.expectOne(`${apiBaseUrl}/events/7/agenda/`).request.method).toBe('GET');
+
+    service.createAgendaItem(7, { title: 'Opening', description: '', start_at: '2027-01-10T10:00:00.000Z', event_speaker_ids: [4], expected_agenda_revision: null }).subscribe();
+    const created = http.expectOne(`${apiBaseUrl}/events/7/agenda/items/`);
+    expect(created.request.method).toBe('POST');
+    expect(created.request.body.expected_agenda_revision).toBeNull();
+    created.flush({ item: { id: 9 }, agenda: { agenda_id: 3, event_id: 7, publication_status: 'DRAFT', revision: 1, items: [] } });
+
+    service.updateAgendaItem(7, 9, { expected_revision: 1, title: 'Opening updated' }).subscribe();
+    const updated = http.expectOne(`${apiBaseUrl}/events/7/agenda/items/9/`);
+    expect(updated.request.method).toBe('PATCH');
+    expect(updated.request.body).toEqual({ expected_revision: 1, title: 'Opening updated' });
+    updated.flush({ item: { id: 9 }, agenda: { agenda_id: 3, event_id: 7, publication_status: 'DRAFT', revision: 2, items: [] } });
+
+    service.removeAgendaItem(7, 9, { expected_revision: 2, expected_agenda_revision: 2, expected_agenda_publication_status: 'DRAFT', expected_agenda_item_count: 1, confirm_deletion: true }).subscribe();
+    const removed = http.expectOne(`${apiBaseUrl}/events/7/agenda/items/9/remove/`);
+    expect(removed.request.method).toBe('POST');
+    expect(removed.request.body.confirm_deletion).toBe(true);
+    removed.flush({ agenda_id: 3, event_id: 7, publication_status: 'DRAFT', revision: 3, items: [] });
+
+    service.publishAgenda(7, 3).subscribe();
+    const published = http.expectOne(`${apiBaseUrl}/events/7/agenda/publish/`);
+    expect(published.request.body).toEqual({ expected_agenda_revision: 3, confirm: true });
+    published.flush({ agenda_id: 3, event_id: 7, publication_status: 'PUBLISHED', revision: 4, items: [] });
+  });
+
+  it('posts the reschedule preview contract before a coordinated move', () => {
+    service.previewAgendaReschedule(7, { start_at: '2027-01-11T10:00:00.000Z', end_at: '2027-01-11T12:00:00.000Z', timezone: 'Europe/London' }).subscribe();
+    const request = http.expectOne(`${apiBaseUrl}/events/7/reschedule/preview/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.timezone).toBe('Europe/London');
+    request.flush({ agenda_id: 3, agenda_revision: 4, publication_status: 'DRAFT', original_schedule: {}, proposed_schedule: {}, items: [] });
+  });
+
   it('posts manual Event completion with the verified confirmation contract', () => {
     service.complete(7, { confirm_completion: true, justification: 'The Event finished and attendance was reconciled.', actual_end_at: '2027-01-10T12:05:00.000Z' }).subscribe();
     const request = http.expectOne(`${apiBaseUrl}/events/7/complete/`);
