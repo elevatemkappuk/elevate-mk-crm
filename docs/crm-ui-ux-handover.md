@@ -221,6 +221,33 @@ coverage was added for indexed mapping, aliases, group/array errors, selective
 clearing and client-error preservation. Tests remain unexecuted under the
 deferred testing policy.
 
+### Increment 6 application-wide consistency review
+
+The CRM frontend was inventoried across authentication, People, Staff
+Management, Events, Agenda, Speakers, Sponsors/Sponsorships, Venues/Spaces,
+Marketing, Imports, Legal Holds, Privacy Administration, catalogues, media
+workflows, drawers and confirmation dialogs. Existing compliant migrations were
+left unchanged. The Speaker create/edit/assignment workflow was brought onto
+the shared parser, `FieldErrorComponent`, selective API-error clearing,
+accessible field associations and first-invalid focus. Its duplicate-review
+conflict remains a dedicated domain flow and continues to preserve the draft.
+
+Justified exceptions remain explicit: authentication uses generic
+anti-enumeration and invalid-link messages; Legal Holds and Privacy
+Administration use domain command/proposal feedback with protected-state
+invalidation; Imports and media workflows present file or operational failures;
+and Event taxonomy uses a signal-based inline classification editor with
+impact/lifecycle confirmation actions. These flows must not expose raw API
+payloads or be forced into field validation where there is no field-owned
+request. The taxonomy editor's local fallback parser is a migration candidate,
+but is not a blocker because it presents only a safe generic fallback and its
+classification mutations are not ordinary form submissions.
+
+Increment 6 source review found no new backend contract, permission, media
+delivery or privacy boundary changes. Automated tests, type checks, builds and
+browser accessibility verification remain deferred to Phase 9 final hardening;
+the new Speaker regression coverage is recorded as added but not executed.
+
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.

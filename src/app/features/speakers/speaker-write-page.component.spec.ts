@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PeopleService } from '../../core/people/people.service';
 import { SpeakerService } from '../../core/speakers/speaker.service';
@@ -93,5 +94,17 @@ describe('SpeakerWritePageComponent', () => {
     component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
     component.submit();
     expect(speakerService.update).not.toHaveBeenCalled();
+  });
+
+  it('maps API field validation to the shared field errors and preserves the draft', () => {
+    speakerService.create = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400, error: { first_name: ['Use the person\'s preferred name.'] } })));
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.form.patchValue({ first_name: 'Ada', last_name: 'Lovelace' });
+    component.submit();
+    fixture.detectChanges();
+    expect(component.form.controls.first_name.getError('api')).toBe("Use the person's preferred name.");
+    expect(component.form.controls.first_name.value).toBe('Ada');
+    expect(fixture.nativeElement.querySelector('#speaker-first-name-error')?.textContent).toContain("Use the person's preferred name.");
   });
 });
