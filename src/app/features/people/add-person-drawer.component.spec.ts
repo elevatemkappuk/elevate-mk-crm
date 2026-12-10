@@ -187,7 +187,7 @@ describe('Add person drawer and shared creation', () => {
     (fixture.nativeElement.querySelector('app-confirmation-dialog .crm-button--primary') as HTMLElement).click();
     fixture.detectChanges();
     expect(service.createMember.mock.calls[1][0]).toMatchObject({ confirm_identity_override: true, reviewed_collision: conflict.collision });
-    expect(fixture.nativeElement.textContent).toContain('Candidates changed.');
+    expect(fixture.nativeElement.textContent).toContain('The identity review is no longer current.');
     expect(drawer.writer()!.identityOverrideConfirmationOpen()).toBe(false);
     drawer.writer()!.openIdentityOverrideConfirmation();
     drawer.writer()!.confirmIdentityOverride();

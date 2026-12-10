@@ -70,6 +70,7 @@ export class SponsorWritePageComponent {
   }
 
   setType(type: SponsorType): void { this.draft.sponsor_type = type; this.duplicateConflict.set(null); }
+  clearEditedError(event: Event): void { const field = (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)?.name; if (!field) return; this.fieldErrors.update(errors => { if (!(field in errors)) return errors; const next = { ...errors }; delete next[field]; return next; }); }
 
   submit(): void {
     if (this.submitting() || !this.canManage()) return;
@@ -117,7 +118,12 @@ export class SponsorWritePageComponent {
     if (this.draft.sponsor_type === 'INDIVIDUAL' && (!this.draft.first_name.trim() || !this.draft.last_name.trim())) { this.fieldErrors.set({ first_name: 'First name and last name are required.' }); return false; }
     return true;
   }
-  canSubmit(): boolean { const identityReady = this.draft.sponsor_type === 'ORGANIZATION' ? !!this.draft.organization_name.trim() : !!this.draft.first_name.trim() && !!this.draft.last_name.trim(); return !this.submitting() && !this.loading() && this.canManage() && identityReady; }
+  canSubmit(): boolean {
+    const identityReady = this.draft.sponsor_type === 'ORGANIZATION' ? !!this.draft.organization_name.trim() : !!this.draft.first_name.trim() && !!this.draft.last_name.trim();
+    if (this.submitting() || this.loading() || !this.canManage() || !identityReady || Object.keys(this.fieldErrors()).length > 0) return false;
+    const current = this.sponsor();
+    return !current || Object.keys(buildSponsorUpdatePayload(this.draft, current)).length > 0;
+  }
 
   private handleError(error: HttpErrorResponse): void {
     this.submitting.set(false);

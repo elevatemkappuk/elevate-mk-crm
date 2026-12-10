@@ -11,6 +11,13 @@ the backend contract and approved business rules.
 
 ## Current status
 
+Increment 3 shared error handling is **Implemented / runtime unverified** for
+staff onboarding, invitation acceptance and Administrator approval decisions.
+These flows use the shared API parser and accessible field errors while
+preserving independent Administrator approval, invitation, role and audit
+semantics. Permission and validation messages are privacy-safe; raw backend
+`detail` values are not rendered.
+
 The Staff Management workspace provides URL-based Staff, Invitations and
 Administrator Approvals tabs. The directory, detail, onboarding submission, Administrator
 approval queue, role changes, staff-access deactivation, reactivation,

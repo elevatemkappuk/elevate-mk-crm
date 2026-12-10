@@ -22,6 +22,12 @@ documented confirmation, reason, revision and impact-token contracts.
 
 Reuse the existing shared components, CSS classes and `--crm-` design tokens.
 Do not create feature-local colour systems or duplicate dialog/toast patterns.
+Detail-tab sections must use the shared `.crm-section-heading` structure and
+keep authorized section actions in the right-hand header action group in both
+empty and populated states. Use solid teal `crm-button--secondary` actions with
+the shared `.crm-button__icon`; reserve gold `crm-button--brand` for page-level
+primary actions. Use `app-state-message` for centered, permission-aware section
+empty states and do not duplicate feature-local empty-state cards or buttons.
 Use `ToastService` and the shell `ToastContainerComponent` for authoritative
 mutation outcomes. Keep success/error/warning messages plain-language and
 safe; preserve inline field validation and persistent page-level loading errors.
@@ -38,6 +44,22 @@ errors, and do not add global HTTP-error toasts or duplicate notifications.
 Validation and helper messages must never alter the dimensions or alignment of
 neighbouring form controls. Use established shared form field wrappers, layout
 utilities, design tokens and validation components.
+New and materially changed CRM forms and drawers must use the shared API
+validation and `FieldErrorComponent` standard documented in
+`docs/ui-foundation.md`: stable unique error IDs, `aria-invalid`/
+`aria-describedby`, touched/submitted visibility, selective edited-field error
+clearing, first-invalid focus, safe form-level fallbacks, preserved drafts and
+conflict-aware revision handling. Keep domain-specific validation beside the
+owning control and do not introduce competing field-error components or local
+API parsers. Existing forms are not migrated automatically; migrate them in
+approved incremental slices with focused regression coverage.
+Every form, drawer and dialog submit control must also follow the Form
+Submission Eligibility standard in `docs/ui-foundation.md`: use genuine
+disabled semantics until valid, settled, permitted and otherwise eligible;
+include in-flight, dependency and conflict guards; compare normalized writable
+values with the saved baseline for no-op edit prevention; and retain
+defensive handler guards, optional-empty semantics and documented command
+exceptions.
 Use `StaffCrmShellPageComponent` and `crm-navigation.ts` for CRM navigation;
 do not create feature-local sidebars. Preserve the stationary-brand,
 scrollable-navigation split, collapsed icon-only accessibility, active-group

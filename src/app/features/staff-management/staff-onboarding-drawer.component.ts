@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, inject, output, signal, viewChild } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService, StaffOnboardingValidationRequest } from '../../core/staff-management/staff-management.service';
@@ -10,6 +10,7 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { PersonFormComponent, PersonFormSubmission } from '../people/person-form.component';
+import { applyApiValidationErrors, clearApiValidationError, clearApiValidationErrors, parseApiValidationError } from '../../core/http/api-validation';
 
 @Component({
   selector: 'app-staff-onboarding-drawer',
@@ -43,6 +44,7 @@ export class StaffOnboardingDrawerComponent {
 
   constructor() {
     this.form.controls.role_code.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.updateReasonValidators());
+    (Object.values(this.form.controls) as AbstractControl[]).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationError(control)));
     this.updateReasonValidators();
     this.service.onboardingRoles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => { this.roles.set(response.results); this.loadingRoles.set(false); },
@@ -79,7 +81,7 @@ export class StaffOnboardingDrawerComponent {
         this.result.set(response); this.validating.set(false);
         if (response.eligible) this.completeSubmission(payload);
       },
-      error: () => { this.error.set('Onboarding validation could not be completed.'); this.validating.set(false); },
+      error: error => { this.applyValidationError(error, 'Onboarding validation could not be completed.'); this.validating.set(false); },
     });
   }
 
@@ -110,7 +112,7 @@ export class StaffOnboardingDrawerComponent {
         this.completed.emit(role);
         this.closed.emit();
       },
-      error: () => { this.submitting.set(false); this.error.set('The invitation could not be created. Revalidate the current identity and try again.'); },
+      error: error => { this.applyValidationError(error, 'The invitation could not be created. Revalidate the current identity and try again.'); this.submitting.set(false); },
     });
   }
 
@@ -122,6 +124,18 @@ export class StaffOnboardingDrawerComponent {
     this.error.set(null);
     this.newPerson.set(null);
     this.personEdited.set(false);
+  }
+
+  private applyValidationError(error: unknown, fallback: string): void {
+    const parsed = parseApiValidationError(error);
+    const unmapped = applyApiValidationErrors(this.form, parsed);
+    const personForm = this.personForm()?.form;
+    if (personForm) applyApiValidationErrors(personForm, parsed, { email: 'primary_email' });
+    if (parsed.kind === 'permission') {
+      personForm?.patchValue({ primary_email: '', mobile: '' }, { emitEvent: false });
+      if (personForm) clearApiValidationErrors(personForm);
+    }
+    this.error.set(unmapped.length ? `${parsed.summary ?? fallback} ${unmapped.join(' ')}` : parsed.summary ?? (Object.keys(parsed.fields).length ? fallback : parsed.message));
   }
 
   close(): void { if (!this.busy()) this.closed.emit(); }

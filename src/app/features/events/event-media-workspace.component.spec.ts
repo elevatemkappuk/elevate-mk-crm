@@ -8,7 +8,7 @@ describe('EventMediaWorkspaceComponent', () => {
     id: 1, public_id: 'media-1', event: 5, series: null, purpose: 'COVER', media_kind: 'IMAGE',
     source_type: 'UPLOAD', external_provider: '', external_video_id: '', original_filename: 'cover.png',
     mime_type: 'image/png', file_size: 1024, title: 'Cover image', caption: '', alt_text: 'Event cover',
-    display_order: 0, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+    display_order: 0, revision: 1, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
   };
   const galleryVideo: EventMedia = {
     ...image, id: 2, public_id: 'media-2', purpose: 'GALLERY', media_kind: 'VIDEO', source_type: 'EXTERNAL',

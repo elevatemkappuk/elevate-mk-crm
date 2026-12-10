@@ -36,14 +36,14 @@
       <div class="form-grid">
         <div class="crm-field crm-field--wide venue-name-field">
           <label class="crm-label" for="venue-field-name">Venue name <span aria-hidden="true">*</span></label>
-          <input class="crm-control" id="venue-field-name" formControlName="name" autocomplete="organization" />
-          @if (fieldError('name'); as message) { <p class="field-error">{{ message }}</p> }
+          <input class="crm-control" id="venue-field-name" formControlName="name" autocomplete="organization" [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched" aria-describedby="venue-error-name" />
+          <app-field-error [control]="form.controls.name" errorId="venue-error-name" [message]="fieldError('name')" />
         </div>
         @if (!drawer() || venueId) {
           <div class="crm-field crm-field--wide">
             <label class="crm-label" for="venue-field-website">Official website</label>
-            <input class="crm-control" id="venue-field-website" formControlName="official_website" type="url" autocomplete="url" />
-            @if (fieldError('official_website'); as message) { <p class="field-error">{{ message }}</p> }
+          <input class="crm-control" id="venue-field-website" formControlName="official_website" type="url" autocomplete="url" [attr.aria-invalid]="form.controls.official_website.invalid && form.controls.official_website.touched" aria-describedby="venue-error-official-website" />
+          <app-field-error [control]="form.controls.official_website" errorId="venue-error-official-website" [message]="fieldError('official_website')" />
           </div>
         }
       </div>
@@ -53,8 +53,8 @@
       <div class="form-grid venue-address-grid">
         <div class="crm-field crm-field--wide">
           <label class="crm-label" for="venue-field-address-1">Address line 1 <span aria-hidden="true">*</span></label>
-          <input class="crm-control" id="venue-field-address-1" formControlName="address_line_1" autocomplete="address-line1" />
-          @if (fieldError('address_line_1'); as message) { <p class="field-error">{{ message }}</p> }
+          <input class="crm-control" id="venue-field-address-1" formControlName="address_line_1" autocomplete="address-line1" [attr.aria-invalid]="form.controls.address_line_1.invalid && form.controls.address_line_1.touched" aria-describedby="venue-error-address-1" />
+          <app-field-error [control]="form.controls.address_line_1" errorId="venue-error-address-1" [message]="fieldError('address_line_1')" />
         </div>
         @if (!drawer() || venueId) {
           <div class="crm-field crm-field--wide">
@@ -65,18 +65,18 @@
         }
         <div class="crm-field">
           <label class="crm-label" for="venue-field-town">Town or city <span aria-hidden="true">*</span></label>
-          <input class="crm-control" id="venue-field-town" formControlName="town" autocomplete="address-level2" />
-          @if (fieldError('town'); as message) { <p class="field-error">{{ message }}</p> }
+          <input class="crm-control" id="venue-field-town" formControlName="town" autocomplete="address-level2" [attr.aria-invalid]="form.controls.town.invalid && form.controls.town.touched" aria-describedby="venue-error-town" />
+          <app-field-error [control]="form.controls.town" errorId="venue-error-town" [message]="fieldError('town')" />
         </div>
         <div class="crm-field">
           <label class="crm-label" for="venue-field-postcode">Postcode <span aria-hidden="true">*</span></label>
-          <input class="crm-control" id="venue-field-postcode" formControlName="postcode" autocomplete="postal-code" />
-          @if (fieldError('postcode'); as message) { <p class="field-error">{{ message }}</p> }
+          <input class="crm-control" id="venue-field-postcode" formControlName="postcode" autocomplete="postal-code" [attr.aria-invalid]="form.controls.postcode.invalid && form.controls.postcode.touched" aria-describedby="venue-error-postcode" />
+          <app-field-error [control]="form.controls.postcode" errorId="venue-error-postcode" [message]="fieldError('postcode')" />
         </div>
         <div class="crm-field crm-field--wide">
           <label class="crm-label" for="venue-field-country">Country <span aria-hidden="true">*</span></label>
           <app-country-selector id="venue-field-country" [value]="form.controls.country_code.value" [readonly]="true" />
-          @if (fieldError('country_code'); as message) { <p class="field-error">{{ message }}</p> }
+          <app-field-error [control]="form.controls.country_code" errorId="venue-error-country" [message]="fieldError('country_code')" />
         </div>
       </div>
     </app-crm-section-card>
@@ -92,13 +92,13 @@
             <div class="form-grid">
               <div class="crm-field">
                 <label class="crm-label" for="venue-field-latitude">Latitude</label>
-                <input class="crm-control" id="venue-field-latitude" formControlName="latitude" inputmode="decimal" />
-                @if (fieldError('latitude'); as message) { <p class="field-error">{{ message }}</p> }
+                <input class="crm-control" id="venue-field-latitude" formControlName="latitude" inputmode="decimal" aria-describedby="venue-error-latitude" />
+                <app-field-error [control]="form.controls.latitude" errorId="venue-error-latitude" [message]="fieldError('latitude')" />
               </div>
               <div class="crm-field">
                 <label class="crm-label" for="venue-field-longitude">Longitude</label>
-                <input class="crm-control" id="venue-field-longitude" formControlName="longitude" inputmode="decimal" />
-                @if (fieldError('longitude'); as message) { <p class="field-error">{{ message }}</p> }
+                <input class="crm-control" id="venue-field-longitude" formControlName="longitude" inputmode="decimal" aria-describedby="venue-error-longitude" />
+                <app-field-error [control]="form.controls.longitude" errorId="venue-error-longitude" [message]="fieldError('longitude')" />
               </div>
             </div>
           </div>

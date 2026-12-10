@@ -4,6 +4,18 @@ Last updated: 2026-09-02
 
 ## Scope
 
+Increment 3 shared error handling status: **Implemented / runtime unverified**.
+Person create, member/contact creation and edit workflows now use the shared
+API validation parser and `FieldErrorComponent` presentation. Server errors are
+attached to controls, cleared only when the edited control changes, and kept
+separate from safe form-level messages. Duplicate identity conflicts retain the
+existing review/override workflow without exposing backend detail text.
+
+When contact or demographic capabilities are revoked, the Person write draft is
+redacted immediately and protected controls/errors are cleared. Backend
+authorization remains authoritative; this client behavior prevents stale
+protected values from remaining in the editable draft.
+
 The Staff CRM People experience is the frontend for the backend-owned Person domain. It is not an independent source of truth: API permissions, BUSINESS-only visibility, identity checks, lifecycle rules, and audit creation remain authoritative on the Django API.
 
 Related guides:

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PeopleService } from '../../core/people/people.service';
 import { SpeakerService } from '../../core/speakers/speaker.service';
@@ -93,5 +94,60 @@ describe('SpeakerWritePageComponent', () => {
     component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
     component.submit();
     expect(speakerService.update).not.toHaveBeenCalled();
+  });
+
+  it('disables an unchanged Speaker edit and enables a meaningful change', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: null, areas_of_expertise: [], biography: '', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    expect(component.canSubmit()).toBe(false);
+    component.form.controls.biography.setValue('Updated biography');
+    expect(component.canSubmit()).toBe(true);
+  });
+
+  it('enables a full-profile edit when industry changes', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.presentation = 'full-profile';
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: { id: 1, name: 'Technology' }, areas_of_expertise: [], biography: '', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    expect(component.canSubmit()).toBe(false);
+    component.form.controls.industry.setValue('2');
+    expect(component.canSubmit()).toBe(true);
+  });
+
+  it('maps API field validation to the shared field errors and preserves the draft', () => {
+    speakerService.create = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400, error: { first_name: ['Use the person\'s preferred name.'] } })));
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.form.patchValue({ first_name: 'Ada', last_name: 'Lovelace' });
+    fixture.detectChanges();
+    component.submit();
+    fixture.detectChanges();
+    expect(component.form.controls.first_name.getError('api')).toBe("Use the person's preferred name.");
+    expect(component.form.controls.first_name.value).toBe('Ada');
+    expect(fixture.nativeElement.querySelector('#speaker-first-name-error')?.textContent).toContain("Use the person's preferred name.");
+  });
+
+  it('shows errors only for missing required names while optional fields remain quiet', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.submit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#speaker-first-name-error')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-last-name-error')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Review this field.');
+    expect(fixture.nativeElement.querySelector('#speaker-headline-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-job-title-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-company-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-first-name')?.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.querySelector('#speaker-last-name')?.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.textContent).not.toContain('First name and last name are required.');
+    component.form.controls.first_name.setValue('Ada');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#speaker-first-name')?.getAttribute('aria-invalid')).toBe('false');
+    expect(fixture.nativeElement.querySelector('#speaker-first-name-error')).toBeNull();
   });
 });

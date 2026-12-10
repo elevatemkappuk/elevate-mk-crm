@@ -76,4 +76,12 @@ describe('CatalogueAdminPageComponent', () => {
     expect((host.querySelector('app-crm-drawer form textarea[placeholder]') as HTMLTextAreaElement).placeholder).toBe('Briefly describe this facility for staff and event planners.');
     expect(host.textContent).toContain('Category (optional)');
   });
+
+  it('exposes the catalogue name control through the shared error association', () => {
+    fixture.componentInstance.openCreate();
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#catalogue-entry-form input') as HTMLInputElement;
+    expect(input.getAttribute('aria-describedby')).toBe('catalogue-name-error');
+    expect(fixture.nativeElement.querySelector('#catalogue-name-error')).toBeNull();
+  });
 });

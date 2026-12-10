@@ -1,17 +1,20 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { EventsService } from '../../core/events/events.service';
 import { EventCategory, EventTag } from '../../core/events/events.types';
+import { applyApiValidationErrors, clearApiValidationError, clearApiValidationErrors, parseApiValidationError } from '../../core/http/api-validation';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { eventTaxonomySlug } from './event-taxonomy';
 
 type CreationKind = 'category' | 'tag';
 
 @Component({
   selector: 'app-event-classification-editor',
-  imports: [CommonModule, CrmDrawerComponent],
+  imports: [CommonModule, ReactiveFormsModule, CrmDrawerComponent, FieldErrorComponent],
   templateUrl: './event-classification-editor.component.html',
   styleUrl: './event-classification-editor.component.css',
 })
@@ -38,12 +41,17 @@ export class EventClassificationEditorComponent {
   readonly creationError = signal<string | null>(null);
   readonly creationBusy = signal(false);
   readonly submitted = signal(false);
+  readonly creationForm = inject(FormBuilder).nonNullable.group({ name: ['', Validators.required], description: [''] });
   readonly tagSearch = signal('');
   readonly filteredTags = computed(() => {
     const query = this.tagSearch().trim().toLocaleLowerCase();
     return this.tags().filter(tag => this.tagSelected(tag.id) || !query || tag.name.toLocaleLowerCase().includes(query));
   });
   readonly selectedTagNames = computed(() => this.tags().filter(tag => this.tagSelected(tag.id)));
+
+  constructor() {
+    Object.values(this.creationForm.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationError(control)));
+  }
 
   selectCategory(value: string): void {
     if (this.disabled()) return;
@@ -62,12 +70,16 @@ export class EventClassificationEditorComponent {
   }
 
   tagSelected(tagId: number): boolean { return this.selectedTagIds().includes(tagId); }
+  setCreationName(value: string): void { this.creationName.set(value); this.creationForm.controls.name.setValue(value); }
+  setCreationDescription(value: string): void { this.creationDescription.set(value); this.creationForm.controls.description.setValue(value); }
 
   beginCreation(kind: CreationKind): void {
     if (this.disabled() || (kind === 'category' ? !this.canCreateCategory() : !this.canCreateTag())) return;
     this.creationKind.set(kind);
     this.creationName.set('');
     this.creationDescription.set('');
+    this.creationForm.reset({ name: '', description: '' });
+    clearApiValidationErrors(this.creationForm);
     this.creationError.set(null);
     this.submitted.set(false);
   }
@@ -83,6 +95,7 @@ export class EventClassificationEditorComponent {
     const name = this.creationName().trim();
     if (!kind || this.creationBusy()) return;
     this.submitted.set(true);
+    this.creationForm.markAllAsTouched();
     this.creationError.set(null);
     if (!name) {
       this.creationError.set(`Enter a ${kind} name.`);
@@ -108,19 +121,10 @@ export class EventClassificationEditorComponent {
       },
       error: error => {
         this.creationBusy.set(false);
-        this.creationError.set(this.validationMessage(error));
+        const parsed = parseApiValidationError(error);
+        const unmapped = applyApiValidationErrors(this.creationForm, parsed, { title: 'name' });
+        this.creationError.set(unmapped.length ? `${parsed.summary ?? parsed.message} ${unmapped.join(' ')}` : parsed.summary ?? (Object.keys(parsed.fields).length ? 'Review the highlighted fields and try again.' : parsed.message));
       },
     });
-  }
-
-  private validationMessage(error: { error?: unknown }): string {
-    const body = error?.error;
-    if (body && typeof body === 'object') {
-      const values = Object.values(body as Record<string, unknown>)
-        .flatMap(value => Array.isArray(value) ? value : [value])
-        .filter(value => typeof value === 'string');
-      if (values.length) return values.join(' ');
-    }
-    return 'The classification could not be created. Check the name and try again.';
   }
 }

@@ -8,7 +8,7 @@ describe('EventMediaSummaryComponent', () => {
   const base: EventMedia = {
     id: 1, public_id: 'media-1', event: 5, series: null, purpose: 'GALLERY', media_kind: 'IMAGE', source_type: 'UPLOAD',
     external_provider: '', external_video_id: '', original_filename: 'long-original-filename.png', mime_type: 'image/png', file_size: 2048,
-    title: 'Community image', caption: '', alt_text: '', display_order: 0, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+    title: 'Community image', caption: '', alt_text: '', display_order: 0, revision: 1, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
   };
 
   beforeEach(async () => {
