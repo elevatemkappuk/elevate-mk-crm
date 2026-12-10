@@ -56,6 +56,7 @@ describe('EventSponsorshipSectionComponent', () => {
     expect(fixture.componentInstance.error()).toBeNull();
     expect(fixture.componentInstance.rows()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No sponsorship agreements yet');
+    expect(fixture.nativeElement.textContent).toContain('Add an agreement to record sponsorship for this context.');
   });
 
   it('renders a permission error without requesting contextual sponsorships', () => {

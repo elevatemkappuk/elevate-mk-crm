@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
@@ -11,6 +11,7 @@ import { canManagePeople, hasStaffCrmAccess, hasStaffRole } from '../../core/aut
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { formatForbiddenError } from '../../core/http/forbidden-error';
+import { applyApiValidationErrors, clearApiValidationErrors, parseApiValidationError } from '../../core/http/api-validation';
 import { PeopleService } from '../../core/people/people.service';
 import { membershipSourceLabel } from '../../core/people/membership-source';
 import { ageRangeLabel, genderLabel } from '../../core/people/person-demographics';
@@ -44,6 +45,7 @@ import { PersonCommunityAccountSectionComponent } from './person-community-accou
 import { PersonNotesSectionComponent } from './person-notes-section.component';
 import { PersonProfileHeaderComponent } from './person-profile-header.component';
 import { redactOverviewAfterAccessLoss } from '../../core/people/person-privacy';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 type ProfessionalProfileFormMode = 'create' | 'edit' | null;
 type SkillRemovalState = number | null;
@@ -60,7 +62,6 @@ interface ProfessionalProfileFormValue {
 interface AssignSkillFormValue {
   skill: string;
 }
-
 @Component({
   selector: 'app-person-detail-page',
   imports: [
@@ -80,6 +81,7 @@ interface AssignSkillFormValue {
     PersonProfileHeaderComponent,
     CrmDrawerComponent,
     PersonWritePageComponent,
+    FieldErrorComponent,
   ],
   templateUrl: './person-detail-page.component.html',
   styleUrl: './person-detail-page.component.scss',
@@ -408,6 +410,7 @@ export class PersonDetailPageComponent {
   });
 
   constructor() {
+    [this.makeMemberForm, this.endMembershipForm, this.professionalProfileForm, this.assignSkillForm, this.assignInterestForm, this.assignTagForm, this.classificationCorrectionForm].forEach(form => (Object.values(form.controls) as AbstractControl[]).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationErrors(control))));
     effect(() => {
       const staffAccess = this.staffAccess;
       if (!staffAccess?.isReady()) return;
@@ -644,6 +647,7 @@ export class PersonDetailPageComponent {
     const current = this.person()?.record_type ?? 'COMMUNITY';
     this.classificationCorrectionForm.reset({ record_type: current, reason: '', confirmed: false });
     this.classificationCorrectionErrorMessage.set(null);
+    clearApiValidationErrors(this.classificationCorrectionForm);
     this.showClassificationCorrection.set(true);
   }
 
@@ -651,6 +655,7 @@ export class PersonDetailPageComponent {
     this.showClassificationCorrection.set(false);
     this.classificationCorrectionSubmitting.set(false);
     this.classificationCorrectionErrorMessage.set(null);
+    clearApiValidationErrors(this.classificationCorrectionForm);
     this.classificationCorrectionForm.reset({ record_type: this.person()?.record_type ?? 'COMMUNITY', reason: '', confirmed: false });
   }
 
@@ -687,12 +692,13 @@ export class PersonDetailPageComponent {
       return;
     }
     if (error.status === 409) {
-      this.classificationCorrectionErrorMessage.set(error.error?.detail ?? 'This classification conflicts with the current identity state. Refresh and review the record.');
+      this.classificationCorrectionErrorMessage.set(parseApiValidationError(error).summary ?? 'This classification conflicts with the current identity state. Refresh and review the record.');
       return;
     }
     if (error.status === 400) {
-      const fields = error.error?.record_type || error.error?.reason;
-      this.classificationCorrectionErrorMessage.set(typeof fields === 'string' ? fields : 'The correction was rejected by the backend. Review the target and reason.');
+      const parsed = parseApiValidationError(error);
+      const unmapped = applyApiValidationErrors(this.classificationCorrectionForm, parsed);
+      this.classificationCorrectionErrorMessage.set(unmapped.length ? `${parsed.summary ?? 'The correction was rejected by the backend.'} ${unmapped.join(' ')}` : parsed.summary ?? (Object.keys(parsed.fields).length ? 'Review the highlighted correction fields.' : parsed.message));
       return;
     }
     this.classificationCorrectionErrorMessage.set('The classification correction could not be completed right now. Try again.');
@@ -807,6 +813,7 @@ export class PersonDetailPageComponent {
           this.assignSkillForm.reset({ skill: '' });
         },
         error: (error: HttpErrorResponse) => {
+          applyApiValidationErrors(this.assignSkillForm, parseApiValidationError(error));
           this.skillWriteErrorMessage.set(formatAssignSkillError(error, writeSucceeded));
           this.assigningSkill.set(false);
         },
@@ -896,6 +903,7 @@ export class PersonDetailPageComponent {
           this.assignInterestForm.reset({ interest: '' });
         },
         error: (error: HttpErrorResponse) => {
+          applyApiValidationErrors(this.assignInterestForm, parseApiValidationError(error));
           this.interestWriteErrorMessage.set(formatAssignInterestError(error, writeSucceeded));
           this.assigningInterest.set(false);
         },
@@ -985,6 +993,7 @@ export class PersonDetailPageComponent {
           this.assignTagForm.reset({ tag: '' });
         },
         error: (error: HttpErrorResponse) => {
+          applyApiValidationErrors(this.assignTagForm, parseApiValidationError(error));
           this.tagWriteErrorMessage.set(formatAssignTagError(error, writeSucceeded));
           this.assigningTag.set(false);
         },
@@ -1061,6 +1070,7 @@ export class PersonDetailPageComponent {
           this.professionalProfileFormMode.set(null);
         },
         error: (error: HttpErrorResponse) => {
+          applyApiValidationErrors(this.professionalProfileForm, parseApiValidationError(error));
           this.professionalProfileErrorMessage.set(formatProfessionalProfileError(error));
           this.professionalProfileSubmitting.set(false);
         },
@@ -1098,6 +1108,7 @@ export class PersonDetailPageComponent {
           this.showMakeMemberForm.set(false);
         },
         error: (error: HttpErrorResponse) => {
+          applyApiValidationErrors(this.makeMemberForm, parseApiValidationError(error));
           this.makeMemberErrorMessage.set(formatMakeMemberError(error));
           this.makeMemberSubmitting.set(false);
         },
@@ -1142,6 +1153,7 @@ export class PersonDetailPageComponent {
           this.showEndMembershipForm.set(false);
         },
         error: (error: HttpErrorResponse) => {
+          applyApiValidationErrors(this.endMembershipForm, parseApiValidationError(error));
           this.endMembershipErrorMessage.set(formatEndMembershipError(error));
           this.endMembershipSubmitting.set(false);
         },
@@ -1401,17 +1413,7 @@ function getLocalTodayDateInputValue(): string {
 }
 
 function formatMakeMemberError(error: HttpErrorResponse): string {
-  if (error.status === 400 && error.error && typeof error.error === 'object' && !Array.isArray(error.error)) {
-    const entries = Object.entries(error.error as Record<string, unknown>)
-      .filter(([, value]) => Array.isArray(value) && value.length > 0)
-      .map(([field, value]) => `${getMakeMemberFieldLabel(field)}: ${String((value as unknown[])[0])}`);
-
-    if (entries.length > 0) {
-      return entries.join(' ');
-    }
-
-    return 'Membership details need to be corrected before this person can be made a member.';
-  }
+  if (error.status === 400) return validationFieldSummary(parseApiValidationError(error), { joined_at: 'Join date' }, 'Membership details need to be corrected before this person can be made a member.');
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to make this person a member.');
@@ -1425,17 +1427,7 @@ function formatMakeMemberError(error: HttpErrorResponse): string {
 }
 
 function formatEndMembershipError(error: HttpErrorResponse): string {
-  if (error.status === 400 && error.error && typeof error.error === 'object' && !Array.isArray(error.error)) {
-    const entries = Object.entries(error.error as Record<string, unknown>)
-      .filter(([, value]) => Array.isArray(value) && value.length > 0)
-      .map(([field, value]) => `${getEndMembershipFieldLabel(field)}: ${String((value as unknown[])[0])}`);
-
-    if (entries.length > 0) {
-      return entries.join(' ');
-    }
-
-    return 'Membership end details need to be corrected before this change can be saved.';
-  }
+  if (error.status === 400) return validationFieldSummary(parseApiValidationError(error), { ended_at: 'End date' }, 'Membership end details need to be corrected before this change can be saved.');
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to end this membership.');
@@ -1449,17 +1441,7 @@ function formatEndMembershipError(error: HttpErrorResponse): string {
 }
 
 function formatProfessionalProfileError(error: HttpErrorResponse): string {
-  if (error.status === 400 && error.error && typeof error.error === 'object' && !Array.isArray(error.error)) {
-    const entries = Object.entries(error.error as Record<string, unknown>)
-      .filter(([, value]) => Array.isArray(value) && value.length > 0)
-      .map(([field, value]) => `${getProfessionalProfileFieldLabel(field)}: ${String((value as unknown[])[0])}`);
-
-    if (entries.length > 0) {
-      return entries.join(' ');
-    }
-
-    return 'Professional Profile details need to be corrected before this change can be saved.';
-  }
+  if (error.status === 400) return validationFieldSummary(parseApiValidationError(error), { linkedin_url: 'LinkedIn URL', website_url: 'Website URL' }, 'Professional Profile details need to be corrected before this change can be saved.');
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to change this professional profile.');
@@ -1476,22 +1458,18 @@ function formatProfessionalProfileError(error: HttpErrorResponse): string {
   return 'Professional Profile could not be saved right now. Try again.';
 }
 
+function validationFieldSummary(parsed: ReturnType<typeof parseApiValidationError>, labels: Record<string, string>, fallback: string): string {
+  if (parsed.summary) return parsed.summary;
+  const fields = Object.entries(parsed.fields).map(([field, message]) => `${labels[field] ?? field}: ${message}`);
+  return fields.length ? fields.join(' ') : fallback;
+}
+
 function formatAssignSkillError(error: HttpErrorResponse, refreshFailedAfterSuccess: boolean): string {
   if (refreshFailedAfterSuccess) {
     return 'The skill change was saved, but the refreshed overview could not be loaded right now.';
   }
 
-  if (error.status === 400 && error.error && typeof error.error === 'object' && !Array.isArray(error.error)) {
-    const entries = Object.entries(error.error as Record<string, unknown>)
-      .filter(([, value]) => Array.isArray(value) && value.length > 0)
-      .map(([field, value]) => `${getAssignSkillFieldLabel(field)}: ${String((value as unknown[])[0])}`);
-
-    if (entries.length > 0) {
-      return entries.join(' ');
-    }
-
-    return 'Skill details need to be corrected before this change can be saved.';
-  }
+  if (error.status === 400) return parseApiValidationError(error).summary ?? 'Skill details need to be corrected before this change can be saved.';
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to assign skills.');
@@ -1533,17 +1511,7 @@ function formatAssignInterestError(error: HttpErrorResponse, refreshFailedAfterS
     return 'The interest change was saved, but the refreshed overview could not be loaded right now.';
   }
 
-  if (error.status === 400 && error.error && typeof error.error === 'object' && !Array.isArray(error.error)) {
-    const entries = Object.entries(error.error as Record<string, unknown>)
-      .filter(([, value]) => Array.isArray(value) && value.length > 0)
-      .map(([field, value]) => `${getAssignInterestFieldLabel(field)}: ${String((value as unknown[])[0])}`);
-
-    if (entries.length > 0) {
-      return entries.join(' ');
-    }
-
-    return 'Interest details need to be corrected before this change can be saved.';
-  }
+  if (error.status === 400) return parseApiValidationError(error).summary ?? 'Interest details need to be corrected before this change can be saved.';
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to assign interests.');
@@ -1585,17 +1553,7 @@ function formatAssignTagError(error: HttpErrorResponse, refreshFailedAfterSucces
     return 'The tag change was saved, but the refreshed overview could not be loaded right now.';
   }
 
-  if (error.status === 400 && error.error && typeof error.error === 'object' && !Array.isArray(error.error)) {
-    const entries = Object.entries(error.error as Record<string, unknown>)
-      .filter(([, value]) => Array.isArray(value) && value.length > 0)
-      .map(([field, value]) => `${getAssignTagFieldLabel(field)}: ${String((value as unknown[])[0])}`);
-
-    if (entries.length > 0) {
-      return entries.join(' ');
-    }
-
-    return 'Tag details need to be corrected before this change can be saved.';
-  }
+  if (error.status === 400) return parseApiValidationError(error).summary ?? 'Tag details need to be corrected before this change can be saved.';
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to assign tags.');
@@ -1630,68 +1588,4 @@ function formatRemoveTagError(error: HttpErrorResponse, refreshFailedAfterSucces
   }
 
   return 'Tag could not be removed right now. Try again.';
-}
-
-function getMakeMemberFieldLabel(field: string): string {
-  switch (field) {
-    case 'joined_at':
-      return 'Join date';
-    case 'membership_source':
-      return 'Membership source';
-    default:
-      return 'Membership';
-  }
-}
-
-function getEndMembershipFieldLabel(field: string): string {
-  switch (field) {
-    case 'ended_at':
-      return 'End date';
-    default:
-      return 'Membership';
-  }
-}
-
-function getProfessionalProfileFieldLabel(field: string): string {
-  switch (field) {
-    case 'job_title':
-      return 'Job title';
-    case 'company':
-      return 'Company';
-    case 'industry':
-      return 'Industry';
-    case 'career_stage':
-      return 'Career stage';
-    case 'linkedin_url':
-      return 'LinkedIn URL';
-    default:
-      return 'Professional Profile';
-  }
-}
-
-function getAssignSkillFieldLabel(field: string): string {
-  switch (field) {
-    case 'skill':
-      return 'Skill';
-    default:
-      return 'Skill';
-  }
-}
-
-function getAssignInterestFieldLabel(field: string): string {
-  switch (field) {
-    case 'interest':
-      return 'Interest';
-    default:
-      return 'Interest';
-  }
-}
-
-function getAssignTagFieldLabel(field: string): string {
-  switch (field) {
-    case 'tag':
-      return 'Tag';
-    default:
-      return 'Tag';
-  }
 }

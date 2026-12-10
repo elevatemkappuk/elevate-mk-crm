@@ -224,6 +224,30 @@ materially changed workflows must document any intentional exception beside
 their feature contract and add proportionate authorization, preservation and
 failure-path coverage before being described as verified.
 
+## Form submission eligibility standard
+
+Every form, drawer and dialog submission control must use genuine disabled
+semantics until the operation is eligible. Eligibility combines valid and
+settled Angular form state (`valid` and not `pending`) with permission,
+dependency, conflict and in-flight guards. Optional empty fields remain valid.
+Create flows may enable immediately when prepopulated values are valid; they
+must not require artificial interaction.
+
+Edit flows must compare normalized writable values with the saved baseline and
+disable Save when no meaningful authorized change exists. Do not use `dirty` as
+the sole change detector, and do not apply edit diff rules to POST commands,
+confirmation actions or other domain-specific operations. Keep a defensive
+eligibility guard in the submit handler for keyboard, native and programmatic
+submission paths.
+
+Server validation must continue to use the shared error parser and field error
+state so correcting a field re-enables submission without clearing unrelated
+errors. Transient failures must leave a recoverable draft. Permission loss,
+stale revisions and unavailable dependent data must invalidate protected
+submission state. Domain-specific exceptions are allowed for command workflows
+only when their preconditions and user-facing blocker are documented near the
+feature; a disabled button must not be the only explanation.
+
 ### Coverage reconciliation and intentional exceptions
 
 The accepted Change-Aware PATCH review covered the following CRM areas:
@@ -275,9 +299,13 @@ an optional centred maximum width. No existing feature page adopts this yet.
 
 ## Shared components and migration boundaries
 
-The five existing shared UI components consume tokens without changing their
-inputs or outputs. Confirmation retains confirm-first initial focus, Escape and
-backdrop cancellation, and busy guards. Focus wraps within its two enabled buttons;
+The five existing shared UI components consume tokens and preserve their
+established contracts. Confirmation uses Cancel-first initial focus for destructive
+confirmations and confirm-first focus for ordinary actions, with Escape and
+backdrop cancellation and busy guards. Destructive confirmation actions use the
+shared trash icon by default; callers may provide a different icon only when the
+operation's meaning requires it. Confirmation message emphasis is rendered from
+text-bound message parts, never interpolated markup. Focus wraps within its two enabled buttons;
 the container holds focus while busy. Closing or destroying the dialog restores
 the connected opener. IDs are unique per instance. This is the current single-modal
 pattern, not a framework for stacked dialogs or arbitrary projected controls.
@@ -400,6 +428,85 @@ Every invalid control must retain the shared error border, expose
 Keep unsaved values, clear resolved errors on correction, and use an error toast
 for a failed submission without replacing the persistent inline message.
 
+### Shared API validation and field-error standard
+
+`src/app/core/http/api-validation.ts` is the canonical CRM boundary for mapping
+safe API validation responses into reactive forms. New forms and drawers must
+use `parseApiValidationError` and `applyApiValidationErrors`; consumers may
+provide explicit field aliases when an API field name differs from the form
+control name. Unmapped, cross-field and transport errors remain at form level;
+field-addressable errors must stay beside their owning control.
+
+Use `FieldErrorComponent` from `src/app/shared/ui/field-error.component.ts` for
+the common inline presentation. Each control must have one stable, unique error
+ID, bind `aria-invalid` and `aria-describedby`, and only announce messages once
+they are actionable (touched or submitted). Domain-specific messages may be
+passed explicitly, but must not replace a more precise server message without
+an intentional precedence rule.
+
+On value changes, clear only the edited control's API error while preserving
+other API errors and client validators. Do not clear the whole form's server
+state because an unrelated field changed. On submission, reveal invalid fields,
+focus the first invalid control, prevent duplicate requests, preserve entered
+values after recoverable failures, and keep safe form-level errors persistent.
+For `409` revision conflicts, retain the draft for review, refresh authoritative
+state where appropriate, and prevent retrying with stale revisions until the
+user deliberately reopens or otherwise obtains a fresh baseline. Never expose
+raw response payloads, technical implementation details, restricted values,
+credentials or tokens. Collection and nested-form extensions must retain these
+same invariants and add focused traversal/error-mapping tests before adoption.
+
+#### Nested groups and FormArrays
+
+The shared utility supports `FormGroup`, `FormArray`, and groups nested inside
+arrays. Backend paths use dot-separated control paths, including numeric array
+indexes: `speakers.0.name`. An array of primitive messages remains attached to
+the owning field (`tags`), while an array of objects is traversed by index.
+Nested `non_field_errors`, `detail`, and `__all__` messages attach to their
+owning group or array; top-level non-field messages remain form-level.
+
+Use explicit aliases for contract differences. Exact indexed aliases are valid,
+and wildcard aliases preserve the array index, for example:
+
+```ts
+applyApiValidationErrors(form, parsed, {
+  'speakers.*.name': 'rows.*.label',
+});
+```
+
+For requests that can outlive an editable collection, capture
+`captureApiValidationStructure(form)` before submission and pass the snapshot
+as the fourth argument to `applyApiValidationErrors`. The helper compares
+`FormArray` control identities and order. If an entry was added, removed or
+reordered while the request was in flight, indexed response errors are rejected
+as stale instead of being attached to a different logical record; the caller
+should present the returned unmapped message at form level or refresh the
+authoritative state. Flat and non-indexed errors remain compatible.
+
+Apply errors to the actual nested control rather than copying messages into a
+parallel signal. Subscribe each editable nested control to
+`clearApiValidationError(control)` so editing one row clears only that row and
+field. `clearApiValidationErrors` recursively clears a form when resetting or
+closing it. FormArray additions, removals, and reordering should operate on the
+actual controls so errors move with their record; never reuse a stale indexed
+error map for a newly created row. Consumers remain responsible for capturing a
+submission snapshot and deciding how to handle a rejected stale response.
+
+For focus, provide a stable `data-form-control-path` or
+`data-form-control-name` matching the mapped path where repeated controls need
+disambiguation. The shared focus helper traverses nested controls in order and
+skips disabled controls; collapsed or permission-restricted sections must be
+opened or invalidated by the owning feature before focus is requested. Do not
+use nested validation to reveal protected values or bypass capability-aware
+field rendering. Nested server messages remain subject to the same safe-message
+filtering, backend-authoritative authorization, draft-redaction, and privacy
+rules as flat forms.
+
+This is an adoption standard, not an application-wide migration mandate. New
+and materially changed forms must follow it; existing local handlers remain
+documented migration exceptions until an incremental module migration is
+approved.
+
 Helper text must explain what staff should enter or what the action does. Do not
 mention missing dependencies, internal sanitization, database constraints,
 framework limitations or development configuration. Shared drawers and dialogs
@@ -490,3 +597,23 @@ pattern. Venue-specific tabs include Spaces and Contacts; Space workspaces retai
 parent Venue location as inherited context and do not expose a nested Spaces or
 independent Contacts tab. Operational editors should be scoped to the selected tab
 and should reuse `CrmDrawerComponent` for future form-drawer conversions.
+
+## Detail section header and empty-state standard
+
+Bounded sections within Event, Event Series and other CRM detail workspaces use
+the shared `.crm-section-heading` structure: a left-aligned title and supporting
+context in `.crm-section-heading__copy`, with status indicators and authorized
+section actions in `.crm-section-heading__actions`. Keep the action area in the
+same header position for empty and populated states. Section-level create or
+continue actions use the solid teal `crm-button crm-button--secondary` variant
+with the shared `.crm-button__icon` plus icon; gold `crm-button--brand` remains
+reserved for page-level primary actions.
+
+Use `StateMessageComponent` (`app-state-message`) for section empty states with
+`centered`, a relevant icon path, concise heading and supporting message. Keep
+the shared full-width surface, border, radius, spacing and minimum height. Empty
+state copy must reflect the effective permission and lifecycle state: do not
+instruct read-only or unauthorized users to perform an unavailable action.
+Reuse this pattern for Event Series sections while preserving genuine domain
+differences. Do not add feature-local empty-state cards, action placement or
+button/icon styling when these shared patterns apply.

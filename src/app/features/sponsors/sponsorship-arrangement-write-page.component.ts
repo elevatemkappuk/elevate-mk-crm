@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -34,6 +34,7 @@ export class SponsorshipArrangementWritePageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private accessEpoch = 0;
   readonly id = Number(this.route.snapshot.paramMap.get('id')) || null;
   readonly returnContext: ArrangementReturnContext | null = readArrangementCreationContext(this.route.snapshot.queryParamMap);
   readonly editing = this.id !== null;
@@ -67,6 +68,14 @@ export class SponsorshipArrangementWritePageComponent {
   } });
 
   constructor(private readonly eventsService: EventsService) {
+    effect(() => {
+      const status = this.access.status();
+      const allowed = status === 'ready' && this.access.hasCapability('EVENTS_READ') && this.canManage();
+      if (status !== 'idle' && status !== 'loading' && !allowed) {
+        this.accessEpoch += 1;
+        this.clearProtectedState();
+      }
+    });
     this.search$.pipe(debounceTime(250), distinctUntilChanged((a, b) => a.kind === b.kind && a.value === b.value), takeUntilDestroyed(this.destroyRef)).subscribe(({ kind, value }) => {
       if (kind === 'sponsor') this.loadSponsors(value); else if (kind === 'event') this.loadEvents(value); else this.loadSeries(value);
     });
@@ -86,28 +95,31 @@ export class SponsorshipArrangementWritePageComponent {
 
   loadSponsors(q: string, page = 1, append = false): void {
     const request = ++this.selectorRequests.sponsor;
+    const epoch = this.accessEpoch;
     this.selectorPages.sponsor = page;
     this.setSelectorState('sponsor', true, false);
     this.service.list({ q, sponsor_type: '', classification: '', lifecycle: 'active', ordering: 'name', page, page_size: 25 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: value => { if (request !== this.selectorRequests.sponsor) return; this.sponsors.update(items => append ? [...items, ...value.results] : value.results); this.selectorHasMore.update(state => ({ ...state, sponsor: !!value.next })); this.setSelectorState('sponsor', false, false); },
+      next: value => { if (request !== this.selectorRequests.sponsor || epoch !== this.accessEpoch || !this.canAccess()) return; this.sponsors.update(items => append ? [...items, ...value.results] : value.results); this.selectorHasMore.update(state => ({ ...state, sponsor: !!value.next })); this.setSelectorState('sponsor', false, false); },
       error: () => { if (request !== this.selectorRequests.sponsor) return; this.setSelectorState('sponsor', false, true); },
     });
   }
   loadEvents(q: string, page = 1, append = false): void {
     const request = ++this.selectorRequests.event;
+    const epoch = this.accessEpoch;
     this.selectorPages.event = page;
     this.setSelectorState('event', true, false);
     this.eventsService.list({ q, status: '', publication_status: '', format: '', visibility: '', category: null, series: null, from_date: '', to_date: '', ordering: 'start_at', page, page_size: 25 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: value => { if (request !== this.selectorRequests.event) return; this.events.update(items => append ? [...items, ...value.results] : value.results); this.selectorHasMore.update(state => ({ ...state, event: !!value.next })); this.setSelectorState('event', false, false); },
+      next: value => { if (request !== this.selectorRequests.event || epoch !== this.accessEpoch || !this.canAccess()) return; this.events.update(items => append ? [...items, ...value.results] : value.results); this.selectorHasMore.update(state => ({ ...state, event: !!value.next })); this.setSelectorState('event', false, false); },
       error: () => { if (request !== this.selectorRequests.event) return; this.setSelectorState('event', false, true); },
     });
   }
   loadSeries(_q: string, page = 1, append = false): void {
     const request = ++this.selectorRequests.series;
+    const epoch = this.accessEpoch;
     this.selectorPages.series = page;
     this.setSelectorState('series', true, false);
     this.eventsService.listSeries({ page, page_size: 25 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: value => { if (request !== this.selectorRequests.series) return; const results = Array.isArray(value) ? value : value.results; this.series.update(items => append ? [...items, ...results] : results); this.selectorHasMore.update(state => ({ ...state, series: !Array.isArray(value) && !!value.next })); this.setSelectorState('series', false, false); },
+      next: value => { if (request !== this.selectorRequests.series || epoch !== this.accessEpoch || !this.canAccess()) return; const results = Array.isArray(value) ? value : value.results; this.series.update(items => append ? [...items, ...results] : results); this.selectorHasMore.update(state => ({ ...state, series: !Array.isArray(value) && !!value.next })); this.setSelectorState('series', false, false); },
       error: () => { if (request !== this.selectorRequests.series) return; this.setSelectorState('series', false, true); },
     });
   }
@@ -162,8 +174,9 @@ export class SponsorshipArrangementWritePageComponent {
 
   load(): void {
     if (!this.id) return;
+    const epoch = this.accessEpoch;
     this.service.arrangement(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: item => { this.item.set(item); this.loading.set(false); this.sponsorSearch.set(item.sponsor?.display_name ?? ''); this.eventSearch.set(item.target.type === 'EVENT' ? item.target.name ?? '' : ''); this.seriesSearch.set(item.target.type === 'EVENT_SERIES' ? item.target.name ?? '' : ''); this.form.patchValue({ sponsor_id: item.sponsor_id, scope: item.scope, event_id: item.target.type === 'EVENT' ? String(item.target.id ?? '') : '', event_series_id: item.target.type === 'EVENT_SERIES' ? String(item.target.id ?? '') : '', contribution_type: item.contribution_type, agreement_summary: item.agreement_summary, agreement_date: item.agreement_date ?? '', agreed_amount: item.agreed_amount ?? '', received_amount: item.received_amount ?? '0', payment_due_date: item.payment_due_date ?? '', start_date: item.start_date ?? '', end_date: item.end_date ?? '', open_ended: !item.end_date }); this.toggleOpenEnded(!item.end_date); this.form.markAsPristine(); this.loadSponsors(''); if (item.scope === 'EVENT') this.loadEvents(''); if (item.scope === 'EVENT_SERIES') this.loadSeries(''); },
+      next: item => { if (epoch !== this.accessEpoch || !this.canAccess()) return; this.item.set(item); this.loading.set(false); this.sponsorSearch.set(item.sponsor?.display_name ?? ''); this.eventSearch.set(item.target.type === 'EVENT' ? item.target.name ?? '' : ''); this.seriesSearch.set(item.target.type === 'EVENT_SERIES' ? item.target.name ?? '' : ''); this.form.patchValue({ sponsor_id: item.sponsor_id, scope: item.scope, event_id: item.target.type === 'EVENT' ? String(item.target.id ?? '') : '', event_series_id: item.target.type === 'EVENT_SERIES' ? String(item.target.id ?? '') : '', contribution_type: item.contribution_type, agreement_summary: item.agreement_summary, agreement_date: item.agreement_date ?? '', agreed_amount: item.agreed_amount ?? '', received_amount: item.received_amount ?? '0', payment_due_date: item.payment_due_date ?? '', start_date: item.start_date ?? '', end_date: item.end_date ?? '', open_ended: !item.end_date }); this.toggleOpenEnded(!item.end_date); this.form.markAsPristine(); this.loadSponsors(''); if (item.scope === 'EVENT') this.loadEvents(''); if (item.scope === 'EVENT_SERIES') this.loadSeries(''); },
       error: () => { this.loading.set(false); this.error.set('The agreement could not be loaded.'); },
     });
   }
@@ -174,10 +187,10 @@ export class SponsorshipArrangementWritePageComponent {
     if (!this.access.hasCapability('EVENTS_READ') || !this.canManage() || this.saving()) { this.form.markAllAsTouched(); return; }
     if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set('Please correct the highlighted fields before creating the draft.'); return; }
     if ((value.scope === 'EVENT' && !value.event_id) || (value.scope === 'EVENT_SERIES' && !value.event_series_id)) { this.error.set(value.scope === 'EVENT' ? 'Select an Event.' : 'Select an Event Series.'); return; }
-    const payload = this.payload(); this.saving.set(true); this.error.set(null);
+    const payload = this.payload(); const epoch = this.accessEpoch; this.saving.set(true); this.error.set(null);
     const request = this.editing && this.id !== null ? this.service.updateArrangement(this.id, { ...payload, expected_revision: this.item()?.revision }) : this.service.createArrangement(payload);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: item => { this.saving.set(false); this.toast.success(this.editing ? 'Agreement updated' : 'Agreement created'); void this.router.navigate(['/sponsorship-arrangements', item.id], { queryParams: this.returnQueryParams() }); },
+      next: item => { if (epoch !== this.accessEpoch || !this.canAccess()) { this.saving.set(false); return; } this.saving.set(false); this.toast.success(this.editing ? 'Agreement updated' : 'Agreement created'); void this.router.navigate(['/sponsorship-arrangements', item.id], { queryParams: this.returnQueryParams() }); },
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
         const parsed = parseApiValidationError(error);
@@ -190,6 +203,15 @@ export class SponsorshipArrangementWritePageComponent {
   }
 
   canManage(): boolean { return !!this.auth.currentUser()?.staff_roles.some(role => role === 'CRM_ADMIN' || role === 'CRM_MANAGER'); }
+  private canAccess(): boolean { return this.access.hasCapability('EVENTS_READ') && this.canManage(); }
+  private clearProtectedState(): void {
+    this.item.set(null); this.sponsors.set([]); this.events.set([]); this.series.set([]);
+    this.sponsorSearch.set(''); this.eventSearch.set(''); this.seriesSearch.set('');
+    this.sponsorOpen.set(false); this.eventOpen.set(false); this.seriesOpen.set(false);
+    this.selectorLoading.set({ sponsor: false, event: false, series: false });
+    this.form.reset({ sponsor_id: 0, scope: 'ORGANIZATION_WIDE', event_id: '', event_series_id: '', contribution_type: 'NON_FINANCIAL', agreement_summary: '', agreement_date: '', agreed_amount: '', received_amount: '0', payment_due_date: '', start_date: '', end_date: '', open_ended: false });
+    this.form.markAsPristine(); this.loading.set(false); this.saving.set(false);
+  }
   fieldError(name: string): string | null { const errors = this.form.get(name)?.errors; return (errors?.['api'] as string | undefined) ?? (errors?.['currency'] as string | undefined) ?? null; }
   isScope(scope: ArrangementScope): boolean { return this.form.controls.scope.value === scope; }
   private payload(): Record<string, unknown> {

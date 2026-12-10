@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { SpeakerService } from '../../core/speakers/speaker.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { ToastService } from '../../shared/ui/toast.service';
+import { API_CONFIG } from '../../core/http/api-config';
 import { SpeakerAssignmentWorkspaceComponent } from './speaker-assignment-workspace.component';
 
 describe('SpeakerAssignmentWorkspaceComponent', () => {
@@ -24,6 +25,7 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
       imports: [SpeakerAssignmentWorkspaceComponent],
       providers: [
         { provide: SpeakerService, useValue: service },
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
         { provide: StaffAccessService, useValue: { status: accessStatus, hasCapability: (capability: string) => capabilities.has(capability) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
@@ -36,6 +38,17 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(component.label('KEYNOTE')).toBe('Keynote Speaker');
     expect(component.label('GUEST')).toBe('Guest Speaker');
     expect(component.label('WORKSHOP_LEADER')).toBe('Workshop Leader');
+  });
+
+  it('uses the shared section header action and empty-state presentation', () => {
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    fixture.componentRef.setInput('parentType', 'event');
+    fixture.componentRef.setInput('parentId', 12);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.crm-section-heading__actions .crm-button--secondary')?.textContent).toContain('Add speaker');
+    expect(fixture.nativeElement.textContent).toContain('No speakers assigned yet');
+    expect(fixture.nativeElement.textContent).toContain('Add speakers to build your event speaker lineup.');
   });
 
   it('loads an initial candidate page when the add drawer opens and preserves selected value state', () => {
@@ -92,6 +105,21 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(component.role()).toBe('SPEAKER');
     component.switchMode(false);
     expect(component.createMode()).toBe(false);
+  });
+
+  it('disables Create and assign while required new Speaker fields are invalid', () => {
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.parentType = 'event';
+    component.parentId = 12;
+    component.openAssign();
+    component.openCreate();
+    fixture.detectChanges();
+
+    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const button = Array.from(buttons).find((item) => item.textContent?.includes('Create and assign')) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fixture.destroy();
   });
 
   it('does not expose new Speaker creation without both read and create capabilities', () => {

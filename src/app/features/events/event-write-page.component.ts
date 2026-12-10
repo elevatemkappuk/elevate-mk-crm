@@ -8,7 +8,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { EventsService } from '../../core/events/events.service';
-import { EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, LocationSource } from '../../core/events/events.types';
+import { AgendaReschedulePreview, EventCategory, EventMedia, EventRecord, EventTag, EventWriteRequest, LocationSource } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
@@ -41,6 +41,8 @@ export class EventWritePageComponent implements OnDestroy {
   readonly drawer = input(false);
   readonly mode = input<'create' | 'edit' | 'reschedule'>('create');
   readonly rescheduleEvent = input<EventRecord | null>(null);
+  readonly agendaPreview = signal<AgendaReschedulePreview | null>(null);
+  readonly agendaLoading = signal(false);
   readonly cancelled = output<void>();
   readonly saved = output<EventRecord>();
   private readonly destroyRef = inject(DestroyRef);
@@ -90,6 +92,7 @@ export class EventWritePageComponent implements OnDestroy {
     category: [null as number | null],
     tags: [[] as number[]],
     reason: [''],
+    move_agenda: [false],
   }, { validators: eventScheduleRangeValidator });
 
   readonly canCreate = () => this.access.hasCapability('EVENTS_CREATE');
@@ -125,6 +128,7 @@ export class EventWritePageComponent implements OnDestroy {
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (Object.keys(this.fieldErrors()).length) this.fieldErrors.set({});
       if (this.error()) this.error.set(null);
+      if (this.mode() === 'reschedule' && this.agendaPreview()) this.agendaPreview.set(null);
     });
     effect(() => {
       const event = this.rescheduleEvent();
@@ -176,7 +180,10 @@ export class EventWritePageComponent implements OnDestroy {
     this.loading.set(false);
     this.form.reset({ name: event.name, short_description: '', description_html: '', start_at: this.toLocalInput(event.start_at), end_at: event.end_at ? this.toLocalInput(event.end_at) : '', timezone: event.timezone, location_name: '', location_source: null, location_details: '', venue_space: null, format: event.format, online_platform: '', online_join_url: '', online_access_instructions: '', visibility: event.visibility, venue: event.venue, category: null, tags: [], reason: '' });
     this.form.markAsPristine();
+    this.eventsAgenda(event.id);
   }
+  private eventsAgenda(id: number): void { this.service.getAgenda(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: agenda => { if (agenda.items.length) this.agendaPreview.set(null); } }); }
+  previewAgendaMovement(): void { const raw = this.form.getRawValue(); const id = this.rescheduleEvent()?.id ?? this.eventId; const startAt = raw.start_at ? this.toIso(raw.start_at) : null; const endAt = raw.end_at ? this.toIso(raw.end_at) : null; if (!id || !startAt || !endAt) { this.error.set('Enter a valid replacement schedule before previewing agenda movement.'); return; } this.agendaLoading.set(true); this.service.previewAgendaReschedule(id, { start_at: startAt, end_at: endAt, timezone: raw.timezone.trim() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: preview => { this.agendaPreview.set(preview); this.agendaLoading.set(false); }, error: error => { this.agendaLoading.set(false); this.toast.error('Agenda preview unavailable', parseApiValidationError(error).summary ?? undefined); } }); }
 
   private loadExistingEvent(): void {
     if (!this.eventId || this.access.status() !== 'ready' || !this.canWrite()) return;
@@ -382,9 +389,10 @@ export class EventWritePageComponent implements OnDestroy {
     const startAt = this.toIso(raw.start_at);
     const endAt = raw.end_at ? this.toIso(raw.end_at) : null;
     if (!id || !startAt || (raw.end_at && !endAt)) { this.error.set('Enter a valid replacement schedule.'); return; }
+    if (raw.move_agenda && !this.agendaPreview()) { this.error.set('Preview the coordinated agenda movement before saving.'); return; }
     this.saving.set(true);
     this.error.set(null);
-    this.service.reschedule(id, { start_at: startAt, end_at: endAt, timezone: raw.timezone.trim(), reason: raw.reason.trim() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.reschedule(id, { start_at: startAt, end_at: endAt, timezone: raw.timezone.trim(), reason: raw.reason.trim(), agenda_mode: raw.move_agenda ? 'SHIFT_AGENDA' : 'REJECT_INVALID', ...(raw.move_agenda && this.agendaPreview() ? { expected_event_schedule: this.agendaPreview()!.original_schedule, expected_agenda_revision: this.agendaPreview()!.agenda_revision ?? undefined } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => { this.saving.set(false); this.form.markAsPristine(); this.event.set(event); this.toast.success('Event rescheduled', 'The replacement schedule is saved.'); this.saved.emit(event); },
       error: error => { this.saving.set(false); const parsed = parseApiValidationError(error); this.fieldErrors.set(parsed.fields); this.error.set(null); this.toast.error('Event could not be rescheduled', parsed.summary || 'Review the highlighted fields and try again.'); },
     });

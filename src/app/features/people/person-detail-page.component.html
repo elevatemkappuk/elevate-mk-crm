@@ -68,13 +68,13 @@
                   </label>
                   <label>
                     <span>Correction reason</span>
-                    <textarea formControlName="reason" rows="3" maxlength="500" placeholder="Explain why this correction is required"></textarea>
+                    <textarea id="classification-reason" formControlName="reason" rows="3" maxlength="500" placeholder="Explain why this correction is required" aria-describedby="classification-reason-error"></textarea>
                   </label>
                   <label class="confirmation-choice">
                     <input type="checkbox" formControlName="confirmed" />
                     <span>I confirm this sensitive classification correction is authorized.</span>
                   </label>
-                  @if (classificationCorrectionForm.controls.reason.invalid && classificationCorrectionForm.controls.reason.touched) { <p class="form-error">A correction reason is required.</p> }
+                  <app-field-error [control]="classificationCorrectionForm.controls.reason" errorId="classification-reason-error" message="A correction reason is required." />
                   @if (classificationCorrectionForm.controls.confirmed.invalid && classificationCorrectionForm.controls.confirmed.touched) { <p class="form-error">Confirmation is required before applying this correction.</p> }
                   @if (classificationCorrectionErrorMessage()) { <p class="form-error" role="alert">{{ classificationCorrectionErrorMessage() }}</p> }
                   <div class="form-actions">
@@ -181,7 +181,7 @@
                 @if (availableSkills().length) {
                   <label>
                     <span>Skill</span>
-                    <select formControlName="skill" [disabled]="skillsCatalogLoading() || !!skillsCatalogErrorMessage()">
+                      <select formControlName="skill" [disabled]="skillsCatalogLoading() || !!skillsCatalogErrorMessage()" aria-describedby="assign-skill-error">
                       <option value="">Select a skill...</option>
                       @for (skill of availableSkills(); track skill.id) {
                         <option [value]="skill.id">{{ skill.name }}</option>
@@ -200,9 +200,7 @@
                   <p class="form-error">{{ skillsCatalogErrorMessage() }}</p>
                 }
 
-                @if (showAssignSkillRequiredError()) {
-                  <p class="form-error">Skill is required.</p>
-                }
+                <app-field-error [control]="assignSkillForm.controls.skill" errorId="assign-skill-error" message="Skill is required." />
 
                 @if (skillWriteErrorMessage()) {
                   <p class="form-error">{{ skillWriteErrorMessage() }}</p>
@@ -293,6 +291,7 @@
                     <span>Interest</span>
                     <select
                       formControlName="interest"
+                      aria-describedby="assign-interest-error"
                       [disabled]="interestsCatalogLoading() || !!interestsCatalogErrorMessage()"
                     >
                       <option value="">Select an interest...</option>
@@ -313,9 +312,7 @@
                   <p class="form-error">{{ interestsCatalogErrorMessage() }}</p>
                 }
 
-                @if (showAssignInterestRequiredError()) {
-                  <p class="form-error">Interest is required.</p>
-                }
+                <app-field-error [control]="assignInterestForm.controls.interest" errorId="assign-interest-error" message="Interest is required." />
 
                 @if (interestWriteErrorMessage()) {
                   <p class="form-error">{{ interestWriteErrorMessage() }}</p>
@@ -411,7 +408,7 @@
                 @if (availableTags().length) {
                   <label>
                     <span>Tag</span>
-                    <select formControlName="tag" [disabled]="tagsCatalogLoading() || !!tagsCatalogErrorMessage()">
+                      <select formControlName="tag" [disabled]="tagsCatalogLoading() || !!tagsCatalogErrorMessage()" aria-describedby="assign-tag-error">
                       <option value="">Select a tag...</option>
                       @for (tag of availableTags(); track tag.id) {
                         <option [value]="tag.id">{{ tag.name }}</option>
@@ -430,9 +427,7 @@
                   <p class="form-error">{{ tagsCatalogErrorMessage() }}</p>
                 }
 
-                @if (showAssignTagRequiredError()) {
-                  <p class="form-error">Tag is required.</p>
-                }
+                <app-field-error [control]="assignTagForm.controls.tag" errorId="assign-tag-error" message="Tag is required." />
 
                 @if (tagWriteErrorMessage()) {
                   <p class="form-error">{{ tagWriteErrorMessage() }}</p>
@@ -507,14 +502,12 @@
                     <form class="membership-form end-membership-form" [formGroup]="endMembershipForm" (ngSubmit)="submitEndMembership()">
                       <label>
                         <span>End date</span>
-                        <input type="date" formControlName="ended_at" [attr.min]="membership()?.joined_at ?? null" />
+                        <input id="end-membership-date" type="date" formControlName="ended_at" [attr.min]="membership()?.joined_at ?? null" aria-describedby="end-membership-date-error" />
                       </label>
 
                       <p class="form-note">This person will become a Former Member.</p>
 
-                      @if (showEndMembershipRequiredError()) {
-                        <p class="form-error">End date is required.</p>
-                      }
+                      <app-field-error [control]="endMembershipForm.controls.ended_at" errorId="end-membership-date-error" message="End date is required." />
 
                       @if (showEndMembershipBeforeJoinedError()) {
                         <p class="form-error">
@@ -549,12 +542,10 @@
                     <form class="membership-form" [formGroup]="makeMemberForm" (ngSubmit)="submitMakeMember()">
                       <label class="join-date">
                         <span>Join date</span>
-                        <input type="date" formControlName="joined_at" />
+                        <input id="make-member-date" type="date" formControlName="joined_at" aria-describedby="make-member-date-error" />
                       </label>
 
-                      @if (makeMemberForm.invalid && makeMemberForm.touched) {
-                        <p class="form-error">Join date is required.</p>
-                      }
+                      <app-field-error [control]="makeMemberForm.controls.joined_at" errorId="make-member-date-error" message="Join date is required." />
 
                       @if (makeMemberErrorMessage()) {
                         <p class="form-error">{{ makeMemberErrorMessage() }}</p>
@@ -620,37 +611,37 @@
                 <fieldset [disabled]="professionalProfileSubmitting()">
                 <label>
                   <span>Job title</span>
-                  <input type="text" formControlName="job_title" />
+                  <input id="professional-job-title" type="text" formControlName="job_title" aria-describedby="professional-job-title-error" /><app-field-error [control]="professionalProfileForm.controls.job_title" errorId="professional-job-title-error" />
                 </label>
 
                 <label>
                   <span>Company</span>
-                  <input type="text" formControlName="company" />
+                  <input id="professional-company" type="text" formControlName="company" aria-describedby="professional-company-error" /><app-field-error [control]="professionalProfileForm.controls.company" errorId="professional-company-error" />
                 </label>
 
                 <label>
                   <span>Industry</span>
-                  <select formControlName="industry" [disabled]="industriesLoading() || !!industriesLoadErrorMessage()">
+                  <select formControlName="industry" [disabled]="industriesLoading() || !!industriesLoadErrorMessage()" aria-describedby="professional-industry-error">
                     <option value="">No industry</option>
                     @for (industry of industries(); track industry.id) {
                       <option [value]="industry.id">{{ industry.name }}</option>
                     }
-                  </select>
+                  </select><app-field-error [control]="professionalProfileForm.controls.industry" errorId="professional-industry-error" />
                 </label>
 
                 <label>
                   <span>Career stage</span>
-                  <select formControlName="career_stage">
+                  <select formControlName="career_stage" aria-describedby="professional-career-stage-error">
                     <option value="">Not specified</option>
                     @for (option of careerStageOptions; track option.value) {
                       <option [value]="option.value">{{ option.label }}</option>
                     }
-                  </select>
+                  </select><app-field-error [control]="professionalProfileForm.controls.career_stage" errorId="professional-career-stage-error" />
                 </label>
 
                 <label>
                   <span>LinkedIn URL</span>
-                  <input type="url" formControlName="linkedin_url" />
+                  <input id="professional-linkedin" type="url" formControlName="linkedin_url" aria-describedby="professional-linkedin-error" /><app-field-error [control]="professionalProfileForm.controls.linkedin_url" errorId="professional-linkedin-error" />
                 </label>
 
                 @if (industriesLoading()) {

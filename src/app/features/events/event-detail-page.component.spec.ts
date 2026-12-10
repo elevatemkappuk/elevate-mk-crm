@@ -29,7 +29,7 @@ describe('EventDetailPageComponent', () => {
   const media = (id: number, purpose: EventMedia['purpose'] = 'GALLERY', displayOrder = 0): EventMedia => ({
     id, public_id: `media-${id}`, event: 5, series: null, purpose, media_kind: 'IMAGE', source_type: 'UPLOAD',
     external_provider: '', external_video_id: '', original_filename: `image-${id}.png`, mime_type: 'image/png', file_size: 1024,
-    title: '', caption: '', alt_text: '', display_order: displayOrder, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+    title: '', caption: '', alt_text: '', display_order: displayOrder, revision: 1, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
   });
 
   beforeEach(async () => {
@@ -40,7 +40,7 @@ describe('EventDetailPageComponent', () => {
       listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
       listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
       addMedia: vi.fn<EventsService['addMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
-      updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0 })),
+      updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0, revision: 2 })),
       mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
       locationNavigation: vi.fn<EventsService['locationNavigation']>(() => of({ available: false, url: null, source: 'none' })),
       locationFreshness: vi.fn<EventsService['locationFreshness']>(() => of({ record_id: 5, eligible: false, changed: false, general_changed: false, restricted_changed: null })),
@@ -330,7 +330,7 @@ describe('EventDetailPageComponent', () => {
     page.media.set([media(1), media(2), media(3), media(4, 'RESOURCE')]);
     events.listMedia.mockReturnValue(of([media(1, 'GALLERY', 0), media(3, 'GALLERY', 1), media(2, 'GALLERY', 2), media(4, 'RESOURCE', 0)]));
     page.moveMedia(media(3), 'up');
-    expect(events.updateMedia).toHaveBeenCalledWith(5, 3, { display_order: 1 });
+    expect(events.updateMedia).toHaveBeenCalledWith(5, 3, { expected_revision: 1, display_order: 1 });
     expect(events.listMedia).toHaveBeenCalledWith(5);
     expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.id)).toEqual([1, 3, 2]);
     expect(page.media().filter(item => item.purpose === 'GALLERY').map(item => item.display_order)).toEqual([0, 1, 2]);
@@ -348,8 +348,8 @@ describe('EventDetailPageComponent', () => {
     page.moveMedia(media(3), 'up');
     page.moveMedia(page.media().find(item => item.id === 3)!, 'up');
 
-    expect(events.updateMedia).toHaveBeenNthCalledWith(1, 5, 3, { display_order: 1 });
-    expect(events.updateMedia).toHaveBeenNthCalledWith(2, 5, 3, { display_order: 0 });
+    expect(events.updateMedia).toHaveBeenNthCalledWith(1, 5, 3, { expected_revision: 1, display_order: 1 });
+    expect(events.updateMedia).toHaveBeenNthCalledWith(2, 5, 3, { expected_revision: 1, display_order: 0 });
     expect(page.media().map(item => item.id)).toEqual([3, 1, 2]);
   });
 

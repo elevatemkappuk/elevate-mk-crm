@@ -1,8 +1,5 @@
 .assignment-workspace { display: grid; gap: 1rem; }
-.workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.workspace-heading h2 { margin: 0; }
 .assignment-count { margin: .25rem 0 0; color: var(--crm-text-muted, #60758a); }
-.button-icon { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .speaker-assignment-table { width: 100%; table-layout: fixed; }
 .speaker-assignment-table th, .speaker-assignment-table td { vertical-align: middle; }
 .speaker-assignment-table th:nth-child(1), .speaker-assignment-table td:nth-child(1) { width: auto; }
@@ -23,8 +20,6 @@
 .icon-button--danger { color: var(--crm-danger, #bd3e3e); }
 .icon-button:hover, .icon-button:focus-visible { background: var(--crm-surface-subtle, #eef4f7); outline: 2px solid color-mix(in srgb, currentColor 35%, transparent); outline-offset: 1px; }
 .icon-button--danger:hover, .icon-button--danger:focus-visible { background: #fff1f1; }
-.assignment-empty-state { display: grid; gap: .35rem; padding: 1.5rem; border: 1px solid var(--crm-border, #cbd7df); border-radius: .65rem; background: var(--crm-surface, #fff); }
-.assignment-empty-state span { color: var(--crm-text-muted, #60758a); }
 .removed-list { display: grid; gap: .75rem; }
 .removed-list summary { cursor: pointer; color: var(--crm-link, #17677f); font-weight: 600; }
 .drawer-form { display: grid; gap: var(--crm-space-3, .75rem); }
@@ -55,4 +50,4 @@
 .resource-option:disabled { cursor: not-allowed; opacity: .6; }
 .options-message { padding: .8rem; color: var(--crm-text-muted, #60758a); }
 .create-inline-link { justify-self: start; border: 0; padding: 0; background: transparent; color: var(--crm-link, #17677f); cursor: pointer; font-weight: 600; }
-@media (max-width: 700px) { .workspace-heading { align-items: stretch; flex-direction: column; } .speaker-assignment-table { min-width: 48rem; } .crm-table-wrap { overflow-x: auto; } .speaker-mode-cards { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .speaker-assignment-table { min-width: 48rem; } .crm-table-wrap { overflow-x: auto; } .speaker-mode-cards { grid-template-columns: 1fr; } }

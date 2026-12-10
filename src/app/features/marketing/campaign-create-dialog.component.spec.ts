@@ -33,4 +33,13 @@ describe('CampaignCreateDialogComponent', () => {
     fixture.componentInstance.submit();
     expect(submissions).toBe(0);
   });
+
+  it('renders a mapped server validation error with an accessible field association', () => {
+    fixture.componentRef.setInput('validation', { fields: { name: 'A campaign with this name already exists.' }, summary: null, message: 'Review the highlighted fields and try again.', kind: 'validation' });
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#campaign-name') as HTMLInputElement;
+    expect(input.getAttribute('aria-describedby')).toBe('campaign-name-error');
+    expect(fixture.nativeElement.querySelector('#campaign-name-error')?.textContent).toContain('A campaign with this name already exists.');
+  });
 });

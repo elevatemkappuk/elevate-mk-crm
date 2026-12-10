@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, effect, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { clearApiValidationError } from '../../core/http/api-validation';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 import { PersonListItem, PersonWriteFields } from '../../core/people/people.types';
 import {
@@ -17,7 +19,7 @@ export interface PersonFormSubmission {
 }
 @Component({
   selector: 'app-person-form',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FieldErrorComponent],
   templateUrl: './person-form.component.html',
   styleUrl: './person-form.component.css',
 })
@@ -49,6 +51,7 @@ export class PersonFormComponent {
   private initialValues = this.form.getRawValue();
 
   constructor() {
+    Object.values(this.form.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => clearApiValidationError(control)));
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.edited.emit());
     effect(() => {
       const person = this.initialPerson();
@@ -77,6 +80,10 @@ export class PersonFormComponent {
   hasUnsavedEdits(): boolean {
     const values = this.form.getRawValue();
     return (Object.keys(values) as (keyof typeof values)[]).some(key => values[key].trim() !== this.initialValues[key]);
+  }
+
+  canSubmit(): boolean {
+    return !this.pending() && !this.form.pending && this.form.valid && (!this.initialPerson() || this.hasUnsavedEdits());
   }
 
   invalid(name: keyof typeof this.form.controls): boolean {

@@ -1,11 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { CatalogueService } from '../../core/catalogue/catalogue.service';
 import { FacilityCategory, FacilityDefinition } from '../../core/catalogue/catalogue.types';
 import { VenueFacility, VenueSpaceFacility } from '../../core/venues/venue.types';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { parseApiValidationError } from '../../core/http/api-validation';
+import { applyApiValidationErrors, clearApiValidationError, clearApiValidationErrors } from '../../core/http/api-validation';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
 export interface FacilityAssignmentImpactReview {
@@ -14,7 +19,7 @@ export interface FacilityAssignmentImpactReview {
 
 @Component({
   selector: 'app-facility-assignment-drawer',
-  imports: [CommonModule, CrmDrawerComponent],
+  imports: [CommonModule, ReactiveFormsModule, CrmDrawerComponent, FieldErrorComponent],
   templateUrl: './facility-assignment-drawer.component.html',
   styleUrl: './facility-assignment-drawer.component.css',
 })
@@ -47,6 +52,7 @@ export class FacilityAssignmentDrawerComponent {
   readonly createCategory = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly createBusy = signal(false);
+  readonly creationForm = inject(FormBuilder).nonNullable.group({ name: ['', Validators.required], description: [''], category: [''] });
 
   readonly activeAssignedIds = computed(() => new Set(this.assignments().filter(item => item.is_active).map(item => item.facility)));
   readonly removedIds = computed(() => new Set(this.assignments().filter(item => !item.is_active).map(item => item.facility)));
@@ -60,6 +66,8 @@ export class FacilityAssignmentDrawerComponent {
       return !query || `${item.name} ${item.description}`.toLowerCase().includes(query);
     }).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   });
+
+  constructor() { const destroyRef = inject(DestroyRef); Object.values(this.creationForm.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => clearApiValidationError(control))); }
 
   categoryFacilities(categoryId: string | null): FacilityDefinition[] {
     return this.visibleFacilities().filter(item => item.category_public_id === categoryId);
@@ -92,6 +100,8 @@ export class FacilityAssignmentDrawerComponent {
   startCreate(): void {
     if (!this.canCatalogueManage()) return;
     this.error.set(null);
+    this.creationForm.reset({ name: '', description: '', category: '' });
+    clearApiValidationErrors(this.creationForm);
     this.creating.set(true);
   }
 
@@ -103,6 +113,9 @@ export class FacilityAssignmentDrawerComponent {
     this.createCategory.set(null);
     this.error.set(null);
   }
+  setCreateName(value: string): void { this.createName.set(value); this.creationForm.controls.name.setValue(value); }
+  setCreateDescription(value: string): void { this.createDescription.set(value); this.creationForm.controls.description.setValue(value); }
+  setCreateCategory(value: string | null): void { this.createCategory.set(value); this.creationForm.controls.category.setValue(value ?? ''); }
 
   createFacility(): void {
     const name = this.createName().trim();
@@ -120,17 +133,11 @@ export class FacilityAssignmentDrawerComponent {
         },
         error: error => {
           this.createBusy.set(false);
-          this.error.set(this.validationMessage(error));
+          const parsed = parseApiValidationError(error);
+          const unmapped = applyApiValidationErrors(this.creationForm, parsed, { title: 'name' });
+          this.error.set(unmapped.length ? `${parsed.summary ?? parsed.message} ${unmapped.join(' ')}` : parsed.summary ?? parsed.message);
         },
       });
   }
 
-  private validationMessage(error: { error?: unknown }): string {
-    const body = error?.error;
-    if (body && typeof body === 'object') {
-      const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string');
-      if (values.length) return values.join(' ');
-    }
-    return 'The facility catalogue entry could not be created.';
-  }
 }

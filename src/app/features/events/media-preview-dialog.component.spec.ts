@@ -9,7 +9,7 @@ describe('MediaPreviewDialogComponent', () => {
     id: 8, public_id: 'resource-8', event: 5, series: null, purpose: 'RESOURCE', media_kind: 'DOCUMENT',
     source_type: 'UPLOAD', external_provider: '', external_video_id: '', original_filename: 'agenda.pdf',
     mime_type: 'application/pdf', file_size: 2048, title: 'Event agenda', caption: '', alt_text: '',
-    display_order: 0, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
+    display_order: 0, revision: 1, access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
   };
 
   beforeEach(async () => {

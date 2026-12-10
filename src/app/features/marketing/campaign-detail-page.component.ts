@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { parseApiValidationError } from '../../core/http/api-validation';
 import { canManagePeople } from '../../core/auth/auth-access';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { CampaignService } from '../../core/marketing/campaign.service';
@@ -92,8 +93,8 @@ export class CampaignDetailPageComponent {
     this.load();
   }
   load(): void { const id = Number(this.route.snapshot.paramMap.get('id')); this.loading.set(true); this.errorMessage.set(null); this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (campaign) => { this.campaign.set(this.recipientAccessAvailable === false ? sanitizeCampaignForContactAccessLoss(campaign) : campaign); this.loading.set(false); if (campaign.current_preparation) this.loadRecipients(id); }, error: (_error: HttpErrorResponse) => { this.loading.set(false); this.errorMessage.set('This campaign could not be loaded right now.'); } }); }
-  prepare(): void { const id = this.campaign()?.id; if (!id || this.preparing()) return; this.preparing.set(true); this.errorMessage.set(null); this.service.prepare(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (campaign) => { this.campaign.set(campaign); this.preparing.set(false); this.loadRecipients(id); }, error: (error: HttpErrorResponse) => { this.preparing.set(false); this.errorMessage.set(error.status === 409 ? 'This campaign cannot be prepared in its current state.' : 'Recipients could not be prepared right now.'); } }); }
-  prepareProvider(): void { const id = this.campaign()?.id; if (!id || this.providerPreparing()) return; this.providerPreparing.set(true); this.errorMessage.set(null); this.service.prepareProvider(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.providerAction.set(null); this.providerPreparing.set(false); this.load(); }, error: (error: HttpErrorResponse) => { this.providerAction.set(null); this.providerPreparing.set(false); this.errorMessage.set(error.status === 409 ? 'This campaign cannot be prepared in Brevo in its current state.' : 'Brevo preparation could not be completed right now.'); this.load(); } }); }
+  prepare(): void { const id = this.campaign()?.id; if (!id || this.preparing()) return; this.preparing.set(true); this.errorMessage.set(null); this.service.prepare(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (campaign) => { this.campaign.set(campaign); this.preparing.set(false); this.loadRecipients(id); }, error: (error: HttpErrorResponse) => { this.preparing.set(false); const parsed = parseApiValidationError(error); this.errorMessage.set(error.status === 409 ? 'This campaign cannot be prepared in its current state.' : parsed.summary ?? 'Recipients could not be prepared right now.'); } }); }
+  prepareProvider(): void { const id = this.campaign()?.id; if (!id || this.providerPreparing()) return; this.providerPreparing.set(true); this.errorMessage.set(null); this.service.prepareProvider(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.providerAction.set(null); this.providerPreparing.set(false); this.load(); }, error: (error: HttpErrorResponse) => { this.providerAction.set(null); this.providerPreparing.set(false); const parsed = parseApiValidationError(error); this.errorMessage.set(error.status === 409 ? 'This campaign cannot be prepared in Brevo in its current state.' : parsed.summary ?? 'Brevo preparation could not be completed right now.'); this.load(); } }); }
   confirmLifecycleAction(): void {
     const id = this.campaign()?.id;
     const action = this.lifecycleAction();
@@ -130,7 +131,7 @@ export class CampaignDetailPageComponent {
   excludedRecipients(): CampaignRecipientSnapshot[] { return this.recipients().filter((recipient) => recipient.decision === 'EXCLUDED'); }
   reconciliationReason(recipient: CampaignRecipientSnapshot) { return recipientReconciliationReason(recipient.provider_error_code); }
   canRetryProvider(campaign: Campaign): boolean { return campaign.current_preparation?.can_retry_provider_preparation === true; }
-  safeProviderMessage(campaign: Campaign): string { return campaign.current_preparation?.provider_error_message || 'Brevo could not prepare this campaign. You can retry the preparation.'; }
+  safeProviderMessage(campaign: Campaign): string { const message = campaign.current_preparation?.provider_error_message; return message && message.length <= 240 && !/token|secret|credential|password|api[_ -]?key|authorization|https?:\/\//i.test(message) ? message : 'Brevo could not prepare this campaign. You can retry the preparation.'; }
   lifecycleTitle(): string { return this.lifecycleAction() === 'archive' ? 'Archive campaign?' : this.lifecycleAction() === 'restore' ? 'Restore campaign?' : 'Delete draft permanently?'; }
   lifecycleMessage(): string {
     if (this.lifecycleAction() === 'archive') return 'This campaign will leave the Active Campaigns view. Recipient, preparation, and history information will be preserved, and no Brevo resources will be deleted. You can restore it later.';

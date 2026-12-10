@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventMedia, EventRecord, EventSeries } from '../../core/events/events.types';
+import { EventMedia, EventMediaUpdateRequest, EventRecord, EventSeries } from '../../core/events/events.types';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventSeriesDetailPageComponent } from './event-series-detail-page.component';
 
@@ -64,7 +64,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
   const media = (id: number): EventMedia => ({
     id, public_id: `series-media-${id}`, event: null, series: 9, purpose: 'GALLERY', media_kind: 'VIDEO',
     source_type: 'EXTERNAL', external_provider: 'YOUTUBE', external_video_id: `video-${id}`, original_filename: '',
-    mime_type: '', file_size: null, title: '', caption: '', alt_text: '', display_order: 0,
+    mime_type: '', file_size: null, title: '', caption: '', alt_text: '', display_order: 0, revision: 1,
     access_mode: 'STAFF_ONLY', is_active: true, created_at: '', updated_at: '',
   });
 
@@ -81,7 +81,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
       listSeriesMedia: vi.fn<EventsService['listSeriesMedia']>(() => of([])),
       listSeriesActivity: vi.fn<EventsService['listSeriesActivity']>(() => of([])),
       addSeriesMedia: vi.fn<EventsService['addSeriesMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
-      updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>) => of({ ...media(mediaId), ...request, display_order: request.display_order ?? 0 })),
+      updateSeriesMedia: vi.fn<EventsService['updateSeriesMedia']>((_seriesId: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), ...request, display_order: request.display_order ?? 0, revision: 2 })),
       seriesMediaPreviewData: vi.fn<EventsService['seriesMediaPreviewData']>(() => of(new ArrayBuffer(4))),
       removeSeriesMedia: vi.fn<EventsService['removeSeriesMedia']>(() => of(undefined)),
       listCategories: vi.fn<EventsService['listCategories']>(() => of([])),
@@ -108,7 +108,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     page.media.set([media(1), media(2), media(3)]);
     events.listSeriesMedia.mockReturnValue(of([media(2), { ...media(1), display_order: 1 }, { ...media(3), display_order: 2 }]));
     page.moveMedia(media(1), 'down');
-    expect(events.updateSeriesMedia).toHaveBeenCalledWith(9, 1, { display_order: 1 });
+    expect(events.updateSeriesMedia).toHaveBeenCalledWith(9, 1, { expected_revision: 1, display_order: 1 });
     expect(events.listSeriesMedia).toHaveBeenCalledWith(9);
     expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
     expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
@@ -217,7 +217,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     page.saveMediaDetails(item);
 
     expect(events.updateSeriesMedia).toHaveBeenCalledWith(9, 21, {
-      title: 'Updated series media', caption: '', alt_text: 'Accessible description', access_mode: 'STAFF_ONLY',
+      expected_revision: 1, title: 'Updated series media', caption: '', alt_text: 'Accessible description', access_mode: 'STAFF_ONLY',
     });
     expect(page.media().find(value => value.id === item.id)?.title).toBe('Updated series media');
     expect(page.editingMedia()).toBeNull();
@@ -242,7 +242,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     page.moveMedia(media(1), 'down');
     events.listSeriesMedia.mockReturnValueOnce(of([{ ...media(2), display_order: 0 }, { ...media(3), display_order: 1 }, { ...media(1), display_order: 2 }]));
     page.moveMedia(page.media().find(item => item.id === 1)!, 'down');
-    expect(events.updateSeriesMedia).toHaveBeenNthCalledWith(2, 9, 1, { display_order: 2 });
+    expect(events.updateSeriesMedia).toHaveBeenNthCalledWith(2, 9, 1, { expected_revision: 1, display_order: 2 });
     expect(page.media().map(item => item.id)).toEqual([2, 3, 1]);
   });
 
@@ -283,7 +283,7 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     page.requestMediaRemoval(item.id);
     expect(page.confirmedMedia()?.id).toBe(item.id);
     page.confirmMediaRemoval();
-    expect(events.removeSeriesMedia).toHaveBeenCalledWith(9, item.id);
+    expect(events.removeSeriesMedia).toHaveBeenCalledWith(9, item.id, 1);
     expect(page.media()).toEqual([]);
     expect(page.confirmMediaId()).toBeNull();
     expect(toast.success).toHaveBeenCalledWith('Media removed', expect.stringContaining('no longer part'));

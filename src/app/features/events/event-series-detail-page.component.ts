@@ -388,7 +388,7 @@ export class EventSeriesDetailPageComponent {
     if (!this.canManageSeriesMedia() || this.mediaEditingBusyId() !== null) return;
     const draft = this.mediaDraft(item.id);
     this.mediaEditingBusyId.set(item.id);
-    this.service.updateSeriesMedia(this.id, item.id, { title: draft.title, caption: draft.caption, alt_text: draft.alt_text, access_mode: draft.access_mode }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.updateSeriesMedia(this.id, item.id, { expected_revision: item.revision, title: draft.title, caption: draft.caption, alt_text: draft.alt_text, access_mode: draft.access_mode }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') { this.mediaEditingBusyId.set(null); return; }
         this.media.update(items => items.map(current => current.id === updated.id ? { ...updated } : current));
@@ -429,7 +429,7 @@ export class EventSeriesDetailPageComponent {
     if (index < 0 || target < 0 || target >= ordered.length) return;
     const requestVersion = this.requestVersion;
     this.mediaReordering.set(true);
-    this.service.updateSeriesMedia(this.id, item.id, { display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.updateSeriesMedia(this.id, item.id, { expected_revision: item.revision, display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (requestVersion !== this.requestVersion || !this.canManageSeriesMedia() || this.access.status() !== 'ready') { this.mediaReordering.set(false); return; }
         const reordered = [...ordered];
@@ -461,7 +461,9 @@ export class EventSeriesDetailPageComponent {
     const mediaId = this.confirmMediaId();
     if (mediaId === null || !this.canManageSeriesMedia() || this.mediaRemovalBusy()) return;
     this.mediaRemovalBusy.set(true);
-    this.service.removeSeriesMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const media = this.media().find(item => item.id === mediaId);
+    if (!media) { this.mediaRemovalBusy.set(false); return; }
+    this.service.removeSeriesMedia(this.id, mediaId, media.revision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
           if (!this.canManageSeriesMedia() || this.access.status() !== 'ready') {
             this.mediaRemovalBusy.set(false);
@@ -472,7 +474,7 @@ export class EventSeriesDetailPageComponent {
         this.confirmMediaId.set(null); this.mediaRemovalBusy.set(false); this.markActivityStale();
         this.toast.success('Media removed', 'The item is no longer part of this Event Series’ active media.');
       },
-      error: () => { this.mediaRemovalBusy.set(false); this.toast.error('Media not removed', 'The media item could not be removed.'); },
+      error: error => { this.mediaRemovalBusy.set(false); this.toast.error('Media not removed', error?.status === 409 ? 'This media item changed elsewhere. Refresh it and try again.' : 'The media item could not be removed.'); },
     });
   }
   cancelMediaRemoval(): void { if (!this.mediaRemovalBusy()) this.confirmMediaId.set(null); }
