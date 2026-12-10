@@ -8,6 +8,7 @@ import { canManagePeople } from '../../core/auth/auth-access';
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { formatForbiddenError } from '../../core/http/forbidden-error';
+import { applyApiValidationErrors, clearApiValidationErrors, parseApiValidationError } from '../../core/http/api-validation';
 import { PeopleService } from '../../core/people/people.service';
 import { CreateMemberRequest, DuplicatePersonConflict, IdentityOverrideRequest, PersonListItem, UpdatePersonRequest } from '../../core/people/people.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -74,6 +75,7 @@ export class PersonWritePageComponent {
       const contactLost = !staffAccess.hasCapability('PERSON_CONTACT_READ');
       const demographicLost = !staffAccess.hasCapability('PERSON_DEMOGRAPHIC_READ');
       if (!contactLost && !demographicLost) return;
+      untracked(() => this.redactDraftAfterAccessLoss());
       const person = this.person();
       if (person) {
         const redacted = redactPersonAfterAccessLoss(person, contactLost, demographicLost);
@@ -111,6 +113,16 @@ export class PersonWritePageComponent {
     this.pendingSubmission.set(null);
     this.duplicateConflict.set(null);
     this.identityOverrideConfirmationOpen.set(false);
+    this.emailFieldError.set(null);
+    this.mobileFieldError.set(null);
+  }
+
+  private redactDraftAfterAccessLoss(): void {
+    const form = this.personForm()?.form;
+    if (!form) return;
+    if (!this.contactFieldsEditable()) form.patchValue({ primary_email: '', mobile: '' }, { emitEvent: false });
+    if (!this.demographicFieldsEditable()) form.patchValue({ age_range: '', gender: '' }, { emitEvent: false });
+    clearApiValidationErrors(form);
     this.emailFieldError.set(null);
     this.mobileFieldError.set(null);
   }
@@ -202,34 +214,28 @@ export class PersonWritePageComponent {
   private handleError(error: HttpErrorResponse): void {
     if (error.status === 409 && isDuplicatePersonConflict(error.error)) {
       this.duplicateConflict.set(error.error);
-      if (error.error.code === 'IDENTITY_COLLISION_STALE') this.errorMessage.set(error.error.detail);
+      if (error.error.code === 'IDENTITY_COLLISION_STALE') this.errorMessage.set('The identity review is no longer current. Refresh the Person and review the latest details.');
       return;
     }
+    const parsed = parseApiValidationError(error);
     if (error.status === 400) {
-      this.emailFieldError.set(getFieldError(error.error, 'primary_email'));
-      this.mobileFieldError.set(getMobileFieldError(error.error));
-      this.errorMessage.set('Person details need to be corrected before they can be saved.');
+      const form = this.personForm()?.form;
+      const unmapped = form ? applyApiValidationErrors(form, parsed) : Object.values(parsed.fields);
+      this.emailFieldError.set(parsed.fields['primary_email'] ?? null);
+      this.mobileFieldError.set(parsed.fields['mobile'] ?? null);
+      this.errorMessage.set(unmapped.length ? `${parsed.summary ?? 'Person details need to be corrected before they can be saved.'} ${unmapped.join(' ')}` : parsed.summary ?? (Object.keys(parsed.fields).length ? 'Person details need to be corrected before they can be saved.' : parsed.message));
       return;
     }
     if (error.status === 403) {
+      this.redactDraftAfterAccessLoss();
       this.errorMessage.set(formatForbiddenError(error, 'You no longer have permission to manage People.'));
       return;
     }
     if (error.status === 404) { this.notFound.set(true); return; }
-    if (error.status === 409) { this.errorMessage.set('This person state changed. Refresh the record and try again.'); return; }
-    this.errorMessage.set('The person could not be saved right now. Try again.');
+    if (error.status === 409) { this.errorMessage.set(parsed.summary ?? 'This person state changed. Refresh the record and try again.'); return; }
+    this.errorMessage.set(parsed.message);
   }
 }
-function getFieldError(payload: unknown, field: string): string | null {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  const value = (payload as Record<string, unknown>)[field];
-  return Array.isArray(value) && typeof value[0] === 'string' ? value[0] : null;
-}
-
-function getMobileFieldError(payload: unknown): string | null {
-  return getFieldError(payload, 'mobile');
-}
-
 function isDuplicatePersonConflict(value: unknown): value is DuplicatePersonConflict {
   const conflict = value as Partial<DuplicatePersonConflict> | null;
   return Boolean(conflict && typeof conflict === 'object'

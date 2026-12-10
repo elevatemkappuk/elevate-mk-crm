@@ -179,6 +179,16 @@ authorization-revocation checks, and the PostgreSQL archive-versus-Agenda
 mutation concurrency verification. The known Windows concurrency execution
 blocker and final backend lifecycle acceptance from Increment 1A remain open.
 
+### Increment 3 shared error handling status
+
+People and Staff Management write workflows now use the shared field-error and
+API parser foundation. The migration covers Person forms, protected draft
+redaction after capability loss, staff onboarding, invitation acceptance and
+Administrator proposal decisions. Regression coverage was updated but remains
+unexecuted. Final hardening must verify People privacy revocation, staff
+approval/invitation workflows, complete Angular and Django suites, browser UAT,
+and all previously deferred Increment 1A and Increment 2 requirements.
+
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.

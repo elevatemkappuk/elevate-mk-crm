@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, effect, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { clearApiValidationError } from '../../core/http/api-validation';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 import { PersonListItem, PersonWriteFields } from '../../core/people/people.types';
 import {
@@ -17,7 +19,7 @@ export interface PersonFormSubmission {
 }
 @Component({
   selector: 'app-person-form',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FieldErrorComponent],
   templateUrl: './person-form.component.html',
   styleUrl: './person-form.component.css',
 })
@@ -49,7 +51,7 @@ export class PersonFormComponent {
   private initialValues = this.form.getRawValue();
 
   constructor() {
-    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.edited.emit());
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => { Object.values(this.form.controls).forEach(clearApiValidationError); this.edited.emit(); });
     effect(() => {
       const person = this.initialPerson();
       if (person) {

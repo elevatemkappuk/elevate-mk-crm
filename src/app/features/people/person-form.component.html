@@ -9,10 +9,10 @@
           </p>
         }
         <div class="fields">
-          <label>First name <input formControlName="first_name" autocomplete="given-name" /><span class="validation-slot">@if (invalid('first_name')) { <small>First name is required.</small> }</span></label>
-          <label>Last name <input formControlName="last_name" autocomplete="family-name" /><span class="validation-slot">@if (invalid('last_name')) { <small>Last name is required.</small> }</span></label>
-          <label>Email <input type="email" formControlName="primary_email" autocomplete="email" [disabled]="!contactFieldsEditable()" /><span class="validation-slot">@if (invalid('primary_email')) { <small>{{ contactEmailRequired() ? 'Email is required.' : 'Enter a valid email address.' }}</small> } @if (emailError()) { <small>{{ emailError() }}</small> }</span></label>
-          <label>Mobile <input type="tel" formControlName="mobile" autocomplete="tel" [disabled]="!contactFieldsEditable()" /><span class="validation-slot">@if (invalid('mobile')) { <small>Enter a valid mobile number.</small> } @if (mobileError()) { <small>{{ mobileError() }}</small> }</span></label>
+          <label for="person-field-first-name">First name <input id="person-field-first-name" formControlName="first_name" autocomplete="given-name" aria-describedby="person-error-first-name" [attr.aria-invalid]="form.controls.first_name.invalid && form.controls.first_name.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.first_name" errorId="person-error-first-name" /></span></label>
+          <label for="person-field-last-name">Last name <input id="person-field-last-name" formControlName="last_name" autocomplete="family-name" aria-describedby="person-error-last-name" [attr.aria-invalid]="form.controls.last_name.invalid && form.controls.last_name.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.last_name" errorId="person-error-last-name" /></span></label>
+          <label for="person-field-email">Email <input id="person-field-email" type="email" formControlName="primary_email" autocomplete="email" [disabled]="!contactFieldsEditable()" aria-describedby="person-error-email" [attr.aria-invalid]="form.controls.primary_email.invalid && form.controls.primary_email.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.primary_email" errorId="person-error-email" [message]="emailError() ?? (form.controls.primary_email.hasError('required') ? 'Email is required.' : form.controls.primary_email.hasError('email') ? 'Enter a valid email address.' : null)" /></span></label>
+          <label for="person-field-mobile">Mobile <input id="person-field-mobile" type="tel" formControlName="mobile" autocomplete="tel" [disabled]="!contactFieldsEditable()" aria-describedby="person-error-mobile" [attr.aria-invalid]="form.controls.mobile.invalid && form.controls.mobile.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.mobile" errorId="person-error-mobile" [message]="mobileError()" /></span></label>
           <label>Location <input formControlName="location" autocomplete="address-level2" /></label>
           <label>Age range
             @if (demographicFieldsEditable()) {
@@ -39,7 +39,7 @@
       @if (member()) {
         <section class="field-group membership">
           <h3>Membership</h3>
-          <label>Join date <input type="date" formControlName="joined_at" /> @if (invalid('joined_at')) { <small>Join date is required.</small> }</label>
+          <label for="person-field-joined-at">Join date <input id="person-field-joined-at" type="date" formControlName="joined_at" aria-describedby="person-error-joined-at" /> <app-field-error [control]="form.controls.joined_at" errorId="person-error-joined-at" /></label>
         </section>
       }
       </fieldset>

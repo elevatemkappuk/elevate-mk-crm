@@ -30,7 +30,7 @@
           <input class="crm-control" id="invitation-email" type="email" formControlName="email" autocomplete="username" autocapitalize="none" spellcheck="false"
             [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
             [attr.aria-describedby]="form.controls.email.invalid && form.controls.email.touched ? 'invitation-email-error' : null" />
-          @if (form.controls.email.invalid && form.controls.email.touched) { <p class="crm-error" id="invitation-email-error">Enter the invited account email.</p> }
+          <app-field-error [control]="form.controls.email" errorId="invitation-email-error" message="Enter the invited account email." />
         </div>
       }
       <div class="crm-field">
@@ -42,7 +42,7 @@
           <button [appPasswordVisibility]="password" [passwordLabel]="invitation.existing_account ? 'password' : 'new password'" class="auth-password-toggle crm-focusable"></button>
         </div>
         @if (!invitation.existing_account) { <p class="crm-help" id="invitation-password-help">Use at least 8 characters and satisfy the account password requirements.</p> }
-        @if (form.controls.password.invalid && form.controls.password.touched) { <p class="crm-error" id="invitation-password-error">Enter a valid password.</p> }
+        <app-field-error [control]="form.controls.password" errorId="invitation-password-error" message="Enter a valid password." />
       </div>
       @if (!invitation.existing_account) {
         <div class="crm-field">
@@ -50,10 +50,10 @@
           <div class="auth-password">
             <input #confirmPassword class="crm-control" id="invitation-confirm-password" type="password" formControlName="confirm_password" autocomplete="new-password"
             [attr.aria-invalid]="showMismatch() || (form.controls.confirm_password.invalid && form.controls.confirm_password.touched)"
-            [attr.aria-describedby]="showMismatch() ? 'invitation-mismatch' : null" />
+            [attr.aria-describedby]="showMismatch() ? 'invitation-confirm-password-error invitation-mismatch' : 'invitation-confirm-password-error'" />
             <button [appPasswordVisibility]="confirmPassword" passwordLabel="password confirmation" class="auth-password-toggle crm-focusable"></button>
           </div>
-          @if (form.controls.confirm_password.invalid && form.controls.confirm_password.touched) { <p class="crm-error">Confirm your password.</p> }
+          <app-field-error [control]="form.controls.confirm_password" errorId="invitation-confirm-password-error" message="Confirm your password." />
           @if (showMismatch()) { <p class="crm-error" id="invitation-mismatch" role="alert">The passwords do not match.</p> }
         </div>
       }

@@ -120,4 +120,18 @@ describe('PersonFormComponent', () => {
       mobile: '07911 123 456', location: 'Lilongwe',
     });
   });
+
+  it('renders shared server errors accessibly and clears only the edited control error', () => {
+    const component = fixture.componentInstance;
+    component.form.controls.primary_email.setErrors({ api: 'That email cannot be used.' });
+    component.form.controls.primary_email.markAsTouched();
+    component.form.controls.mobile.setErrors({ api: 'That mobile number cannot be used.' });
+    component.form.controls.mobile.markAsTouched();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#person-error-email')?.textContent).toContain('That email cannot be used.');
+    expect(fixture.nativeElement.querySelector('#person-field-email')?.getAttribute('aria-describedby')).toContain('person-error-email');
+    component.form.controls.primary_email.setValue('new@example.com');
+    expect(component.form.controls.primary_email.errors).toBeNull();
+    expect(component.form.controls.mobile.errors?.['api']).toContain('mobile number');
+  });
 });

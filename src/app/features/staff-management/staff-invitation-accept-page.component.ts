@@ -11,10 +11,12 @@ import { StaffManagementService } from '../../core/staff-management/staff-manage
 import { staffRoleLabel } from '../../core/staff-management/staff-management.labels';
 import { AuthPageShellComponent } from '../auth/auth-page-shell.component';
 import { AuthPasswordVisibilityComponent } from '../auth/auth-password-visibility.component';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
+import { applyApiValidationErrors, clearApiValidationError, parseApiValidationError } from '../../core/http/api-validation';
 
 @Component({
   selector: 'app-staff-invitation-accept-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, AuthPageShellComponent, AuthPasswordVisibilityComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, AuthPageShellComponent, AuthPasswordVisibilityComponent, FieldErrorComponent],
   templateUrl: './staff-invitation-accept-page.component.html',
   styleUrl: './staff-invitation-accept-page.component.css',
 })
@@ -40,6 +42,7 @@ export class StaffInvitationAcceptPageComponent {
   private token = '';
 
   constructor() {
+    Object.values(this.form.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationError(control)));
     this.route.queryParamMap.pipe(
       takeUntilDestroyed(this.destroyRef),
       switchMap(params => {
@@ -83,7 +86,7 @@ export class StaffInvitationAcceptPageComponent {
     this.errorMessage.set(null);
     const complete = () => this.http.acceptInvitation(this.invitation, this.token, current.existing_account ? {} : { password: values.password, confirm_password: values.confirm_password }).subscribe({
       next: () => { this.submitting.set(false); this.state.set('done'); this.message.set('Invitation accepted. Sign in to continue.'); },
-      error: (error: HttpErrorResponse) => { this.submitting.set(false); this.errorMessage.set(error.status >= 500 ? 'The invitation service is temporarily unavailable. Please try again.' : 'The invitation could not be accepted by this account.'); },
+      error: (error: HttpErrorResponse) => { this.submitting.set(false); const parsed = parseApiValidationError(error); applyApiValidationErrors(this.form, parsed); this.errorMessage.set(parsed.summary ?? parsed.message); },
     });
 
     if (current.existing_account) {
