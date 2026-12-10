@@ -369,6 +369,58 @@ PostgreSQL concurrency, protected-media, privacy, permission-revocation, staff
 approval, provider-error, catalogue impact-preview, cross-module
 draft-preservation and browser verification requirements.
 
+### Phase 9.3 security and privacy hardening evidence — 2026-12-10
+
+The independent OWASP review found no confirmed Critical or High issue. No
+specialist approval is claimed. Medium findings and dispositions are recorded
+in the API `EVENTS_TESTING.md` register: media MIME validation is partially
+remediated; media and general Event stale-revision protection remain deferred;
+Agenda migration rollback no longer restores the defective trigger; and
+protected API documentation now uses `CrmSessionAuthentication`.
+
+CRM changes in this stage invalidate protected Sponsorship state on capability
+loss, gate Space writes until the parent Venue lifecycle is known, and discard
+late protected gallery reorder responses after access loss. Application and
+specification TypeScript checks passed, the Angular suite passed 1,067/1,067,
+and the focused Venue operations suite passed 13/13. Browser authorization,
+privacy, accessibility and responsive UAT remain deferred.
+
+The following remain outstanding for final runtime hardening: PostgreSQL
+archive-versus-Agenda concurrency, real S3/provider behavior, media and Event
+revision contracts, deeper media structural validation, permission-revocation
+UAT, staff approval UAT, provider-error UAT, catalogue impact-preview and
+revision-conflict UAT, cross-module draft preservation, deployment parity and
+Python-version parity. Existing production-build style budget warnings remain
+non-blocking environmental warnings.
+
+The complete Django run attempted 1,973 tests on disposable PostgreSQL but is
+not accepted as passed: 11 provider/Windows concurrency errors remained. The
+stale documentation-authentication assertions found in that run were corrected
+and the focused documentation class passed 6/6. This distinction is retained
+to avoid treating an environmental full-suite failure as a clean acceptance.
+
+### Phase 9.3 reconciliation evidence — 2026-12-10
+
+The complete Django suite was rerun with isolated local storage
+(`USE_S3_STORAGE=false`) and passed **1,978/1,978**, including five dedicated
+Agenda PostgreSQL concurrency tests. The earlier 11-error result is retained
+as historical evidence: S3-backed compensation tests used an unavailable
+provider, Windows concurrency workers observed incomplete test schema state,
+and documentation tests asserted the superseded stock session authenticator.
+The focused documentation class subsequently passed 6/6. Real S3 integration
+and browser/runtime authorization verification remain release requirements.
+
+Migration 0017 reconciliation found and corrected a reverse/reapply
+idempotency defect. The reverse path intentionally retains corrected ownership
+triggers, and forward migration now drops/recreates them safely. Disposable
+PostgreSQL migration verification and Agenda archive-race coverage passed.
+
+The independent OWASP follow-up found no new Critical or High issue. It
+reconfirmed the unresolved Medium EventMedia stale-write/revision risk and
+residual low-to-medium structural media validation limitation. Its separate
+migration-reversal observation was superseded by the current corrected source
+and disposable migration verification; no specialist approval is claimed.
+
 ## 14. Do Not Break Checklist
 
 - URL-driven People filters and canonical/deep-link behavior.
@@ -421,3 +473,30 @@ Inspect first:
 - `docs/people-domain-frontend.md` and `docs/historical-imports-frontend.md`
 
 Uncertainties to confirm before deciding scope: the precise dashboard mockup/assets are not stored as a frontend specification in this repository; visual token names and final brand typography are not yet formalized. Treat the existing light neutral palette as a starting point, not a final brand contract.
+
+## Phase 9.3 final EventMedia remediation — 2026-12-10
+
+Event and Event Series media editors now retain the server-provided
+`EventMedia.revision` and include it on every metadata, ordering and removal
+mutation. The API returns a safe `409` when another authorized writer changes
+the item; the CRM preserves editor state and shows an actionable refresh message
+instead of retrying stale data. Successful reloads replace the saved media
+baseline and revision. Permission-loss and late-response guards remain active.
+
+Backend evidence is recorded in the API Events testing register: dedicated
+EventMedia concurrency **2/2**, Events suite **307/307**, complete isolated
+Django suite **1,981/1,981**, and additive migration `0018` forward/reverse/
+reapply verification on disposable PostgreSQL. CRM verification passed
+**1,067/1,067**, with application/specification TypeScript checks and the
+production build passing. Existing CSS budget warnings remain non-blocking.
+
+The focused OWASP follow-up identified two residual API implementation issues:
+optional direct-service revision arguments (EM-001) and pre-commit storage
+deletion (EM-002). The API remediation made the service revision argument
+mandatory, updated Django Admin to provide the persisted revision, and deferred
+EventMedia deletion with transaction.on_commit. The follow-up findings were
+incorporated; they do not constitute specialist approval or acceptance. MP4
+validation remains framing/signature based rather than full container, codec or
+malware analysis. Real S3 integration, browser authorization/privacy/
+accessibility UAT, deployment parity and final runtime acceptance remain
+release requirements.

@@ -179,6 +179,7 @@ export interface EventMedia {
   caption: string;
   alt_text: string;
   display_order: number;
+  revision: number;
   access_mode: 'PUBLIC' | 'MEMBERS_ONLY' | 'REGISTERED_ATTENDEES' | 'INVITATION_ONLY' | 'STAFF_ONLY';
   is_active: boolean;
   created_at: string;
@@ -186,6 +187,7 @@ export interface EventMedia {
 }
 
 export interface EventMediaUpdateRequest {
+  expected_revision: number;
   title?: string;
   caption?: string;
   alt_text?: string;

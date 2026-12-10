@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { CatalogueService } from '../../core/catalogue/catalogue.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { VenueService } from '../../core/venues/venue.service';
@@ -12,14 +12,18 @@ describe('VenueOperationsEditorComponent', () => {
   let fixture: ComponentFixture<VenueOperationsEditorComponent>;
   let impactCalls = 0;
   let assignmentCalls = 0;
+  let canRead: ReturnType<typeof signal<boolean>>;
+  let reorderResponse: Subject<any>;
   beforeEach(() => {
     impactCalls = 0;
     assignmentCalls = 0;
+    canRead = signal(true);
+    reorderResponse = new Subject<any>();
     TestBed.configureTestingModule({
       imports: [VenueOperationsEditorComponent],
       providers: [
-        { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => true } },
-        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), photoPreviewUrl: () => '/api/v1/venues/7/photos/1/preview/', spacePhotoPreviewUrl: () => '/api/v1/venues/7/spaces/4/photos/1/preview/', bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
+        { provide: StaffAccessService, useValue: { status: signal('ready'), hasCapability: () => canRead() } },
+        { provide: VenueService, useValue: { get: () => of({ lifecycle_state: 'ACTIVE' }), spaces: () => of([]), facilityDefinitions: () => of([]), layouts: () => of([]), facilities: () => of([]), rates: () => of([]), contacts: () => of([]), photos: () => of([]), photoPreviewUrl: () => '/api/v1/venues/7/photos/1/preview/', spacePhotoPreviewUrl: () => '/api/v1/venues/7/spaces/4/photos/1/preview/', reorderPhotos: () => reorderResponse.asObservable(), reorderSpacePhotos: () => reorderResponse.asObservable(), bulkFacilityImpact: () => { impactCalls += 1; return of({ requested_count: 1, existing_active_count: 0, removed_assignment_count: 0, new_assignment_count: 1, impact_token: 'impact-1' }); }, bulkAssignFacilities: () => { assignmentCalls += 1; return of([]); } } },
         { provide: CatalogueService, useValue: { categories: () => of([]), facilities: () => of([]), layouts: () => of([]) } },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map(), queryParamMap: new Map(), data: {} } } },
@@ -157,5 +161,16 @@ describe('VenueOperationsEditorComponent', () => {
     instance.retryPhoto(cover);
     expect(instance.securePreview(cover)).toBe('/api/v1/venues/7/photos/1/preview/?preview_attempt=1');
     expect(instance.photoPreviewFailed(cover)).toBe(false);
+  });
+
+  it('discards a late gallery reorder response after protected access is revoked', () => {
+    fixture.componentRef.setInput('activeTab', 'photos');
+    const photo = { id: 2, title: 'Gallery', caption: '', alt_text: '', is_cover: false, is_active: true, mime_type: 'image/jpeg', file_size: 10, display_order: 0 } as any;
+    const other = { id: 3, title: 'Other', caption: '', alt_text: '', is_cover: false, is_active: true, mime_type: 'image/jpeg', file_size: 10, display_order: 1 } as any;
+    fixture.componentInstance.photos.set([photo, other]);
+    fixture.componentInstance.reorder(photo, 1);
+    canRead.set(false);
+    reorderResponse.next([photo]);
+    expect(fixture.componentInstance.photos()).toEqual([]);
   });
 });

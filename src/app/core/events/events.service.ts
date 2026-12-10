@@ -62,7 +62,7 @@ export class EventsService {
     return this.http.post<EventMedia>(`${this.baseUrl}/${id}/media/`, body);
   }
   updateMedia(id: number, mediaId: number, request: EventMediaUpdateRequest): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.baseUrl}/${id}/media/${mediaId}/`, request); }
-  removeMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.baseUrl}/${id}/media/${mediaId}/`); }
+  removeMedia(id: number, mediaId: number, expectedRevision: number): Observable<void> { return this.http.delete<void>(`${this.baseUrl}/${id}/media/${mediaId}/`, { body: { expected_revision: expectedRevision } }); }
   listSeriesMedia(id: number): Observable<EventMedia[]> { return this.http.get<EventMedia[]>(`${this.seriesUrl}/${id}/media/`); }
   seriesMediaPreviewUrl(id: number, mediaId: number): string { return `${this.seriesUrl}/${id}/media/${mediaId}/preview/`; }
   seriesMediaPreviewData(id: number, mediaId: number, signal?: AbortSignal): Observable<ArrayBuffer> {
@@ -73,8 +73,8 @@ export class EventsService {
     Object.entries(values).forEach(([key, value]) => { if (value !== undefined) data.append(key, value instanceof File ? value : String(value)); });
     return this.http.post<EventMedia>(`${this.seriesUrl}/${id}/media/`, data);
   }
-  updateSeriesMedia(id: number, mediaId: number, values: Partial<Pick<EventMedia, 'title' | 'caption' | 'alt_text' | 'access_mode' | 'display_order' | 'is_active'>>): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.seriesUrl}/${id}/media/${mediaId}/`, values); }
-  removeSeriesMedia(id: number, mediaId: number): Observable<void> { return this.http.delete<void>(`${this.seriesUrl}/${id}/media/${mediaId}/`); }
+  updateSeriesMedia(id: number, mediaId: number, values: EventMediaUpdateRequest): Observable<EventMedia> { return this.http.patch<EventMedia>(`${this.seriesUrl}/${id}/media/${mediaId}/`, values); }
+  removeSeriesMedia(id: number, mediaId: number, expectedRevision: number): Observable<void> { return this.http.delete<void>(`${this.seriesUrl}/${id}/media/${mediaId}/`, { body: { expected_revision: expectedRevision } }); }
   listSeries(filters?: { categories?: number[]; tags?: number[]; page?: number; page_size?: EventPageSize }): Observable<EventSeries[] | PaginatedEventSeries> {
     const params = this.queryParams(filters as unknown as Record<string, unknown> | undefined);
     return this.http.get<EventSeries[] | PaginatedEventSeries>(`${this.seriesUrl}/`, { params });

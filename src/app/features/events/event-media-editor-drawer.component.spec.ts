@@ -8,7 +8,7 @@ describe('EventMediaEditorDrawerComponent', () => {
   const media: EventMedia = {
     id: 7, public_id: 'media-7', event: 5, series: null, purpose: 'RESOURCE', media_kind: 'DOCUMENT', source_type: 'UPLOAD',
     external_provider: '', external_video_id: '', original_filename: 'minutes.pdf', mime_type: 'application/pdf', file_size: 4096,
-    title: '', caption: 'Existing caption', alt_text: 'Existing description', display_order: 0, access_mode: 'MEMBERS_ONLY', is_active: true, created_at: '', updated_at: '',
+    title: '', caption: 'Existing caption', alt_text: 'Existing description', display_order: 0, revision: 1, access_mode: 'MEMBERS_ONLY', is_active: true, created_at: '', updated_at: '',
   };
   const draft: EventMediaDraft = { title: '', caption: 'Existing caption', alt_text: 'Existing description', access_mode: 'MEMBERS_ONLY', display_order: 0 };
 

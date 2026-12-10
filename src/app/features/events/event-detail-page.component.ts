@@ -284,7 +284,7 @@ export class EventDetailPageComponent implements OnDestroy {
     if (index < 0 || target < 0 || target >= ordered.length) return;
     const requestVersion = this.requestVersion;
     this.mediaBusyId.set(item.id);
-    this.service.updateMedia(this.id, item.id, { display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.updateMedia(this.id, item.id, { expected_revision: item.revision, display_order: target }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (requestVersion !== this.requestVersion || !this.canManageMedia() || this.access.status() !== 'ready') { this.mediaBusyId.set(null); return; }
         this.applyGalleryOrder(ordered, index, target);
@@ -391,7 +391,9 @@ export class EventDetailPageComponent implements OnDestroy {
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();
       if (!mediaId) return this.finishConfirmation();
-      this.service.removeMedia(this.id, mediaId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: () => { this.toast.error('Media not removed', 'The media item could not be removed.'); this.confirmBusy.set(false); } });
+      const media = this.media().find(item => item.id === mediaId);
+      if (!media) return this.finishConfirmation();
+      this.service.removeMedia(this.id, mediaId, media.revision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.finishConfirmation(); this.markActivityStale(); this.toast.success('Media removed', 'The item is no longer part of this event’s active media.'); this.load(); }, error: error => { this.toast.error('Media not removed', error?.status === 409 ? 'This media item changed elsewhere. Refresh it and try again.' : 'The media item could not be removed.'); this.confirmBusy.set(false); } });
       return;
     }
     if (action === 'cancelSchedule') {
@@ -510,7 +512,7 @@ export class EventDetailPageComponent implements OnDestroy {
     if (!this.canManageMedia() || this.mediaBusyId()) return;
     const draft = this.mediaDrafts()[item.id] ?? this.toDraft(item);
     this.mediaBusyId.set(item.id);
-    this.service.updateMedia(this.id, item.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.markActivityStale(); this.toast.success('Media updated'); this.load(); }, error: () => { this.mediaBusyId.set(null); this.mediaError.set('The media item could not be updated.'); } });
+    this.service.updateMedia(this.id, item.id, { expected_revision: item.revision, ...draft }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.mediaBusyId.set(null); this.editingMedia.set(null); this.markActivityStale(); this.toast.success('Media updated'); this.load(); }, error: error => { this.mediaBusyId.set(null); this.mediaError.set(error?.status === 409 ? 'This media item changed elsewhere. Refresh it and try again.' : 'The media item could not be updated.'); } });
   }
 
   updateDraft(id: number, field: EventMediaDraftField, value: string): void { this.mediaDrafts.update(drafts => ({ ...drafts, [id]: { ...(drafts[id] ?? { title: '', caption: '', alt_text: '', access_mode: 'STAFF_ONLY', display_order: 0 }), [field]: field === 'access_mode' ? value as EventMedia['access_mode'] : value } })); }
