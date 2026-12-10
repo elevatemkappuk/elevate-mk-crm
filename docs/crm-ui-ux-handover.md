@@ -500,3 +500,49 @@ validation remains framing/signature based rather than full container, codec or
 malware analysis. Real S3 integration, browser authorization/privacy/
 accessibility UAT, deployment parity and final runtime acceptance remain
 release requirements.
+
+## Phase 9.4 functional acceptance — 2026-12-10
+
+Phase 9.4 acceptance used isolated local/test resources, mocked providers and
+synthetic test data only. The authoritative workflow matrix below records the
+current evidence disposition; deliberately deferred product features remain
+out of scope.
+
+| Workflow area | Successful and rejection paths covered | Verification method | Disposition |
+|---|---|---|---|
+| Events, lifecycle and Event Series | Creation/update contracts, lifecycle validation, publication scheduling, recurrence, location snapshots, authorization and failure-path behavior | Django Events tests, complete Django suite, migration checks | Passed by automated regression evidence; browser/UAT still required |
+| Agenda | Item lifecycle, ordering, publication, Event-local schedule handling, ownership and archive/concurrency protections | Django Events tests and PostgreSQL Agenda concurrency evidence | Passed by automated regression evidence; browser workflow and full DST matrix remain release verification |
+| Speakers and Sponsorships | Profile/assignment and sponsorship domain validation, permissions and conflict/error handling | Complete Django and Angular suites | Passed by automated regression evidence; browser workflow remains required |
+| Venues, Spaces and location snapshots | Lifecycle, parent restrictions, structured location, snapshot preservation and media contracts | Complete Django and Angular suites | Passed by automated regression evidence; browser/privacy UAT remains required |
+| Catalogues and taxonomy | Validation, normalized duplicate handling, lifecycle, impact/revision paths and authorization | Complete Django and Angular suites | Passed by automated regression evidence; browser workflow remains required |
+| Event/Event Series media | Upload validation, protected access contracts, revision-aware edit/order/remove, stale conflicts and post-commit cleanup | Events suite 307/307, media concurrency 2/2, full Django suite 1,981/1,981, migration 0018 checks | Passed locally; real S3/provider and browser acceptance remain outstanding |
+| People, Membership and Staff/Privacy | Shared validation, protected state, permission-aware workflows and draft/conflict handling | Complete Django and Angular suites plus source-level authorization review | Passed by automated regression evidence; synthetic browser/UAT still required |
+| Marketing and Historical Imports | Provider-error, validation, import and permission-aware paths using mocked integrations | Complete Django and Angular suites | Passed by automated regression evidence; provider and browser acceptance remains outstanding |
+| Cross-module recovery | Validation, authorization, conflict, duplicate-submission, provider/storage failure and stale-response handling | Targeted regression coverage and complete suites | No unexplained automated failures; browser and real-provider evidence outstanding |
+
+### Phase 9.4 verification results
+
+- Complete Django suite: **1,981/1,981 passed** in an isolated disposable
+  PostgreSQL test database with local storage and mocked external providers.
+- Event suite: **307/307 passed**.
+- Agenda PostgreSQL concurrency: **5/5 passed**.
+- EventMedia PostgreSQL concurrency: **2/2 passed**.
+- Complete Angular suite: **152 test files, 1,067/1,067 passed**.
+- Angular application/specification TypeScript checks and production build:
+  previously passed for the unchanged implementation; existing CSS budget
+  warnings remain non-blocking.
+- Playwright smoke suite: **4 tests skipped**, because
+  `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` were not configured. Browser execution
+  was available, but no authenticated workflow was exercised and no browser
+  acceptance is claimed.
+- No operational database, live provider, live email recipient or production
+  storage was used.
+
+### Phase 9.4 acceptance assessment
+
+Automated functional acceptance is clean for the implemented scope. Final
+runtime acceptance remains deferred pending authenticated browser UAT, real or
+S3-compatible provider verification, provider-error verification, browser
+accessibility/responsive checks, Python 3.13 deployment parity, and migration
+deployment sequencing review. Residual MP4 framing-only validation remains a
+documented security limitation and is not independently accepted here.
