@@ -428,6 +428,42 @@ raw response payloads, technical implementation details, restricted values,
 credentials or tokens. Collection and nested-form extensions must retain these
 same invariants and add focused traversal/error-mapping tests before adoption.
 
+#### Nested groups and FormArrays
+
+The shared utility supports `FormGroup`, `FormArray`, and groups nested inside
+arrays. Backend paths use dot-separated control paths, including numeric array
+indexes: `speakers.0.name`. An array of primitive messages remains attached to
+the owning field (`tags`), while an array of objects is traversed by index.
+Nested `non_field_errors`, `detail`, and `__all__` messages attach to their
+owning group or array; top-level non-field messages remain form-level.
+
+Use explicit aliases for contract differences. Exact indexed aliases are valid,
+and wildcard aliases preserve the array index, for example:
+
+```ts
+applyApiValidationErrors(form, parsed, {
+  'speakers.*.name': 'rows.*.label',
+});
+```
+
+Apply errors to the actual nested control rather than copying messages into a
+parallel signal. Subscribe each editable nested control to
+`clearApiValidationError(control)` so editing one row clears only that row and
+field. `clearApiValidationErrors` recursively clears a form when resetting or
+closing it. FormArray additions, removals, and reordering should operate on the
+actual controls so errors move with their record; never reuse a stale indexed
+error map for a newly created row.
+
+For focus, provide a stable `data-form-control-path` or
+`data-form-control-name` matching the mapped path where repeated controls need
+disambiguation. The shared focus helper traverses nested controls in order and
+skips disabled controls; collapsed or permission-restricted sections must be
+opened or invalidated by the owning feature before focus is requested. Do not
+use nested validation to reveal protected values or bypass capability-aware
+field rendering. Nested server messages remain subject to the same safe-message
+filtering, backend-authoritative authorization, draft-redaction, and privacy
+rules as flat forms.
+
 This is an adoption standard, not an application-wide migration mandate. New
 and materially changed forms must follow it; existing local handlers remain
 documented migration exceptions until an incremental module migration is

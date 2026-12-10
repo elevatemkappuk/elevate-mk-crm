@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { AbstractControl, FormGroup } from '@angular/forms';
+import { AbstractControl, FormArray, FormGroup } from '@angular/forms';
 
 export interface ParsedApiValidationError {
   fields: Record<string, string>;
@@ -33,8 +33,13 @@ export function parseApiValidationError(error: unknown): ParsedApiValidationErro
     for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
       for (const [path, message] of flattenFieldMessages(value, key)) {
         messages.push(message);
-        if (path === '__all__' || path === 'non_field_errors' || path === 'detail') nonField = nonField ? `${nonField} ${message}` : message;
-        else fields[path] = fields[path] ? `${fields[path]} ${message}` : message;
+        const segments = path.split('.');
+        const last = segments[segments.length - 1];
+        if (last === '__all__' || last === 'non_field_errors' || last === 'detail') {
+          const ownerPath = segments.length > 1 ? segments.slice(0, -1).join('.') : '';
+          if (!ownerPath) nonField = nonField ? `${nonField} ${message}` : message;
+          else fields[ownerPath] = fields[ownerPath] ? `${fields[ownerPath]} ${message}` : message;
+        } else fields[path] = fields[path] ? `${fields[path]} ${message}` : message;
       }
     }
     if (Object.keys(fields).length || nonField) {
@@ -46,27 +51,33 @@ export function parseApiValidationError(error: unknown): ParsedApiValidationErro
 }
 
 function flattenFieldMessages(value: unknown, path: string): Array<[string, string]> {
-  if (Array.isArray(value)) return [...new Set(value.flatMap(item => flattenFieldMessages(item, path)))];
+  if (Array.isArray(value)) {
+    const containsNestedObjects = value.some(item => item && typeof item === 'object');
+    return [...new Set(value.flatMap((item, index) => flattenFieldMessages(item, containsNestedObjects ? `${path}.${index}` : path)))];
+  }
   if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => flattenFieldMessages(item, `${path}.${key}`));
   return safeMessage(value) ? [[path, value]] : [];
 }
 
-export function applyApiValidationErrors(form: FormGroup, parsed: ParsedApiValidationError, fieldAliases: Record<string, string> = {}): string[] {
+export function applyApiValidationErrors(form: AbstractControl, parsed: ParsedApiValidationError, fieldAliases: Record<string, string> = {}): string[] {
   const unmapped: string[] = [];
   for (const [name, message] of Object.entries(parsed.fields)) {
-    const control = form.get(fieldAliases[name] ?? name);
+    const path = resolveFieldAlias(name, fieldAliases);
+    const control = controlAtPath(form, path);
     if (!control) { unmapped.push(message); continue; }
     clearApiValidationError(control);
     control.setErrors({ ...(control.errors ?? {}), api: message });
     control.markAsTouched();
   }
+  if (parsed.summary) form.setErrors({ ...(form.errors ?? {}), api: parsed.summary });
   form.updateValueAndValidity({ emitEvent: false });
+  if (parsed.summary) form.setErrors({ ...(form.errors ?? {}), api: parsed.summary });
   focusFirstInvalidControl(form);
   return unmapped;
 }
 
 export function clearApiValidationErrors(control: AbstractControl): void {
-  if (control instanceof FormGroup) Object.values(control.controls).forEach(clearApiValidationErrors);
+  if (control instanceof FormGroup || control instanceof FormArray) Object.values(control.controls).forEach(clearApiValidationErrors);
   clearApiValidationError(control);
 }
 
@@ -77,13 +88,64 @@ export function clearApiValidationError(control: AbstractControl): void {
   control.setErrors(Object.keys(remaining).length ? remaining : null);
 }
 
-export function clearApiValidationErrorForField(form: FormGroup, name: string): void {
-  const control = form.get(name);
+export function clearApiValidationErrorForField(form: AbstractControl, name: string): void {
+  const control = controlAtPath(form, name);
   if (control) clearApiValidationError(control);
 }
 
-export function focusFirstInvalidControl(form: FormGroup): void {
-  const name = Object.keys(form.controls).find(key => form.get(key)?.invalid);
-  if (!name || typeof document === 'undefined') return;
-  queueMicrotask(() => (document.querySelector(`[formControlName="${name}"], [data-form-control-name="${name}"]`) as HTMLElement | null)?.focus());
+export function focusFirstInvalidControl(form: AbstractControl): void {
+  const path = firstInvalidEnabledPath(form);
+  if (!path || typeof document === 'undefined') return;
+  queueMicrotask(() => {
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/"/g, '\\"');
+    const leaf = path.split('.').pop() ?? path;
+    const element = document.querySelector(`[data-form-control-path="${escaped}"], [data-form-control-name="${escaped}"], [formControlName="${leaf}"]`) as HTMLElement | null;
+    const styles = element ? getComputedStyle(element) : null;
+    const hidden = !element || element.hasAttribute('hidden') || element.getAttribute('aria-hidden') === 'true' || !!element.closest('[hidden], [aria-hidden="true"]') || styles?.display === 'none' || styles?.visibility === 'hidden';
+    if (element && !hidden && !element.hasAttribute('disabled') && !element.matches(':disabled') && element.getAttribute('aria-disabled') !== 'true') element.focus();
+  });
 }
+
+function controlAtPath(root: AbstractControl, path: string): AbstractControl | null {
+  if (!path) return root;
+  return path.split('.').reduce<AbstractControl | null>((current, segment) => {
+    if (!current) return null;
+    if (current instanceof FormArray) return /^\d+$/.test(segment) ? current.at(Number(segment)) ?? null : null;
+    if (current instanceof FormGroup) return current.controls[segment] ?? null;
+    return null;
+  }, root);
+}
+
+function resolveFieldAlias(path: string, aliases: Record<string, string>): string {
+  if (aliases[path]) return aliases[path];
+  for (const [alias, target] of Object.entries(aliases)) {
+    const pattern = new RegExp(`^${alias.split('.').map(segment => segment === '*' ? '([^.]*)' : escapeRegExp(segment)).join('\\.')}$`);
+    const match = path.match(pattern);
+    if (match) {
+      let index = 1;
+      return target.split('.').map(segment => segment === '*' ? match[index++] : segment).join('.');
+    }
+  }
+  return path;
+}
+
+function firstInvalidEnabledPath(control: AbstractControl, prefix = ''): string | null {
+  if (control.disabled) return null;
+  if (control instanceof FormGroup) {
+    for (const [name, child] of Object.entries(control.controls)) {
+      const path = firstInvalidEnabledPath(child, prefix ? `${prefix}.${name}` : name);
+      if (path) return path;
+    }
+    return null;
+  }
+  if (control instanceof FormArray) {
+    for (let index = 0; index < control.length; index += 1) {
+      const path = firstInvalidEnabledPath(control.at(index), prefix ? `${prefix}.${index}` : String(index));
+      if (path) return path;
+    }
+    return null;
+  }
+  return control.invalid ? prefix : null;
+}
+
+function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }

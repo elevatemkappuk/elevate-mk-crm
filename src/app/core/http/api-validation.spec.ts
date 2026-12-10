@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { applyApiValidationErrors, clearApiValidationErrorForField, parseApiValidationError } from './api-validation';
-import { FormControl, FormGroup } from '@angular/forms';
+import { FormArray, FormControl, FormGroup } from '@angular/forms';
 
 describe('parseApiValidationError', () => {
   it('maps non-field date validation to a safe summary', () => {
@@ -54,5 +54,28 @@ describe('parseApiValidationError', () => {
     applyApiValidationErrors(form, parseApiValidationError(new HttpErrorResponse({ status: 400, error: { title: ['Title is still invalid.'] } })));
     expect(form.controls.title.errors?.['api']).toContain('still invalid');
     expect(form.controls.description.errors?.['api']).toContain('Description is invalid');
+  });
+
+  it('maps indexed nested object errors and wildcard aliases into FormArray groups', () => {
+    const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { speakers: [{ name: ['Speaker name is required.'] }, { non_field_errors: ['This speaker is not eligible.'] }] } }));
+    const form = new FormGroup({ rows: new FormArray([new FormGroup({ label: new FormControl('') }), new FormGroup({ label: new FormControl('') })]) });
+    const unmapped = applyApiValidationErrors(form, parsed, { 'speakers.*.name': 'rows.*.label', 'speakers.*': 'rows.*' });
+
+    expect(unmapped).toEqual([]);
+    expect(form.get('rows.0.label')?.errors?.['api']).toContain('required');
+    expect(form.get('rows.1')?.errors?.['api']).toContain('not eligible');
+  });
+
+  it('supports array-level errors and clears only the edited indexed control', () => {
+    const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { rows: { non_field_errors: ['At least one row is required.'] }, entries: [{ value: ['Invalid value.'] }, { value: ['Value is duplicated.'] }] } }));
+    const form = new FormGroup({ rows: new FormArray([new FormGroup({ value: new FormControl('', { validators: control => control.value === 'keep' ? { client: true } : null }) }), new FormGroup({ value: new FormControl('') })]) });
+    form.get('rows.0.value')?.setErrors({ client: true });
+    applyApiValidationErrors(form, parsed, { 'entries.*.value': 'rows.*.value' });
+
+    clearApiValidationErrorForField(form, 'rows.1.value');
+    expect(form.get('rows.0.value')?.errors?.['api']).toContain('Invalid value');
+    expect(form.get('rows.0.value')?.errors?.['client']).toBe(true);
+    expect(form.get('rows.1.value')?.errors).toBeNull();
+    expect(form.get('rows')?.errors?.['api']).toContain('At least one row');
   });
 });

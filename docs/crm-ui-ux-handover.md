@@ -207,7 +207,19 @@ Final hardening must verify Marketing consent and capability revocation,
 provider-error sanitization, campaign lifecycle and preparation conflicts,
 catalogue duplicate-name and stale-impact handling, complete Angular and
 Django suites, browser accessibility checks, and all previously deferred
-Increment 1A, Increment 2 and Increment 3 requirements.
+Increment 1A, Increment 2, Increment 3 and Increment 4 requirements.
+
+### Increment 5 shared error handling status
+
+The shared API validation foundation now traverses nested `FormGroup` and
+`FormArray` structures, preserves indexed paths for nested object errors,
+supports exact and wildcard field aliases, maps nested group/array errors, and
+focuses the first invalid enabled control without exposing raw response data.
+Flat-form behavior remains compatible. No production consumer currently uses a
+FormArray, so no feature workflow was rewritten; focused utility regression
+coverage was added for indexed mapping, aliases, group/array errors, selective
+clearing and client-error preservation. Tests remain unexecuted under the
+deferred testing policy.
 
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
