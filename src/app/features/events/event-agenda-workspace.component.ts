@@ -48,6 +48,16 @@ export class EventAgendaWorkspaceComponent {
     }
   }
   canManage(): boolean { return this.canEdit() && this.access.hasCapability('EVENTS_EDIT') && !this.event().is_archived; }
+  canSubmit(): boolean {
+    if (this.busy() || !this.canManage() || this.form.pending || this.form.invalid || !!this.conflictError() || !this.event().end_at) return false;
+    const value = this.form.getRawValue();
+    const start = this.toIso(value.start_at);
+    if (!start) return false;
+    const item = this.editing();
+    if (!item) return true;
+    return value.title.trim() !== item.title || value.description !== item.description || start !== item.start_at
+      || JSON.stringify(value.event_speaker_ids) !== JSON.stringify(item.speakers.map(speaker => speaker.event_speaker_id));
+  }
   load(): void { const version = ++this.requestVersion; this.state.set('loading'); this.error.set(null); this.events.getAgenda(this.event().id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (version !== this.requestVersion || !this.access.hasCapability('EVENTS_READ')) return; this.agenda.set(value); this.state.set('ready'); this.loadAssignments(version); }, error: error => { if (version !== this.requestVersion) return; this.state.set('error'); this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view the agenda.' : 'The agenda could not be loaded.'); } }); }
   private loadAssignments(version: number): void { this.assignmentsError.set(null); this.speakers.listAssignments('event', this.event().id, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (version === this.requestVersion && this.access.hasCapability('EVENTS_READ')) this.assignments.set(value.filter(item => item.active)); }, error: error => { if (version !== this.requestVersion) return; this.assignments.set([]); this.assignmentsError.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view Event Speakers.' : 'Event Speakers could not be loaded.'); } }); }
   openCreate(): void { if (!this.canManage() || !this.event().end_at) return; this.editing.set(null); this.form.reset({ title: '', description: '', start_at: this.localInput(this.event().start_at), event_speaker_ids: [] }); this.formError.set(null); this.conflictError.set(null); this.drawerOpen.set(true); }

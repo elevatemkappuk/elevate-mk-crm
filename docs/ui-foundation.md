@@ -224,6 +224,30 @@ materially changed workflows must document any intentional exception beside
 their feature contract and add proportionate authorization, preservation and
 failure-path coverage before being described as verified.
 
+## Form submission eligibility standard
+
+Every form, drawer and dialog submission control must use genuine disabled
+semantics until the operation is eligible. Eligibility combines valid and
+settled Angular form state (`valid` and not `pending`) with permission,
+dependency, conflict and in-flight guards. Optional empty fields remain valid.
+Create flows may enable immediately when prepopulated values are valid; they
+must not require artificial interaction.
+
+Edit flows must compare normalized writable values with the saved baseline and
+disable Save when no meaningful authorized change exists. Do not use `dirty` as
+the sole change detector, and do not apply edit diff rules to POST commands,
+confirmation actions or other domain-specific operations. Keep a defensive
+eligibility guard in the submit handler for keyboard, native and programmatic
+submission paths.
+
+Server validation must continue to use the shared error parser and field error
+state so correcting a field re-enables submission without clearing unrelated
+errors. Transient failures must leave a recoverable draft. Permission loss,
+stale revisions and unavailable dependent data must invalidate protected
+submission state. Domain-specific exceptions are allowed for command workflows
+only when their preconditions and user-facing blocker are documented near the
+feature; a disabled button must not be the only explanation.
+
 ### Coverage reconciliation and intentional exceptions
 
 The accepted Change-Aware PATCH review covered the following CRM areas:

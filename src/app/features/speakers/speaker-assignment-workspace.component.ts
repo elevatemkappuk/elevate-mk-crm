@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, Input, OnChanges, SimpleChanges, effect, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, Input, OnChanges, SimpleChanges, effect, inject, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -19,6 +19,7 @@ export const SPEAKER_ROLE_LABELS: ReadonlyArray<{ value: SpeakerRole; label: str
 export class SpeakerAssignmentWorkspaceComponent implements OnChanges {
   @Input({ required: true }) parentType!: 'event' | 'event-series'; @Input({ required: true }) parentId!: number; @Input() parentName = ''; @Input() parentActive = true;
   readonly agendaRequired = output<void>();
+  readonly createWriter = viewChild(SpeakerWritePageComponent);
   private readonly service = inject(SpeakerService); private readonly access = inject(StaffAccessService); private readonly destroyRef = inject(DestroyRef); private readonly toast = inject(ToastService);
   readonly roles = SPEAKER_ROLE_LABELS;
   readonly assignments = signal<ParentSpeakerAssignment[]>([]); readonly candidates = signal<Speaker[]>([]); readonly loading = signal(true); readonly error = signal<string | null>(null); readonly search = signal(''); readonly selectedId = signal<number | null>(null); readonly selectedSpeaker = signal<Speaker | null>(null); readonly role = signal<SpeakerRole>('SPEAKER'); readonly busy = signal(false); readonly drawerOpen = signal(false); readonly createMode = signal(false); readonly dropdownOpen = signal(false); readonly drawerLoading = signal(false); readonly confirm = signal<ParentSpeakerAssignment | null>(null); readonly reinstate = signal<ParentSpeakerAssignment | null>(null); readonly roleEditor = signal<ParentSpeakerAssignment | null>(null); readonly roleDraft = signal<SpeakerRole>('SPEAKER'); readonly photoRetries = signal<Record<number, number>>({}); private readonly search$ = new Subject<string>();

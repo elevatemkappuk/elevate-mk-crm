@@ -64,4 +64,23 @@ describe('EventAgendaWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('#agenda-description-error')).toBeNull();
     expect(fixture.nativeElement.querySelector('#agenda-speakers-error')).toBeNull();
   });
+
+  it('enables creation only when the agenda form is valid and the schedule is usable', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreate();
+    expect(fixture.componentInstance.canSubmit()).toBe(false);
+    fixture.componentInstance.form.patchValue({ title: 'Panel', start_at: '2027-01-10T10:30' });
+    expect(fixture.componentInstance.canSubmit()).toBe(true);
+  });
+
+  it('disables an unchanged agenda edit while allowing a meaningful change', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    const item = { id: 4, title: 'Panel', description: '', start_at: '2027-01-10T10:30:00.000Z', revision: 3, speakers: [] };
+    fixture.componentInstance.openEdit(item);
+    expect(fixture.componentInstance.canSubmit()).toBe(false);
+    fixture.componentInstance.form.controls.title.setValue('Updated panel');
+    expect(fixture.componentInstance.canSubmit()).toBe(true);
+  });
 });

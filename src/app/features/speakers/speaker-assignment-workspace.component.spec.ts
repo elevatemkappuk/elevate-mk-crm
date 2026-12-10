@@ -94,6 +94,20 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(component.createMode()).toBe(false);
   });
 
+  it('disables Create and assign while required new Speaker fields are invalid', () => {
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.parentType = 'event';
+    component.parentId = 12;
+    component.openAssign();
+    component.openCreate();
+    fixture.detectChanges();
+
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button')).find((item: HTMLButtonElement) => item.textContent?.includes('Create and assign')) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fixture.destroy();
+  });
+
   it('does not expose new Speaker creation without both read and create capabilities', () => {
     capabilities.delete('EVENTS_READ');
     const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);

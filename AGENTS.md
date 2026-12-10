@@ -47,6 +47,13 @@ conflict-aware revision handling. Keep domain-specific validation beside the
 owning control and do not introduce competing field-error components or local
 API parsers. Existing forms are not migrated automatically; migrate them in
 approved incremental slices with focused regression coverage.
+Every form, drawer and dialog submit control must also follow the Form
+Submission Eligibility standard in `docs/ui-foundation.md`: use genuine
+disabled semantics until valid, settled, permitted and otherwise eligible;
+include in-flight, dependency and conflict guards; compare normalized writable
+values with the saved baseline for no-op edit prevention; and retain
+defensive handler guards, optional-empty semantics and documented command
+exceptions.
 Use `StaffCrmShellPageComponent` and `crm-navigation.ts` for CRM navigation;
 do not create feature-local sidebars. Preserve the stationary-brand,
 scrollable-navigation split, collapsed icon-only accessibility, active-group

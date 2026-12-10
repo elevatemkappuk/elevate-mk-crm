@@ -95,6 +95,10 @@ export class CatalogueAdminPageComponent {
   openEdit(item: RecordItem): void { if (!this.canManageCurrent()) return; this.formKind.set(this.kind === 'categories' ? 'category' : this.kind === 'layouts' ? 'layout' : 'facility'); this.editingId.set(this.idOf(item)); this.originalName.set(item.name); this.originalDescription.set(item.description || ''); this.originalCategory.set('category_public_id' in item ? item.category_public_id : null); this.originalIcon.set('icon_identifier' in item ? item.icon_identifier : null); this.setFormValues(item.name, item.description || '', 'category_public_id' in item ? item.category_public_id : null, 'icon_identifier' in item ? item.icon_identifier : null); this.formError.set(null); this.submitted.set(false); this.drawerOpen.set(true); }
   closeDrawer(): void { if (!this.busy()) this.drawerOpen.set(false); }
   dirty(): boolean { return this.drawerOpen() && (this.name() !== this.originalName() || this.description() !== this.originalDescription() || this.category() !== this.originalCategory() || this.icon() !== this.originalIcon()); }
+  canSubmit(): boolean {
+    if (this.busy() || !this.canManageCurrent() || this.form.pending || this.form.invalid) return false;
+    return this.editingId() === null || this.dirty();
+  }
   formKindLabel(): string { return this.formKind() === 'facility' ? 'Facility' : this.formKind() === 'category' ? 'Category' : 'Layout type'; }
   drawerTitle(): string { return `${this.editingId() === null ? 'Add' : 'Edit'} ${this.formKindLabel().toLowerCase()}`; }
   drawerDescription(): string {

@@ -96,6 +96,27 @@ describe('SpeakerWritePageComponent', () => {
     expect(speakerService.update).not.toHaveBeenCalled();
   });
 
+  it('disables an unchanged Speaker edit and enables a meaningful change', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: null, areas_of_expertise: [], biography: '', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    expect(component.canSubmit()).toBe(false);
+    component.form.controls.biography.setValue('Updated biography');
+    expect(component.canSubmit()).toBe(true);
+  });
+
+  it('enables a full-profile edit when industry changes', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    component.presentation = 'full-profile';
+    component.speaker = { id: 7, first_name: 'Ada', last_name: 'Lovelace', professional_headline: '', job_title: '', company_or_organisation: '', industry: { id: 1, name: 'Technology' }, areas_of_expertise: [], biography: '', linkedin_url: '', website_url: '', is_archived: false, privacy_restricted: false, revision: 2, event_assignment_count: 0, event_series_assignment_count: 0, photograph: null };
+    component.ngOnChanges({ speaker: { currentValue: component.speaker, previousValue: null, firstChange: true, isFirstChange: () => true } });
+    expect(component.canSubmit()).toBe(false);
+    component.form.controls.industry.setValue('2');
+    expect(component.canSubmit()).toBe(true);
+  });
+
   it('maps API field validation to the shared field errors and preserves the draft', () => {
     speakerService.create = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400, error: { first_name: ['Use the person\'s preferred name.'] } })));
     const fixture = TestBed.createComponent(SpeakerWritePageComponent);

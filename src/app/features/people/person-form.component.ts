@@ -81,6 +81,10 @@ export class PersonFormComponent {
     return (Object.keys(values) as (keyof typeof values)[]).some(key => values[key].trim() !== this.initialValues[key]);
   }
 
+  canSubmit(): boolean {
+    return !this.pending() && !this.form.pending && this.form.valid && (!this.initialPerson() || this.hasUnsavedEdits());
+  }
+
   invalid(name: keyof typeof this.form.controls): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.touched || control.dirty);

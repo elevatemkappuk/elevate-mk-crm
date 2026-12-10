@@ -44,7 +44,7 @@
       }
       </fieldset>
       @if (showActions()) { <div class="actions">
-        <button type="submit" class="crm-form-button crm-form-button--primary" [disabled]="pending()">{{ pending() ? 'Saving...' : submitLabel() }}</button>
+        <button type="submit" class="crm-form-button crm-form-button--primary" [disabled]="!canSubmit()">{{ pending() ? 'Saving...' : submitLabel() }}</button>
         <button type="button" class="crm-form-button crm-form-button--secondary" [disabled]="pending()" (click)="cancelled.emit()">Cancel</button>
       </div> }
     </form>

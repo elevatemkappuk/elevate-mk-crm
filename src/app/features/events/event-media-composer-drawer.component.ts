@@ -31,6 +31,11 @@ export class EventMediaComposerDrawerComponent {
   readonly fileChosen = output<File | null>();
 
   sourceType(): 'UPLOAD' | 'EXTERNAL' { return this.form().get('source_type')?.value === 'EXTERNAL' ? 'EXTERNAL' : 'UPLOAD'; }
+  canSubmit(): boolean {
+    if (this.busy() || this.form().invalid || this.form().pending) return false;
+    if (this.purpose() === 'COVER' || this.purpose() === 'RESOURCE' || this.sourceType() === 'UPLOAD') return !!this.selectedFile();
+    return !!this.normalizedVideoId();
+  }
   mediaKind(): EventMedia['media_kind'] { return this.form().get('media_kind')?.value ?? 'IMAGE'; }
   provider(): 'YOUTUBE' | 'VIMEO' { return this.form().get('external_provider')?.value === 'VIMEO' ? 'VIMEO' : 'YOUTUBE'; }
   providerName(): string { return this.provider() === 'YOUTUBE' ? 'YouTube' : 'Vimeo'; }
