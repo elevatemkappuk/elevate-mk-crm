@@ -29,7 +29,7 @@ describe('EventAgendaWorkspaceComponent', () => {
   });
 
   it('formats agenda item times in the Event timezone', () => {
-    const value = fixture.componentInstance.itemDate({ id: 1, title: 'Opening', description: '', start_at: '2027-01-10T10:00:00.000Z', revision: 1, speakers: [] });
+    const value = fixture.componentInstance.itemTime({ id: 1, title: 'Opening', description: '', start_at: '2027-01-10T10:00:00.000Z', revision: 1, speakers: [] });
     expect(value).toContain('10:00');
   });
 
