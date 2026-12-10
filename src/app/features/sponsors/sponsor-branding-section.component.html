@@ -1,0 +1,24 @@
+<section class="branding card" aria-labelledby="branding-heading">
+  <div class="section-header"><div><h2 id="branding-heading">Branding</h2><p class="helper-text">Manage the Sponsor's logo and alternative text. Uploading a logo does not authorise public recognition.</p></div>
+    @if (mutationAllowed()) { @if (items()[0]; as activeLogo) { <button type="button" class="crm-button crm-button--primary" (click)="openReplace(activeLogo)">Replace logo</button> } @else { <button type="button" class="crm-button crm-button--primary" (click)="openUpload()">Upload logo</button> } }
+  </div>
+  @if (errorMessage()) { <p class="inline-error" role="alert">{{ errorMessage() }}</p> }
+  @if (loading()) { <p aria-live="polite">Loading branding...</p> }
+  @else if (!items().length) { <div class="logo-placeholder" role="status"><span class="logo-placeholder__mark" aria-hidden="true">◎</span><span>No logo uploaded.</span></div> }
+  @else if (items()[0]; as item) {
+    <article class="branding-item">
+      <div class="preview" [class.preview--unavailable]="previewFailed(item)">@if (!previewFailed(item)) { <img [src]="previewUrl(item)" [alt]="item.alt_text || item.original_filename || 'Sponsor logo'" (error)="markPreviewFailed(item)" /> } @else { <span>Preview unavailable</span><button type="button" class="crm-button crm-button--quiet" (click)="retryPreview(item)">Retry preview</button> }</div>
+      <div class="branding-info"><div class="branding-meta"><strong>{{ item.original_filename || 'Sponsor logo' }}</strong><span>{{ formatMimeType(item.mime_type) }} · {{ formatBytes(item.file_size) }} · {{ item.width }}×{{ item.height }}</span><p>{{ item.alt_text || 'No alternative text recorded.' }}</p></div><app-event-media-actions layout="cover" [label]="'Sponsor logo'" [canManage]="mutationAllowed()" (previewRequested)="openPreview(item)" (editRequested)="openMetadata(item)" (removeRequested)="requestRemove(item)" /></div>
+    </article>
+  }
+</section>
+
+@if (editorMode(); as mode) {
+  <app-crm-drawer [title]="editorTitle()" description="Manage the Sponsor logo and alternative text. Uploading a logo does not authorise public recognition." [busy]="saving()" (closed)="closeEditor()">
+    @if (editorNeedsFile()) { <app-media-file-picker inputId="sponsor-branding-file" accept="image/jpeg,image/png,image/webp" title="Choose a logo" instructions="Click to browse or drag and drop" supportedFormats="JPEG, PNG or WebP · Images up to 10 MB" [file]="selectedFile()" [previewUrl]="selectedPreviewUrl()" (selected)="setFile($event)" /> }
+    <label class="crm-field"><span class="crm-label">Alternative text <span class="optional-label">(optional)</span></span><input class="crm-control" maxlength="255" [value]="altText()" (input)="setAltText($any($event.target).value)" placeholder="Describe the image for people who cannot see it" /></label>
+    <div drawerFooter class="crm-actions crm-actions--end"><button type="button" class="crm-button crm-button--secondary" [disabled]="saving()" (click)="closeEditor()">Cancel</button><button type="button" class="crm-button crm-button--primary" [disabled]="saving() || (editorNeedsFile() && !selectedFile())" [attr.aria-busy]="saving()" (click)="saveEditor()">{{ saving() ? 'Saving...' : editorSubmitLabel() }}</button></div>
+  </app-crm-drawer>
+}
+
+<app-confirmation-dialog [open]="!!removeTarget()" [title]="removeDialogTitle()" [message]="removeDialogMessage()" confirmLabel="Remove logo" cancelLabel="Cancel" [actionIconPath]="removeDialogIconPath()" actionVariant="destructive" [busy]="saving()" (cancelled)="cancelRemove()" (confirmed)="confirmRemove()" />

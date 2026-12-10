@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { EventMedia } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
@@ -65,7 +65,7 @@ describe('protected PDF access revocation', () => {
         provideRouter([]),
         { provide: StaffAccessService, useValue: auth.access },
         { provide: EventsService, useValue: mediaApi.service },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }), queryParamMap: convertToParamMap({}) } } },
       ],
     }).compileComponents();
 
@@ -98,7 +98,7 @@ describe('protected PDF access revocation', () => {
         provideRouter([]),
         { provide: StaffAccessService, useValue: auth.access },
         { provide: EventsService, useValue: mediaApi.service },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '3' } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }), queryParamMap: convertToParamMap({}) } } },
       ],
     }).compileComponents();
 

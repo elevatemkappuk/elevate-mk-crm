@@ -72,6 +72,20 @@ export function overviewLocationLabel(item: EventOverviewRecord): string {
   return 'In person';
 }
 
+/** Returns whether the record contains a saved location that can have freshness checked. */
+export function hasSavedLocation(item: EventOverviewRecord): boolean {
+  if (item.location_source === 'REUSABLE_VENUE') {
+    return overviewVenueId(item) !== null || overviewSpaceId(item) !== null || !!overviewVenueName(item);
+  }
+  if (item.location_source === 'ONE_OFF_STRUCTURED' || item.location_source === 'LEGACY_UNSTRUCTURED') {
+    return !!overviewLocationName(item) || overviewAddressLines(item).length > 0;
+  }
+  if (item.location_source === 'ONLINE') {
+    return !!item.online_platform?.trim() || !!item.online_join_url?.trim();
+  }
+  return !!overviewLocationName(item) || overviewAddressLines(item).length > 0;
+}
+
 export function overviewCountry(item: EventOverviewRecord): string {
   const snapshot = snapshotOf(item);
   return countryName(text(snapshot['country_code']) || text(detailsOf(item).country_code));

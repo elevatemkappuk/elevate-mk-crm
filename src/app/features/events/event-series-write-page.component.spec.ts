@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -20,13 +20,14 @@ const seriesRecord: EventSeries = {
 
 describe('EventSeriesWritePageComponent location contract', () => {
   let fixture: ComponentFixture<EventSeriesWritePageComponent>;
-  let service: { createSeries: ReturnType<typeof vi.fn>; listVenues: ReturnType<typeof vi.fn>; listCategories: ReturnType<typeof vi.fn>; listTags: ReturnType<typeof vi.fn> };
+  let service: { createSeries: ReturnType<typeof vi.fn>; precreationRecurrencePreview: ReturnType<typeof vi.fn>; listVenues: ReturnType<typeof vi.fn>; listCategories: ReturnType<typeof vi.fn>; listTags: ReturnType<typeof vi.fn> };
   let access: { hasCapability: ReturnType<typeof vi.fn>; status: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     service = {
       createSeries: vi.fn(() => of(seriesRecord)),
+      precreationRecurrencePreview: vi.fn(() => of({ occurrences: [{ occurrence_key: 'first', start_at: '2030-01-15T10:00:00+00:00', end_at: '2030-01-15T11:00:00+00:00' }], total_count: 1, returned_count: 1, truncated: false, timezone: 'Europe/London', duration_minutes: 60, generated_events_unpublished: true })),
       listVenues: vi.fn(() => of([])),
       listCategories: vi.fn(() => of([])),
       listTags: vi.fn(() => of([])),
@@ -50,7 +51,7 @@ describe('EventSeriesWritePageComponent location contract', () => {
 
   function preparePage(): EventSeriesWritePageComponent {
     const page = fixture.componentInstance;
-    page.form.patchValue({ title: 'New workshop series', first_start_at: '2030-01-15T10:00', generation_until: '2030-02-15T10:00' });
+    page.form.patchValue({ title: 'New workshop series', first_start_date: '2030-01-15', first_start_time: '10:00', generation_until_date: '2030-02-15', generation_until_time: '10:00' });
     return page;
   }
 
@@ -94,5 +95,49 @@ describe('EventSeriesWritePageComponent location contract', () => {
     const payload = service.createSeries.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     expect(payload).toEqual(expect.objectContaining({ format: 'IN_PERSON', location_source: 'ONE_OFF_STRUCTURED', location_details: { address_line_1: '1 Market Street' }, venue: null, venue_space: null }));
     expect(payload).not.toHaveProperty('venue_snapshot');
+  });
+
+  it('emits the created series to the shared drawer instead of navigating', () => {
+    const page = preparePage();
+    fixture.componentRef.setInput('drawer', true);
+    let created: EventSeries | null = null;
+    page.saved.subscribe(value => created = value);
+
+    page.previewSchedule();
+    expect(page.step()).toBe(2);
+    expect(service.precreationRecurrencePreview).toHaveBeenCalledWith(expect.objectContaining({ frequency: 'WEEKLY', interval: 1, generation_mode: 'FINITE' }));
+    page.submit();
+
+    expect(created).toEqual(seriesRecord);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the preview and form available when creation fails', () => {
+    const page = preparePage();
+    fixture.componentRef.setInput('drawer', true);
+    service.createSeries.mockReturnValueOnce(throwError(() => ({ status: 400, error: { detail: 'Series could not be created.' } })));
+
+    page.previewSchedule();
+    expect(page.previewReady()).toBe(true);
+    page.submit();
+
+    expect(page.saving()).toBe(false);
+    expect(page.step()).toBe(2);
+    expect(page.preview()).not.toBeNull();
+    expect(page.error()).toContain('could not be created');
+  });
+
+  it('keeps the weekly default and pluralises the repeat interval unit', () => {
+    const page = fixture.componentInstance;
+    expect(page.frequencyValue()).toBe('WEEKLY');
+    expect(page.frequencyUnit()).toBe('week');
+    expect(page.frequencyOptions[0]).toEqual({ value: 'WEEKLY', label: 'week' });
+    page.form.patchValue({ interval: 2 });
+    expect(page.frequencyUnit()).toBe('weeks');
+  });
+
+  it('summarises a finite schedule using the selected end date', () => {
+    const page = preparePage();
+    expect(page.scheduleSummarySentence()).toBe('Repeats every week until 15 February 2030.');
   });
 });

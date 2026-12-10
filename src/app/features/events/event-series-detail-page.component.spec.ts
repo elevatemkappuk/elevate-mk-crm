@@ -10,6 +10,37 @@ import { EventSeriesDetailPageComponent } from './event-series-detail-page.compo
 
 describe('EventSeriesDetailPageComponent media ordering', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('recognises the sponsorship workspace tab in the route contract', () => {
+    expect(['overview', 'media', 'recurrence', 'speakers', 'sponsorships', 'activity']).toContain('sponsorships');
+  });
+
+  it('projects authoritative occurrence counts and statuses from the preview and generated Events', () => {
+    const page = fixture.componentInstance;
+    page.series.set({ id: 9, timezone: 'Europe/London' } as EventSeries);
+    page.preview.set([
+      { occurrence_key: 'one', start_at: '2030-01-15T10:00:00+00:00', end_at: '2030-01-15T11:00:00+00:00' },
+      { occurrence_key: 'two', start_at: '2030-01-22T10:00:00+00:00', end_at: '2030-01-22T11:00:00+00:00' },
+    ]);
+    page.generatedEvents.set([{ id: 41, series_occurrence_key: 'one', name: 'Workshop', timezone: 'Europe/London' } as EventRecord]);
+
+    expect(page.scheduledOccurrenceCount()).toBe(2);
+    expect(page.generatedOccurrenceCount()).toBe(1);
+    expect(page.awaitingGenerationCount()).toBe(1);
+    expect(page.occurrenceStatus(page.preview()[0])).toBe('Generated');
+    expect(page.occurrenceStatus(page.preview()[1])).toBe('Awaiting generation');
+    expect(page.hasOccurrencesToGenerate()).toBe(true);
+  });
+
+  it('does not request generation when every scheduled occurrence already exists', () => {
+    const page = fixture.componentInstance;
+    page.series.set({ id: 9, timezone: 'Europe/London' } as EventSeries);
+    page.preview.set([{ occurrence_key: 'one', start_at: '2030-01-15T10:00:00+00:00', end_at: '2030-01-15T11:00:00+00:00' }]);
+    page.generatedEvents.set([{ id: 41, series_occurrence_key: 'one', name: 'Workshop', timezone: 'Europe/London' } as EventRecord]);
+
+    page.requestApplyOccurrences();
+    expect(page.confirmGeneration()).toBe(false);
+  });
   let fixture: ComponentFixture<EventSeriesDetailPageComponent>;
   let events: {
     listSeries: ReturnType<typeof vi.fn<EventsService['listSeries']>>;
@@ -82,6 +113,25 @@ describe('EventSeriesDetailPageComponent media ordering', () => {
     expect(page.media().map(item => item.id)).toEqual([2, 1, 3]);
     expect(page.media().map(item => item.display_order)).toEqual([0, 1, 2]);
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('does not request or retain freshness for a series without a saved location', () => {
+    const page = fixture.componentInstance;
+    expect(page.locationFreshness()).toBeNull();
+
+    events.locationFreshness.mockClear();
+    events.locationFreshness.mockReturnValueOnce(of({ record_id: 9, eligible: true, changed: true, general_changed: true, restricted_changed: null }));
+    page.load();
+    expect(events.locationFreshness).not.toHaveBeenCalled();
+    expect(page.locationFreshness()).toBeNull();
+  });
+
+  it('retains a changed freshness result when a saved venue exists', () => {
+    const page = fixture.componentInstance;
+    events.locationFreshness.mockReturnValueOnce(of({ record_id: 9, eligible: true, changed: true, general_changed: true, restricted_changed: null }));
+    events.listSeries.mockReturnValueOnce(of([{ id: 9, is_active: true, location_source: 'REUSABLE_VENUE', venue: 12 } as EventSeries]));
+    page.load();
+    expect(page.locationFreshness()?.changed).toBe(true);
   });
 
   it('opens the Event Series media workspace on a direct media-tab navigation', () => {

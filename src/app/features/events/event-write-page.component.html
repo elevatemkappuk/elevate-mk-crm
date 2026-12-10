@@ -1,6 +1,6 @@
 <section class="crm-page crm-page--workspace page event-write-page" [class.event-write-page--drawer]="drawer()">
   @if (!drawer()) {
-    <header class="crm-page-heading"><div class="crm-page-heading__copy"><a class="crm-button crm-button--quiet back-link" routerLink="/events"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>Back to events</span></a><h1 class="crm-page-heading__title">{{ eventId ? 'Edit event' : 'Create event' }}</h1><p class="crm-page-heading__description">{{ eventId ? 'Update the event details and settings.' : 'Save a draft event for review and publication.' }}</p></div></header>
+    <header class="crm-page-heading"><div class="crm-page-heading__copy"><a class="crm-button crm-button--quiet back-link" [routerLink]="backLink()" [queryParams]="backQueryParams()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg><span>{{ backLabel() }}</span></a><h1 class="crm-page-heading__title">{{ eventId ? 'Edit event' : 'Create event' }}</h1><p class="crm-page-heading__description">{{ eventId ? 'Update the event details and settings.' : 'Save a draft event for review and publication.' }}</p></div></header>
   }
   @if (loading()) {
     <app-state-message title="Loading event" message="Retrieving the event details..." />
@@ -41,7 +41,7 @@
         <app-crm-section-card title="Publication"><p class="crm-help">{{ eventId ? 'Save event details here. Publication status and scheduling remain available in the Event detail workspace.' : 'Saving this form creates a draft. Publication and scheduling remain available in the Event detail workspace.' }}</p></app-crm-section-card>
       </aside>
       }
-      @if (!drawer()) { <div class="form-actions"><button class="crm-button crm-button--neutral" type="button" (click)="cancel()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">{{ saving() ? 'Saving...' : (eventId ? 'Save changes' : 'Save draft') }}</button></div> }
+      @if (!drawer()) { <div class="form-actions"><button class="crm-button crm-button--neutral" type="button" (click)="cancel()">Cancel</button><button class="crm-button crm-button--primary" type="submit" [disabled]="saving() || form.invalid || form.pending || !canWrite()" [attr.aria-busy]="saving()">{{ saving() ? 'Saving...' : (eventId ? 'Save changes' : 'Save draft') }}</button></div> }
     </form>
   }
   <app-confirmation-dialog [open]="discardOpen()" preset="unsaved-changes" title="Discard unsaved changes?" message="You have unsaved changes. If you leave now, your changes will be lost." (discardRequested)="confirmDiscard()" (continueEditing)="continueEditing()" />

@@ -53,7 +53,7 @@
         @if (editingId() !== null && name() !== originalName()) { <p class="crm-help">Renaming this value may affect existing Event and Event Series associations.</p> }
         @if (formError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
       </form>
-      <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="busy()" (click)="closeCreate()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-taxonomy-form" [disabled]="busy()">{{ busy() ? 'Saving...' : editingId() === null ? 'Create ' + singular() : 'Save changes' }}</button></footer>
+      <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--secondary" type="button" [disabled]="busy()" (click)="closeCreate()">Cancel</button><button class="crm-button crm-button--primary" type="submit" form="event-taxonomy-form" [disabled]="busy() || !name().trim() || !canManage()">{{ busy() ? 'Saving...' : editingId() === null ? 'Create ' + singular() : 'Save changes' }}</button></footer>
     </app-crm-drawer>
   }
 

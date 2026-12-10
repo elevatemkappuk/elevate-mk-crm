@@ -53,6 +53,7 @@ export class PersonWritePageComponent {
   readonly demographicFieldsEditable = computed(() => this.canManagePeople() && !!this.staffAccess?.hasCapability('PERSON_DEMOGRAPHIC_READ'));
   readonly submitLabel = computed(() => this.mode() === 'edit' ? 'Save changes' : this.drawer() ? 'Add person' : this.mode() === 'contact' ? 'Create Contact' : 'Create Member');
   readonly intro = computed(() => this.mode() === 'member' ? 'Create a new Person and active Membership in one step.' : this.mode() === 'contact' ? 'Create a new CRM Person without a Membership.' : 'Update the Person-owned details for this CRM record.');
+  canSubmit(): boolean { return !this.submitting() && this.canManagePeople() && !!this.personForm()?.form && this.personForm()!.form.valid && !this.personForm()!.form.pending; }
   readonly duplicateMessage = computed(() => {
     const conflict = this.duplicateConflict();
     if (conflict?.code === 'duplicate_person') {

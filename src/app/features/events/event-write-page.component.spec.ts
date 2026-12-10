@@ -62,7 +62,7 @@ describe('EventWritePageComponent', () => {
       providers: [
         { provide: EventsService, useValue: service },
         { provide: StaffAccessService, useValue: access },
-        { provide: ActivatedRoute, useValue: { snapshot: { get paramMap() { return convertToParamMap(routeId ? { id: routeId } : {}); } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { get paramMap() { return convertToParamMap(routeId ? { id: routeId } : {}); }, queryParamMap: convertToParamMap({}) } } },
         { provide: Router, useValue: router },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
         { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },

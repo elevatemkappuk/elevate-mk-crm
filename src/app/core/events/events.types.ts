@@ -67,6 +67,7 @@ export interface EventRecord {
   tag_names: string[];
   created_at?: string;
   updated_at?: string;
+  deletion_eligible?: boolean;
 }
 
 export interface EventWriteRequest {
@@ -138,6 +139,16 @@ export interface RecurrenceOccurrence {
   occurrence_key: string;
   start_at: string;
   end_at: string;
+}
+
+export interface PrecreationRecurrencePreview {
+  occurrences: RecurrenceOccurrence[];
+  total_count: number;
+  returned_count: number;
+  truncated: boolean;
+  timezone: string;
+  duration_minutes: number;
+  generated_events_unpublished: boolean;
 }
 
 export interface EventMedia {

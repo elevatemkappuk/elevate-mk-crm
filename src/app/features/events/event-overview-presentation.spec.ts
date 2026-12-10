@@ -1,5 +1,5 @@
 import { EventRecord, EventSeries } from '../../core/events/events.types';
-import { eventDuration, overviewAddress, overviewAddressLines, overviewLocationName, overviewSpaceName, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
+import { eventDuration, hasSavedLocation, overviewAddress, overviewAddressLines, overviewLocationName, overviewSpaceName, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
 
 describe('event overview presentation', () => {
   const event = (overrides: Partial<EventRecord> = {}): EventRecord => ({
@@ -25,6 +25,11 @@ describe('event overview presentation', () => {
     expect(overviewLocationName(value)).toBe('Temporary room');
     expect(eventDuration(value.start_at, value.end_at)).toBe('');
     expect(overviewAddress(value)).toContain('2 High Street');
+  });
+
+  it('distinguishes saved locations from a locationless record', () => {
+    expect(hasSavedLocation(event())).toBe(true);
+    expect(hasSavedLocation(event({ location_source: null, venue: null, venue_space: null, venue_name: null, venue_space_name: null, venue_snapshot: {}, location_details: {}, location_name: '' }))).toBe(false);
   });
 
   it('describes supported Event Series recurrence information', () => {

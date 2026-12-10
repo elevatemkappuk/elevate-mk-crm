@@ -1,0 +1,55 @@
+:host { display: block; }
+.page { display: grid; gap: var(--crm-space-5); }
+.detail-page-header__main { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--crm-space-5); }
+.detail-page-header__identity { display: flex; gap: var(--crm-space-4); min-width: 0; }
+.sponsor-avatar { display: grid; place-items: center; flex: 0 0 4.5rem; width: 4.5rem; height: 4.5rem; overflow: hidden; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-size: 1.35rem; font-weight: 700; }
+.sponsor-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.sponsor-header__copy { min-width: 0; }
+.sponsor-header__description { max-width: 60rem; margin: .5rem 0 0; color: var(--crm-text-secondary); white-space: pre-wrap; }
+.detail-page-header__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--crm-space-2); }
+.detail-page-header__title-row h1 { margin: 0; }
+.detail-page-header__subtitle { margin: .4rem 0 0; color: var(--crm-text-secondary); }
+.detail-page-header__actions { flex: 0 0 auto; justify-content: flex-end; }
+.back-link { gap: var(--crm-space-2); color: var(--crm-action); font-weight: 700; text-decoration: none; }
+.back-link svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.actions-menu { position: relative; }
+.actions-menu summary { display: inline-flex; align-items: center; gap: var(--crm-space-2); cursor: pointer; list-style: none; }
+.actions-menu summary::-webkit-details-marker { display: none; }
+.actions-chevron { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.actions-menu__panel { position: absolute; z-index: 10; top: calc(100% + var(--crm-space-2)); right: 0; display: grid; width: min(15rem, calc(100vw - 2rem)); padding: var(--crm-space-2); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); box-shadow: var(--crm-shadow-md); }
+.actions-menu__panel section { display: grid; gap: var(--crm-space-1); padding: var(--crm-space-2); }
+.actions-menu__panel h2 { margin: 0 0 var(--crm-space-1); color: var(--crm-text-muted); font-size: var(--crm-font-xs); font-weight: var(--crm-weight-medium); text-transform: uppercase; letter-spacing: .04em; }
+.actions-menu__panel button { display: flex; align-items: center; width: 100%; gap: var(--crm-space-3); min-height: 2.25rem; padding: var(--crm-space-2) var(--crm-space-3); border: 0; border-radius: var(--crm-radius-sm); background: transparent; color: var(--crm-text-strong); font: inherit; text-align: left; cursor: pointer; }
+.actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-subtle); outline: 2px solid var(--crm-focus-ring); outline-offset: -2px; }
+.action-icon { width: 1.25rem; color: currentColor; text-align: center; }
+.action-teal { color: var(--crm-action) !important; }
+.action-destructive { color: var(--crm-error) !important; }
+.workspace-tabs { border-bottom: 1px solid var(--crm-border); }
+.workspace-tabs ul { display: flex; flex-wrap: wrap; gap: var(--crm-space-4); margin: 0; padding: 0; list-style: none; }
+.workspace-tabs button { padding: var(--crm-space-3) var(--crm-space-1); border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--crm-text-secondary); font: inherit; font-weight: var(--crm-weight-medium); cursor: pointer; }
+.workspace-tabs button.active { border-bottom-color: var(--crm-shell-accent); color: var(--crm-text-strong); }
+.workspace-tabs button:hover, .workspace-tabs button:focus-visible { color: var(--crm-text-strong); }
+.workspace-tabs button:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
+.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); align-items: start; }
+.activity-accordion { display: grid; gap: var(--crm-space-3); }
+.activity-accordion > summary { width: fit-content; color: var(--crm-action); font-weight: 700; cursor: pointer; }
+.activity-accordion[open] > summary { color: var(--crm-text-strong); }
+.card, .state-card { display: grid; gap: var(--crm-space-4); padding: var(--crm-space-5); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-sm); }
+.card h2 { margin: 0; color: var(--crm-text-strong); font-size: 1.1rem; }
+.card p, .empty { margin: 0; color: var(--crm-text-secondary); }
+.detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-space-4); margin: 0; }
+.detail-list__wide { grid-column: 1 / -1; }
+.detail-list > div { display: grid; gap: var(--crm-space-1); }
+dt { color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.card a { color: var(--crm-action); }
+.section-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.crm-table th, .crm-table td { vertical-align: middle; }
+.timeline { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.timeline li { display: grid; gap: .35rem; padding: .9rem 1rem; border-left: 3px solid var(--crm-border-strong); background: var(--crm-surface-subtle); }
+.timeline li div { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.timeline li span { color: var(--crm-text-muted); font-size: .9rem; }
+.timeline li p { margin: 0; color: var(--crm-text-secondary); font-size: .9rem; }
+.inline-error { color: var(--crm-error) !important; font-weight: 600; }
+.state-card { min-height: 9rem; align-content: center; }
+@media (max-width: 760px) { .detail-page-header__main { flex-direction: column; gap: var(--crm-space-3); } .detail-page-header__actions { justify-content: flex-start; } .profile-grid { grid-template-columns: 1fr; } .detail-list { grid-template-columns: 1fr; } .detail-list__wide { grid-column: auto; } .actions-menu__panel { right: auto; left: 0; } .workspace-tabs ul { gap: var(--crm-space-2); overflow-x: auto; flex-wrap: nowrap; } .workspace-tabs button { white-space: nowrap; } }

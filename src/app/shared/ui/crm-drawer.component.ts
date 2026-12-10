@@ -46,7 +46,7 @@ let nextDrawerId = 0;
     .body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:1.5rem 1.5rem 0; }
     .drawer-footer { margin-top:auto; flex:none; box-sizing:border-box; padding:var(--crm-space-4) var(--crm-space-6); padding-bottom:var(--crm-space-6, 1.5rem); border-top:1px solid var(--crm-border); }
     .footer-content { display:flex; justify-content:flex-end; width:100%; }
-    footer:empty { display:none; }
+    footer:has(.footer-content:empty) { display:none; }
     @media(max-width:42.5rem) { dialog { width:100%; border:0; } header { padding:1.25rem; } .body { padding:1.25rem 1.25rem 0; } }
   `,
 })
@@ -71,8 +71,24 @@ export class CrmDrawerComponent implements OnDestroy {
       this.dialog().nativeElement.showModal?.();
       const body = this.dialog().nativeElement.querySelector<HTMLElement>('.body');
       body?.scrollTo?.({ top: 0 });
+      this.rehomeNestedFooterActions(body);
       this.document.body.style.overflow = 'hidden';
       this.dialog().nativeElement.querySelector<HTMLElement>('h2')?.focus();
+    });
+  }
+
+  private rehomeNestedFooterActions(body: HTMLElement | null): void {
+    const footer = this.dialog().nativeElement.querySelector<HTMLElement>('.footer-content');
+    if (!body || !footer) return;
+    body.querySelectorAll<HTMLElement>('[drawerFooter]').forEach(actions => {
+      const form = actions.closest('form');
+      if (form && !form.id) form.id = `crm-drawer-form-${this.titleId}`;
+      if (form) {
+        actions.querySelectorAll<HTMLButtonElement>('button[type="submit"]').forEach(button => {
+          button.setAttribute('form', form.id);
+        });
+      }
+      footer.appendChild(actions);
     });
   }
 

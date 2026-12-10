@@ -41,6 +41,14 @@ describe('EventsService', () => {
     request.flush({ id: 7, status: 'SCHEDULED' });
   });
 
+  it('posts manual Event completion with the verified confirmation contract', () => {
+    service.complete(7, { confirm_completion: true, justification: 'The Event finished and attendance was reconciled.', actual_end_at: '2027-01-10T12:05:00.000Z' }).subscribe();
+    const request = http.expectOne(`${apiBaseUrl}/events/7/complete/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ confirm_completion: true, justification: 'The Event finished and attendance was reconciled.', actual_end_at: '2027-01-10T12:05:00.000Z' });
+    request.flush({ id: 7, status: 'COMPLETED' });
+  });
+
   it('uses the verified taxonomy collection routes for active lookup and creation', () => {
     service.listCategories().subscribe();
     const categories = http.expectOne(`${apiBaseUrl}/event-categories/`);

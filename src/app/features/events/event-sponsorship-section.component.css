@@ -1,0 +1,18 @@
+.visibility-note { margin: 0 0 var(--crm-space-3); color: var(--crm-text-muted); }
+.record-count { margin: 0 0 var(--crm-space-2); color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
+.sponsor-cell { display: flex; align-items: center; gap: var(--crm-space-3); }
+.sponsor-cell small { display: block; margin-top: .2rem; color: var(--crm-text-muted); }
+.sponsor-name { color: var(--crm-text-strong); font-weight: 700; text-decoration: none; }
+.sponsorship-table-wrap { overflow-x: auto; }
+.sponsorship-table { min-width: 48rem; }
+.sponsorship-table td { vertical-align: middle; }
+.recognition-status { display: flex; flex-wrap: wrap; gap: var(--crm-space-2); }
+.arrangement-link { color: var(--crm-text-strong); text-decoration: none; }
+.arrangement-link:hover { text-decoration: underline; }
+.row-actions { text-align: right; white-space: nowrap; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-sm); background: var(--crm-surface); color: var(--crm-text-secondary); cursor: pointer; }
+.icon-button + .icon-button { margin-left: var(--crm-space-2); }
+.icon-button:hover, .icon-button:focus-visible { border-color: var(--crm-brand); color: var(--crm-brand); outline: 2px solid color-mix(in srgb, currentColor 30%, transparent); outline-offset: 1px; }
+.icon-button--destructive { color: var(--crm-destructive); }
+.icon-button--destructive:hover, .icon-button--destructive:focus-visible { border-color: var(--crm-destructive); color: var(--crm-destructive); }
+.icon-button svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
