@@ -248,6 +248,38 @@ delivery or privacy boundary changes. Automated tests, type checks, builds and
 browser accessibility verification remain deferred to Phase 9 final hardening;
 the new Speaker regression coverage is recorded as added but not executed.
 
+### Shared Error Handling final hardening register
+
+This is the authoritative consolidated register for Increments 1A–6. It
+records implementation evidence separately from runtime acceptance; no item
+marked unexecuted, deferred or blocked is a passed check.
+
+| Requirement | Evidence status | Final hardening action or limitation |
+| --- | --- | --- |
+| Increment 1A Agenda lifecycle and denial-audit remediation | Implemented / source-inspected; runtime unverified | Run the complete Django suite, final Agenda lifecycle acceptance, and the independent denial-audit verification. |
+| Increment 1A PostgreSQL archive-versus-Agenda mutation concurrency | Blocked / unexecuted | Execute in the approved PostgreSQL environment; the existing Windows execution blocker remains. |
+| Increment 2 Venues, Spaces, Sponsors and Sponsorships regression coverage | Implemented / unexecuted | Run targeted and complete Angular/Django coverage, browser authorization-revocation checks and protected-media expiry checks. No independent Increment 2 specialist findings are recorded; specialist approval is not claimed. |
+| Increment 3 People and Staff regression coverage | Implemented / unexecuted | Run privacy revocation, staff invitation, approval and authorization UAT. |
+| Increment 4 Marketing, Brevo and catalogues regression coverage | Implemented / unexecuted | Verify consent/capability revocation, provider-error sanitization, campaign lifecycle, catalogue impact-preview, duplicate-name and revision-conflict behavior. |
+| Increment 5 nested validation utility coverage | Implemented / unexecuted | Run indexed mapping, aliases, nested group/array errors, selective clearing and client-error preservation specs. |
+| Increment 6 Speaker and cross-module consistency coverage | Implemented / unexecuted | Run Speaker field mapping, draft preservation, accessibility and application-wide regression coverage. |
+| Dynamic FormArray additions, removals, reordering and stale responses | Implemented / unexecuted | Run the new snapshot-guard specs for stale indexed responses and unrelated error preservation. Consumers must capture structure before asynchronous submission. |
+| Complete Angular regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |
+| Complete Django regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |
+| Application and specification TypeScript checks | Deferred / unexecuted | Execute during Phase 9 final hardening. |
+| Angular production build | Deferred / unexecuted for this workstream | Execute during Phase 9; previously recorded build evidence remains historical and does not validate these later changes. |
+| Browser accessibility verification | Deferred / unexecuted | Verify labels, unique error IDs, `aria-describedby`, invalid-field focus, keyboard behavior, drawers and dialogs. |
+| Cross-module draft preservation and validation consistency | Deferred / unexecuted | Verify failed requests, conflicts, selective clearing, duplicate-submit prevention and protected-state invalidation across migrated modules. |
+| Specialist findings and approvals | Unverified | Available Increment 2 evidence records no independent findings and makes no approval claim; no new specialist review was requested for Increment 6. |
+| Existing build warnings | Previously recorded / limitation | The historical bundle and component-style budget warnings remain documented; reassess during the final build. |
+| Environmental limitations | Blocked / limitation | PostgreSQL concurrency remains blocked on Windows; production origin, protected-media storage configuration and related operational evidence remain environment-dependent. |
+| Final runtime acceptance | Deferred | Not accepted until Phase 9 hardening completes the required automated, browser, authorization, privacy, concurrency and operational checks. |
+
+Events and protected-media acceptance requirements remain governed by
+`docs/events-frontend.md`, `docs/venues-frontend.md` and the cross-repository
+media-delivery standard; this register links their outstanding evidence rather
+than duplicating those contracts.
+
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.

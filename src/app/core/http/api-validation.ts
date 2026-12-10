@@ -9,6 +9,10 @@ export interface ParsedApiValidationError {
   kind: 'validation' | 'permission' | 'network' | 'unexpected';
 }
 
+export interface ApiValidationStructureSnapshot {
+  arrays: Record<string, readonly AbstractControl[]>;
+}
+
 const SAFE_FALLBACK = 'The request could not be completed. Review the highlighted fields and try again.';
 const TECHNICAL_MESSAGE = /constraint|exception|traceback|integrity|stack trace|syntax error|sqlstate|password|token|secret/i;
 
@@ -59,10 +63,17 @@ function flattenFieldMessages(value: unknown, path: string): Array<[string, stri
   return safeMessage(value) ? [[path, value]] : [];
 }
 
-export function applyApiValidationErrors(form: AbstractControl, parsed: ParsedApiValidationError, fieldAliases: Record<string, string> = {}): string[] {
+export function captureApiValidationStructure(form: AbstractControl): ApiValidationStructureSnapshot {
+  const arrays: Record<string, readonly AbstractControl[]> = {};
+  captureArrayControls(form, '', arrays);
+  return { arrays };
+}
+
+export function applyApiValidationErrors(form: AbstractControl, parsed: ParsedApiValidationError, fieldAliases: Record<string, string> = {}, snapshot?: ApiValidationStructureSnapshot): string[] {
   const unmapped: string[] = [];
   for (const [name, message] of Object.entries(parsed.fields)) {
     const path = resolveFieldAlias(name, fieldAliases);
+    if (snapshot && isIndexedPathStale(form, path, snapshot)) { unmapped.push(message); continue; }
     const control = controlAtPath(form, path);
     if (!control) { unmapped.push(message); continue; }
     clearApiValidationError(control);
@@ -114,6 +125,28 @@ function controlAtPath(root: AbstractControl, path: string): AbstractControl | n
     if (current instanceof FormGroup) return current.controls[segment] ?? null;
     return null;
   }, root);
+}
+
+function captureArrayControls(control: AbstractControl, path: string, arrays: Record<string, readonly AbstractControl[]>): void {
+  if (control instanceof FormArray) {
+    arrays[path] = [...control.controls];
+    control.controls.forEach((child, index) => captureArrayControls(child, path ? `${path}.${index}` : String(index), arrays));
+    return;
+  }
+  if (control instanceof FormGroup) Object.entries(control.controls).forEach(([name, child]) => captureArrayControls(child, path ? `${path}.${name}` : name, arrays));
+}
+
+function isIndexedPathStale(form: AbstractControl, path: string, snapshot: ApiValidationStructureSnapshot): boolean {
+  const segments = path.split('.');
+  for (let index = 0; index < segments.length; index += 1) {
+    if (!/^\d+$/.test(segments[index])) continue;
+    const arrayPath = segments.slice(0, index).join('.');
+    const expected = snapshot.arrays[arrayPath];
+    if (!expected) return true;
+    const current = controlAtPath(form, arrayPath);
+    if (!(current instanceof FormArray) || current.length !== expected.length || current.controls.some((control, position) => control !== expected[position])) return true;
+  }
+  return false;
 }
 
 function resolveFieldAlias(path: string, aliases: Record<string, string>): string {

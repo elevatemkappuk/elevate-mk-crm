@@ -446,13 +446,23 @@ applyApiValidationErrors(form, parsed, {
 });
 ```
 
+For requests that can outlive an editable collection, capture
+`captureApiValidationStructure(form)` before submission and pass the snapshot
+as the fourth argument to `applyApiValidationErrors`. The helper compares
+`FormArray` control identities and order. If an entry was added, removed or
+reordered while the request was in flight, indexed response errors are rejected
+as stale instead of being attached to a different logical record; the caller
+should present the returned unmapped message at form level or refresh the
+authoritative state. Flat and non-indexed errors remain compatible.
+
 Apply errors to the actual nested control rather than copying messages into a
 parallel signal. Subscribe each editable nested control to
 `clearApiValidationError(control)` so editing one row clears only that row and
 field. `clearApiValidationErrors` recursively clears a form when resetting or
 closing it. FormArray additions, removals, and reordering should operate on the
 actual controls so errors move with their record; never reuse a stale indexed
-error map for a newly created row.
+error map for a newly created row. Consumers remain responsible for capturing a
+submission snapshot and deciding how to handle a rejected stale response.
 
 For focus, provide a stable `data-form-control-path` or
 `data-form-control-name` matching the mapped path where repeated controls need
