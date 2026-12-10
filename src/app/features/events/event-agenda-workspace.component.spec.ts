@@ -65,9 +65,10 @@ describe('EventAgendaWorkspaceComponent', () => {
   it('keeps the agenda action in the shared section header without duplicating it in the empty state', () => {
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
+    fixture.detectChanges();
 
-    const actions = fixture.nativeElement.querySelectorAll('.crm-section-heading__actions .crm-button--secondary');
-    expect(Array.from(actions).some((button: Element) => button.textContent?.includes('Add item'))).toBe(true);
+    const actions = fixture.nativeElement.querySelectorAll('.crm-section-heading__actions .crm-button--secondary') as NodeListOf<Element>;
+    expect(Array.from(actions).some((button) => button.textContent?.includes('Add item'))).toBe(true);
     expect(fixture.nativeElement.querySelector('.agenda-empty-state .crm-button')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('No agenda items yet');
   });
@@ -87,6 +88,7 @@ describe('EventAgendaWorkspaceComponent', () => {
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
     fixture.componentInstance.openCreate();
+    fixture.detectChanges();
 
     expect(fixture.componentInstance.form.controls.event_day.value).toBe('2027-01-10');
     expect(fixture.componentInstance.form.controls.start_time.value).toBe('10:00');
@@ -101,6 +103,7 @@ describe('EventAgendaWorkspaceComponent', () => {
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
     fixture.componentInstance.openCreate();
+    fixture.detectChanges();
 
     expect(fixture.componentInstance.eventDays()).toEqual(['2027-01-10', '2027-01-11', '2027-01-12']);
     expect(fixture.componentInstance.form.controls.event_day.value).toBe('2027-01-10');

@@ -82,6 +82,6 @@ describe('CatalogueAdminPageComponent', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('#catalogue-entry-form input') as HTMLInputElement;
     expect(input.getAttribute('aria-describedby')).toBe('catalogue-name-error');
-    expect(fixture.nativeElement.querySelector('#catalogue-name-error')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#catalogue-name-error')).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { SpeakerService } from '../../core/speakers/speaker.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { ToastService } from '../../shared/ui/toast.service';
+import { API_CONFIG } from '../../core/http/api-config';
 import { SpeakerAssignmentWorkspaceComponent } from './speaker-assignment-workspace.component';
 
 describe('SpeakerAssignmentWorkspaceComponent', () => {
@@ -24,6 +25,7 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
       imports: [SpeakerAssignmentWorkspaceComponent],
       providers: [
         { provide: SpeakerService, useValue: service },
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
         { provide: StaffAccessService, useValue: { status: accessStatus, hasCapability: (capability: string) => capabilities.has(capability) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
@@ -114,7 +116,8 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     component.openCreate();
     fixture.detectChanges();
 
-    const button = Array.from(fixture.nativeElement.querySelectorAll('button')).find((item: HTMLButtonElement) => item.textContent?.includes('Create and assign')) as HTMLButtonElement;
+    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const button = Array.from(buttons).find((item) => item.textContent?.includes('Create and assign')) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     fixture.destroy();
   });

@@ -1413,7 +1413,7 @@ function getLocalTodayDateInputValue(): string {
 }
 
 function formatMakeMemberError(error: HttpErrorResponse): string {
-  if (error.status === 400) return parseApiValidationError(error).summary ?? 'Membership details need to be corrected before this person can be made a member.';
+  if (error.status === 400) return validationFieldSummary(parseApiValidationError(error), { joined_at: 'Join date' }, 'Membership details need to be corrected before this person can be made a member.');
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to make this person a member.');
@@ -1427,7 +1427,7 @@ function formatMakeMemberError(error: HttpErrorResponse): string {
 }
 
 function formatEndMembershipError(error: HttpErrorResponse): string {
-  if (error.status === 400) return parseApiValidationError(error).summary ?? 'Membership end details need to be corrected before this change can be saved.';
+  if (error.status === 400) return validationFieldSummary(parseApiValidationError(error), { ended_at: 'End date' }, 'Membership end details need to be corrected before this change can be saved.');
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to end this membership.');
@@ -1441,7 +1441,7 @@ function formatEndMembershipError(error: HttpErrorResponse): string {
 }
 
 function formatProfessionalProfileError(error: HttpErrorResponse): string {
-  if (error.status === 400) return parseApiValidationError(error).summary ?? 'Professional Profile details need to be corrected before this change can be saved.';
+  if (error.status === 400) return validationFieldSummary(parseApiValidationError(error), { linkedin_url: 'LinkedIn URL', website_url: 'Website URL' }, 'Professional Profile details need to be corrected before this change can be saved.');
 
   if (error.status === 403) {
     return formatForbiddenError(error, 'You no longer have permission to change this professional profile.');
@@ -1456,6 +1456,12 @@ function formatProfessionalProfileError(error: HttpErrorResponse): string {
   }
 
   return 'Professional Profile could not be saved right now. Try again.';
+}
+
+function validationFieldSummary(parsed: ReturnType<typeof parseApiValidationError>, labels: Record<string, string>, fallback: string): string {
+  if (parsed.summary) return parsed.summary;
+  const fields = Object.entries(parsed.fields).map(([field, message]) => `${labels[field] ?? field}: ${message}`);
+  return fields.length ? fields.join(' ') : fallback;
 }
 
 function formatAssignSkillError(error: HttpErrorResponse, refreshFailedAfterSuccess: boolean): string {

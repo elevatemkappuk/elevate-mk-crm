@@ -223,7 +223,9 @@ export class PersonWritePageComponent {
       const unmapped = form ? applyApiValidationErrors(form, parsed) : Object.values(parsed.fields);
       this.emailFieldError.set(parsed.fields['primary_email'] ?? null);
       this.mobileFieldError.set(parsed.fields['mobile'] ?? null);
-      this.errorMessage.set(unmapped.length ? `${parsed.summary ?? 'Person details need to be corrected before they can be saved.'} ${unmapped.join(' ')}` : parsed.summary ?? (Object.keys(parsed.fields).length ? 'Person details need to be corrected before they can be saved.' : parsed.message));
+      const validationFallback = 'Person details need to be corrected before they can be saved.';
+      const summary = parsed.kind === 'unexpected' ? validationFallback : parsed.summary ?? validationFallback;
+      this.errorMessage.set(unmapped.length ? `${summary} ${unmapped.join(' ')}` : summary);
       return;
     }
     if (error.status === 403) {

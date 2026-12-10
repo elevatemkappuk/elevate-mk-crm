@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-field-error',
@@ -9,12 +10,35 @@ import { AbstractControl } from '@angular/forms';
   templateUrl: './field-error.component.html',
   styleUrl: './field-error.component.css',
 })
-export class FieldErrorComponent {
+export class FieldErrorComponent implements OnInit {
   readonly control = input.required<AbstractControl>();
   readonly errorId = input.required<string>();
   readonly message = input<string | null>(null);
-  visible(): boolean { return this.control().touched && this.control().invalid; }
-  text(): string { return this.message() ?? this.defaultMessage(); }
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly visibleMessage = signal<string | null>(null);
+
+  ngOnInit(): void {
+    const control = this.control();
+    control.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh(control));
+    this.refresh(control);
+  }
+
+  errorMessage(): string | null {
+    const visible = this.visibleMessage();
+    if (visible === null) return null;
+    const apiMessage = this.control().getError('api');
+    return apiMessage ? String(apiMessage) : this.message() ?? visible;
+  }
+
+  private refresh(control: AbstractControl): void {
+    const errors = control.errors;
+    if (!control.touched || !errors || Object.keys(errors).length === 0) {
+      this.visibleMessage.set(null);
+      return;
+    }
+    const apiMessage = control.getError('api');
+    this.visibleMessage.set(apiMessage ? String(apiMessage) : this.message() ?? this.defaultMessage());
+  }
 
   private defaultMessage(): string {
     const errors = this.control().errors ?? {};

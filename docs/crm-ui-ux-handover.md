@@ -281,16 +281,16 @@ marked unexecuted, deferred or blocked is a passed check.
 | Agenda Event-local day and time selection | Implemented / source-inspected; regression coverage added but unexecuted | Verify single-day time-only presentation, restricted multi-day/overnight days, Event timezone/DST conversion, edit preservation, schedule boundaries and unchanged PATCH omission during Phase 9. |
 | Agenda populated programme presentation | Implemented / source-inspected; regression coverage added but unexecuted | Verify date grouping, Event-local times, responsive wrapping, icon-action keyboard focus, speaker identity fallback and read-only/archived presentation in browser during Phase 9. |
 | Dynamic FormArray additions, removals, reordering and stale responses | Implemented / unexecuted | Run the new snapshot-guard specs for stale indexed responses and unrelated error preservation. Consumers must capture structure before asynchronous submission. |
-| Complete Angular regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |
+| Complete Angular regression suite | Passed — Phase 9.2 | `npm test -- --no-watch --no-progress`: 152 test files and 1,066 tests passed on 2026-12-10. |
 | Complete Django regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |
-| Application and specification TypeScript checks | Deferred / unexecuted | Execute during Phase 9 final hardening. |
-| Angular production build | Deferred / unexecuted for this workstream | Execute during Phase 9; previously recorded build evidence remains historical and does not validate these later changes. |
+| Application and specification TypeScript checks | Passed — Phase 9.2 | Both `tsconfig.app.json` and `tsconfig.spec.json` no-emit checks passed on 2026-12-10. |
+| Angular production build | Passed with existing warnings — Phase 9.2 | `npm run build` completed on 2026-12-10; existing component-style budget warnings remain. |
 | Browser accessibility verification | Deferred / unexecuted | Verify labels, unique error IDs, `aria-describedby`, invalid-field focus, keyboard behavior, drawers and dialogs. |
 | Cross-module draft preservation and validation consistency | Deferred / unexecuted | Verify failed requests, conflicts, selective clearing, duplicate-submit prevention and protected-state invalidation across migrated modules. |
 | Specialist findings and approvals | Unverified | Available Increment 2 evidence records no independent findings and makes no approval claim; no new specialist review was requested for Increment 6. |
-| Existing build warnings | Previously recorded / limitation | The historical bundle and component-style budget warnings remain documented; reassess during the final build. |
+| Existing build warnings | Reconfirmed — Phase 9.2 limitation | Production build passed; existing `anyComponentStyle` budget warnings remain and do not block compilation. |
 | Environmental limitations | Blocked / limitation | PostgreSQL concurrency remains blocked on Windows; production origin, protected-media storage configuration and related operational evidence remain environment-dependent. |
-| Final runtime acceptance | Deferred | Not accepted until Phase 9 hardening completes the required automated, browser, authorization, privacy, concurrency and operational checks. |
+| Final runtime acceptance | Deferred | Frontend automation is clean, but browser/UAT, backend release requirements, authorization/privacy runtime checks, PostgreSQL concurrency and operational evidence remain outstanding. |
 
 Events and protected-media acceptance requirements remain governed by
 `docs/events-frontend.md`, `docs/venues-frontend.md` and the cross-repository
@@ -334,7 +334,40 @@ requirement and was not claimed as passed here.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.
 - Frontend and backend tests are accumulated for final hardening.
 
-For this handover, no tests were run. A production `npm run build` was run on 2026-09-07 and completed with the warnings recorded below.
+### Phase 9.2 frontend hardening evidence — 2026-12-10
+
+The complete Angular suite passed with 152 test files and 1,066 tests. The
+application and specification TypeScript checks also passed. Focused remediation
+coverage passed for shared FieldError behavior, selective server-error clearing,
+Agenda and Speaker workflows, catalogue and taxonomy untouched-field
+accessibility, media submission eligibility, and People draft/error
+preservation.
+
+The corrected defects were within the approved frontend hardening scope:
+
+- `FieldErrorComponent` now preserves the correct visible message when client
+  and API errors coexist, suppresses fallback messages for untouched controls,
+  and refreshes safely as control state changes.
+- `PersonFormComponent` clears only the changed control's API error; People
+  validation fallbacks and field summaries remain actionable and privacy-safe.
+- Agenda and Speaker regression harnesses now wait for signal/input updates and
+  provide the required API configuration; Agenda header actions use the shared
+  action-group class.
+- Media eligibility and catalogue/taxonomy accessibility regressions now match
+  the shared submission and validation visibility standards.
+
+The production build completed successfully with existing `anyComponentStyle`
+budget warnings across shared and feature styles. Playwright test discovery
+listed four smoke tests and the local browser cache is present, but browser UAT
+was not executed because those tests require running local frontend/API services
+and authenticated test state. Browser accessibility, responsive presentation
+and runtime authorization acceptance therefore remain deferred.
+
+Phase 9.2 automated frontend hardening is clean; final runtime acceptance is not
+claimed. This register remains authoritative for the outstanding backend,
+PostgreSQL concurrency, protected-media, privacy, permission-revocation, staff
+approval, provider-error, catalogue impact-preview, cross-module
+draft-preservation and browser verification requirements.
 
 ## 14. Do Not Break Checklist
 

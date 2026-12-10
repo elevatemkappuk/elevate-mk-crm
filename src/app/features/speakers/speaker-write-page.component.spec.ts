@@ -122,6 +122,7 @@ describe('SpeakerWritePageComponent', () => {
     const fixture = TestBed.createComponent(SpeakerWritePageComponent);
     const component = fixture.componentInstance;
     component.form.patchValue({ first_name: 'Ada', last_name: 'Lovelace' });
+    fixture.detectChanges();
     component.submit();
     fixture.detectChanges();
     expect(component.form.controls.first_name.getError('api')).toBe("Use the person's preferred name.");

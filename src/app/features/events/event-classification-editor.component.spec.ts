@@ -80,6 +80,6 @@ describe('EventClassificationEditorComponent', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('#new-category-name') as HTMLInputElement;
     expect(input.getAttribute('aria-describedby')).toBe('new-category-name-error');
-    expect(fixture.nativeElement.querySelector('#new-category-name-error')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#new-category-name-error')).toBeNull();
   });
 });

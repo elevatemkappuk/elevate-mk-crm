@@ -1,1 +1,1 @@
-@if (visible()) { <small class="crm-error" [id]="errorId()" role="alert">{{ text() }}</small> }
+@if (errorMessage(); as message) { <small class="crm-error" [id]="errorId()" role="alert">{{ message }}</small> }

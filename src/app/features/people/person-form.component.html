@@ -9,8 +9,8 @@
           </p>
         }
         <div class="fields">
-          <label for="person-field-first-name">First name <input id="person-field-first-name" formControlName="first_name" autocomplete="given-name" aria-describedby="person-error-first-name" [attr.aria-invalid]="form.controls.first_name.invalid && form.controls.first_name.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.first_name" errorId="person-error-first-name" /></span></label>
-          <label for="person-field-last-name">Last name <input id="person-field-last-name" formControlName="last_name" autocomplete="family-name" aria-describedby="person-error-last-name" [attr.aria-invalid]="form.controls.last_name.invalid && form.controls.last_name.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.last_name" errorId="person-error-last-name" /></span></label>
+          <label for="person-field-first-name">First name <input id="person-field-first-name" formControlName="first_name" autocomplete="given-name" aria-describedby="person-error-first-name" [attr.aria-invalid]="form.controls.first_name.invalid && form.controls.first_name.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.first_name" errorId="person-error-first-name" message="First name is required." /></span></label>
+          <label for="person-field-last-name">Last name <input id="person-field-last-name" formControlName="last_name" autocomplete="family-name" aria-describedby="person-error-last-name" [attr.aria-invalid]="form.controls.last_name.invalid && form.controls.last_name.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.last_name" errorId="person-error-last-name" message="Last name is required." /></span></label>
           <label for="person-field-email">Email <input id="person-field-email" type="email" formControlName="primary_email" autocomplete="email" [disabled]="!contactFieldsEditable()" aria-describedby="person-error-email" [attr.aria-invalid]="form.controls.primary_email.invalid && form.controls.primary_email.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.primary_email" errorId="person-error-email" [message]="emailError() ?? (form.controls.primary_email.hasError('required') ? 'Email is required.' : form.controls.primary_email.hasError('email') ? 'Enter a valid email address.' : null)" /></span></label>
           <label for="person-field-mobile">Mobile <input id="person-field-mobile" type="tel" formControlName="mobile" autocomplete="tel" [disabled]="!contactFieldsEditable()" aria-describedby="person-error-mobile" [attr.aria-invalid]="form.controls.mobile.invalid && form.controls.mobile.touched" /><span class="validation-slot"><app-field-error [control]="form.controls.mobile" errorId="person-error-mobile" [message]="mobileError()" /></span></label>
           <label>Location <input formControlName="location" autocomplete="address-level2" /></label>
@@ -39,7 +39,7 @@
       @if (member()) {
         <section class="field-group membership">
           <h3>Membership</h3>
-          <label for="person-field-joined-at">Join date <input id="person-field-joined-at" type="date" formControlName="joined_at" aria-describedby="person-error-joined-at" /> <app-field-error [control]="form.controls.joined_at" errorId="person-error-joined-at" /></label>
+          <label for="person-field-joined-at">Join date <input id="person-field-joined-at" type="date" formControlName="joined_at" aria-describedby="person-error-joined-at" /> <app-field-error [control]="form.controls.joined_at" errorId="person-error-joined-at" message="Join date is required." /></label>
         </section>
       }
       </fieldset>

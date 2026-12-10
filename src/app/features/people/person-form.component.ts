@@ -51,7 +51,8 @@ export class PersonFormComponent {
   private initialValues = this.form.getRawValue();
 
   constructor() {
-    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => { Object.values(this.form.controls).forEach(clearApiValidationError); this.edited.emit(); });
+    Object.values(this.form.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => clearApiValidationError(control)));
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.edited.emit());
     effect(() => {
       const person = this.initialPerson();
       if (person) {

@@ -21,7 +21,7 @@ describe('event schedule formatting', () => {
 
   it('derives Event-local calendar days across overnight and DST schedules', () => {
     expect(eventLocalDateRange('2027-12-11T23:00:00Z', '2027-12-13T01:00:00Z', 'Europe/London')).toEqual(['2027-12-11', '2027-12-12', '2027-12-13']);
-    expect(formatEventLocalDate('2027-12-12')).toContain('Saturday');
+    expect(formatEventLocalDate('2027-12-12')).toContain('Sunday');
     expect(formatEventLocalDate('2027-12-12')).toContain('2027');
   });
 });
