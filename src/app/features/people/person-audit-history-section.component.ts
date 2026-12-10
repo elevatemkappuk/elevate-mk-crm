@@ -9,6 +9,7 @@ import { PaginatedPersonAuditHistoryResponse, PersonAuditFieldChange, PersonAudi
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { formatAuditEventLabel, formatAuditValue as formatSharedAuditValue } from '../../shared/ui/audit-presentation';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { formatAuditActor } from '../../shared/ui/audit-actor-presentation';
 
 interface RenderedAuditChange { label: string; from?: string; to?: string; }
 
@@ -52,7 +53,7 @@ export class PersonAuditHistorySectionComponent {
     }));
   }
 
-  actorLabel(event: PersonAuditHistoryEvent): string { return event.actor?.email ?? 'System'; }
+  actorLabel(event: PersonAuditHistoryEvent): string { return formatAuditActor(event.actor); }
 
   getRenderedChanges(event: PersonAuditHistoryEvent): RenderedAuditChange[] {
     const rows: RenderedAuditChange[] = [];

@@ -20,6 +20,7 @@ import { HireRate, HireRateDraft, HireRateWriteDrawerComponent } from './hire-ra
 import { VenueContactDraft, VenueContactWriteDrawerComponent } from './venue-contact-write-drawer.component';
 import { VenuePhotoDraft, VenuePhotoWriteDrawerComponent, VenuePhotoWriteMode } from './venue-photo-write-drawer.component';
 import { EventMediaActionsComponent } from '../events/event-media-actions.component';
+import { formatGbp } from '../../shared/ui/crm-currency-format';
 
 type Layout = VenueLayoutCapacity | VenueSpaceLayoutCapacity;
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
@@ -322,7 +323,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
     if (rate.charging_basis === 'QUOTE_REQUIRED' || rate.amount === null || rate.amount === undefined) return 'On request';
     const amount = Number(rate.amount);
     if (!Number.isFinite(amount)) return `${rate.currency_code} ${rate.amount}`;
-    try { return `${rate.charging_basis === 'STARTING_FROM' ? 'From ' : ''}${new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.currency_code }).format(amount)}`; }
+    try { const formatted = rate.currency_code === 'GBP' ? formatGbp(rate.amount) : new Intl.NumberFormat('en-GB', { style: 'currency', currency: rate.currency_code }).format(amount); return `${rate.charging_basis === 'STARTING_FROM' ? 'From ' : ''}${formatted}`; }
     catch { return `${rate.charging_basis === 'STARTING_FROM' ? 'From ' : ''}${rate.currency_code} ${rate.amount}`; }
   }
 

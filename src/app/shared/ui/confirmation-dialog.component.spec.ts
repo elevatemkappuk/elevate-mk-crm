@@ -76,6 +76,21 @@ describe('ConfirmationDialogComponent keyboard interaction', () => {
     expect(button('primary').querySelector('svg path')?.getAttribute('d')).toBe(trashPath);
   });
 
+  it('renders the recognised four-item context as a compact summary with a status badge', async () => {
+    fixture.componentRef.setInput('contextItems', [
+      { label: 'Sponsor', value: 'Historical Sponsor' },
+      { label: 'Event', value: 'Completed Event' },
+      { label: 'Event date', value: '8 Dec 2026, 21:00 GMT', accessibleValue: 'Full Event timezone: Europe/London.' },
+      { label: 'Recognition status', value: 'Authorised' },
+    ]);
+    fixture.componentRef.setInput('requireReason', true);
+    await open();
+    expect(fixture.nativeElement.querySelector('.context-summary--compact')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-status-badge')?.textContent).toContain('Authorised');
+    expect(fixture.nativeElement.querySelector('.visually-hidden')?.textContent).toContain('Europe/London');
+    expect(fixture.nativeElement.querySelector('textarea')?.getAttribute('rows')).toBe('3');
+  });
+
   it('renders the unsaved-changes preset with neutral discard, primary continue, warning icon and safe focus', async () => {
     fixture.componentRef.setInput('preset', 'unsaved-changes');
     fixture.componentRef.setInput('actionVariant', 'destructive');

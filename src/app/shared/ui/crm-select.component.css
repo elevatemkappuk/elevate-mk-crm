@@ -1,0 +1,7 @@
+:host { display: block; min-width: 0; }
+.crm-select { position: relative; width: 100%; }
+.crm-control { width: 100%; }
+.crm-select__control { appearance: none; padding-right: 2.75rem; cursor: pointer; }
+.crm-select__control:disabled { cursor: default; }
+.crm-select__chevron { position: absolute; top: 50%; right: .85rem; width: 1rem; height: 1rem; transform: translateY(-50%); pointer-events: none; fill: none; stroke: var(--crm-text-secondary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.crm-select__control:disabled + .crm-select__chevron { opacity: .55; }

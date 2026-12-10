@@ -1,0 +1,4 @@
+:host { display: block; }
+.currency-input { position: relative; display: flex; align-items: center; }
+.currency-input__prefix { position: absolute; left: .75rem; color: var(--crm-text-secondary); pointer-events: none; }
+.currency-input .crm-control { width: 100%; padding-left: 2rem; }

@@ -1,0 +1,4 @@
+<div class="currency-input">
+  <span class="currency-input__prefix" aria-hidden="true">£</span>
+  <input class="crm-control" [id]="inputId()" [value]="value" [attr.aria-label]="ariaLabel()" [disabled]="isDisabled" inputmode="decimal" autocomplete="off" (input)="input($any($event.target).value)" (blur)="blur()" />
+</div>

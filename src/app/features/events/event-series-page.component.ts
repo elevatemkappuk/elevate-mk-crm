@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
@@ -11,15 +11,17 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
 import { formatSeriesDateTime, formatSeriesRecurrence } from './event-series-formatting';
+import { EventSeriesWriteDrawerComponent } from './event-series-write-drawer.component';
 
 @Component({
   selector: 'app-event-series-page',
-  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent, CrmClickableRowDirective],
+  imports: [CommonModule, RouterLink, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent, CrmClickableRowDirective, EventSeriesWriteDrawerComponent],
   templateUrl: './event-series-page.component.html',
   styleUrl: './event-series-page.component.css',
 })
 export class EventSeriesPageComponent {
   private readonly service = inject(EventsService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(StaffAccessService);
   readonly series = signal<EventSeries[]>([]);
@@ -29,6 +31,7 @@ export class EventSeriesPageComponent {
   readonly categoryIds = signal<number[]>([]);
   readonly tagIds = signal<number[]>([]);
   readonly filtersOpen = signal(false);
+  readonly createDrawerOpen = signal(false);
   readonly categorySearch = signal('');
   readonly tagSearch = signal('');
   readonly pendingCategoryIds = signal<number[]>([]);
@@ -130,4 +133,7 @@ export class EventSeriesPageComponent {
   firstOccurrence(series: EventSeries): ReturnType<typeof formatSeriesDateTime> { return formatSeriesDateTime(series.first_start_at, series.timezone); }
   generationLabel(series: EventSeries): string { if (series.generation_mode !== 'FINITE') return 'Rolling horizon'; const display = formatSeriesDateTime(series.generation_until, series.timezone); return display ? `Until ${display.date.replace(/^[A-Za-z]+, /, '')}` : 'Not set'; }
   statusTone(series: EventSeries): StatusBadgeTone { return series.is_active ? 'success' : 'muted'; }
+  openCreate(): void { if (this.canManage()) this.createDrawerOpen.set(true); }
+  closeCreate(): void { this.createDrawerOpen.set(false); }
+  seriesCreated(series: EventSeries): void { this.createDrawerOpen.set(false); this.load(); void this.router.navigate(['/event-series', series.id]); }
 }

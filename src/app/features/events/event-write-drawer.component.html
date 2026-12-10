@@ -2,6 +2,6 @@
   <app-event-write-page [drawer]="true" [mode]="mode()" [rescheduleEvent]="event()" (cancelled)="requestClose()" (saved)="saved.emit($event)" />
   <div drawerFooter class="crm-actions">
     <button class="crm-form-button crm-form-button--secondary" type="button" (click)="requestClose()">Cancel</button>
-    <button class="crm-form-button crm-form-button--primary" type="submit" form="event-editor" [disabled]="writer()?.saving()">{{ writer()?.saving() ? 'Creating…' : 'Create draft' }}</button>
+    <button class="crm-form-button crm-form-button--primary" type="submit" form="event-editor" [disabled]="writer()?.saving() || writer()?.form?.invalid || writer()?.form?.pending || !writer()?.canWrite()">{{ writer()?.saving() ? 'Creating…' : 'Create draft' }}</button>
   </div>
 </app-crm-drawer>

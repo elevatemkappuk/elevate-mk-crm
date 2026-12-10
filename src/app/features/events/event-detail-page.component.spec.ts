@@ -61,6 +61,34 @@ describe('EventDetailPageComponent', () => {
 
   it('creates', () => expect(fixture.componentInstance).toBeTruthy());
 
+  it('keeps optional location freshness failures from interrupting Event loading', () => {
+    events.locationFreshness.mockReturnValue(throwError(() => new Error('freshness unavailable')));
+
+    expect(() => (fixture.componentInstance as unknown as { loadLocationMeta: (version: number, event: EventRecord) => void }).loadLocationMeta(1, {
+      start_at: '2099-01-01T10:00:00Z', is_archived: false, status: 'SCHEDULED',
+    } as EventRecord)).not.toThrow();
+  });
+
+  it('does not request freshness for an Event that is ineligible by its authoritative state', () => {
+    const page = fixture.componentInstance as unknown as { loadLocationMeta: (version: number, event: EventRecord) => void };
+
+    page.loadLocationMeta(1, {
+      start_at: '2020-01-01T10:00:00Z', is_archived: false, status: 'COMPLETED',
+    } as EventRecord);
+
+    expect(events.locationFreshness).not.toHaveBeenCalled();
+  });
+
+  it('does not request freshness for an eligible Event without a saved location', () => {
+    const page = fixture.componentInstance as unknown as { loadLocationMeta: (version: number, event: EventRecord) => void };
+    events.locationFreshness.mockClear();
+    page.loadLocationMeta(1, {
+      start_at: '2099-01-01T10:00:00Z', is_archived: false, status: 'SCHEDULED', location_source: null, venue: null,
+    } as EventRecord);
+
+    expect(events.locationFreshness).not.toHaveBeenCalled();
+  });
+
   it('does not expose the action menu when no effective lifecycle or publication action is available', () => {
     const page = fixture.componentInstance;
     vi.spyOn(page, 'canPublish').mockReturnValue(false);
@@ -72,10 +100,38 @@ describe('EventDetailPageComponent', () => {
     expect(page.hasAvailableActions()).toBe(false);
   });
 
+  it('exposes completion for an ended Event without an end time', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, start_at: '2020-01-01T10:00:00Z', end_at: null } as EventRecord);
+
+    expect(page.canComplete()).toBe(true);
+    expect(page.hasAvailableActions()).toBe(true);
+  });
+
+  it('does not expose completion before an Event with no end time has started', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, start_at: '2099-01-01T10:00:00Z', end_at: null } as EventRecord);
+
+    expect(page.canComplete()).toBe(false);
+  });
+
+  it('does not infer draft deletion eligibility without the authoritative API flag', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED', first_published_at: null } as EventRecord);
+
+    expect(page.canDelete()).toBe(false);
+  });
+
   it('opens the media workspace when directly navigated with the media tab query parameter', () => {
     routeTab = 'media';
     const directNavigation = TestBed.createComponent(EventDetailPageComponent);
     expect(directNavigation.componentInstance.activeTab()).toBe('media');
+  });
+
+  it('opens the sponsorship workspace from its tab query parameter', () => {
+    routeTab = 'sponsorships';
+    const directNavigation = TestBed.createComponent(EventDetailPageComponent);
+    expect(directNavigation.componentInstance.activeTab()).toBe('sponsorships');
   });
 
   it('switches external video and upload state without carrying incompatible values into the request', () => {

@@ -167,6 +167,9 @@ export interface InternalNote {
 export interface PersonAuditActor {
   id: number;
   email: string;
+  display_name?: string | null;
+  full_name?: string | null;
+  contact_restricted?: boolean;
 }
 
 export type PersonAuditChangeValue = string | number | boolean | null;

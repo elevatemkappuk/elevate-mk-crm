@@ -16,12 +16,14 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { SpeakerWriteDrawerComponent } from './speaker-write-drawer.component';
 import { SpeakerEditSection } from './speaker-write-page.component';
 import { SpeakerProfileAssignmentWorkspaceComponent } from './speaker-profile-assignment-workspace.component';
+import { formatAuditActor } from '../../shared/ui/audit-actor-presentation';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 
 type DetailTab = 'overview' | 'assignments' | 'history';
 type Action = 'archive' | 'restore' | 'restrict' | 'privacy-restore' | 'remove-photo' | null;
 type PhotoErrorKind = 'upload' | 'preview' | null;
 
-@Component({ selector: 'app-speaker-detail-page', standalone: true, imports: [CommonModule, RouterLink, AuditTimelineComponent, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, SpeakerWriteDrawerComponent, SpeakerProfileAssignmentWorkspaceComponent], templateUrl: './speaker-detail-page.component.html', styleUrl: './speaker-detail-page.component.css' })
+@Component({ selector: 'app-speaker-detail-page', standalone: true, imports: [CommonModule, RouterLink, AuditTimelineComponent, ConfirmationDialogComponent, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, SpeakerWriteDrawerComponent, SpeakerProfileAssignmentWorkspaceComponent, CrmActionMenuDirective], templateUrl: './speaker-detail-page.component.html', styleUrl: './speaker-detail-page.component.css' })
 export class SpeakerDetailPageComponent implements OnDestroy {
   @ViewChild('actionsMenu') private actionsMenu?: ElementRef<HTMLDetailsElement>;
   readonly access = inject(StaffAccessService); private readonly service = inject(SpeakerService); private readonly route = inject(ActivatedRoute); private readonly destroyRef = inject(DestroyRef); private readonly toast = inject(ToastService); readonly id = Number(this.route.snapshot.paramMap.get('id'));
@@ -50,8 +52,8 @@ export class SpeakerDetailPageComponent implements OnDestroy {
   confirmAction(): void { const value = this.speaker(); const action = this.action(); if (!value || !action || this.actionBusy()) return; if ((action === 'restrict' || action === 'privacy-restore') && !this.justification().trim()) { this.actionError.set('A justification is required.'); return; } this.actionBusy.set(true); const request = action === 'remove-photo' ? this.service.removePhoto(this.id, value.revision) : action === 'archive' || action === 'restore' ? this.service.lifecycle(this.id, action, value.revision) : this.service.privacy(this.id, action === 'restrict' ? 'restrict' : 'restore', this.justification().trim(), value.revision); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: response => { this.actionBusy.set(false); this.action.set(null); this.justification.set(''); this.toast.success(action === 'archive' ? 'Speaker archived' : action === 'restore' ? 'Speaker restored' : action === 'remove-photo' ? 'Speaker photograph removed' : 'Speaker privacy updated'); this.load(); }, error: (error: HttpErrorResponse) => { this.actionBusy.set(false); const message = error.status === 409 ? 'This Speaker changed elsewhere. Reload the latest profile before retrying.' : 'The requested Speaker change could not be completed.'; this.actionError.set(message); this.toast.error('Speaker action failed', message); } }); }
   cancelAction(): void { this.action.set(null); this.justification.set(''); this.actionError.set(null); }
   private revokePreview(): void { const url = this.localPreview(); if (url) URL.revokeObjectURL(url); this.localPreview.set(null); }
-  activityTimeline(): AuditTimelineEvent[] { return this.activity().map(item => ({ id: item.id, event_type: item.action, title: item.action.replaceAll('_', ' '), occurred_at: item.occurred_at, actor: item.actor?.email || 'System', outcome: item.metadata.outcome, changes: Object.keys(item.changes).map(label => ({ label })) })); }
-  privacyTimeline(): AuditTimelineEvent[] { return this.privacyActivity().map(item => ({ id: item.id, event_type: item.action, title: item.action.replaceAll('_', ' '), occurred_at: item.occurred_at, actor: item.actor?.email || 'System', reason: item.justification, outcome: item.outcome })); }
+  activityTimeline(): AuditTimelineEvent[] { return this.activity().map(item => ({ id: item.id, event_type: item.action, title: item.action.replaceAll('_', ' '), occurred_at: item.occurred_at, actor: formatAuditActor(item.actor), outcome: item.metadata.outcome, changes: Object.keys(item.changes).map(label => ({ label })) })); }
+  privacyTimeline(): AuditTimelineEvent[] { return this.privacyActivity().map(item => ({ id: item.id, event_type: item.action, title: item.action.replaceAll('_', ' '), occurred_at: item.occurred_at, actor: formatAuditActor(item.actor), reason: item.justification, outcome: item.outcome })); }
   statusTone(): StatusBadgeTone { return this.speaker()?.is_archived ? 'neutral' : 'success'; }
   ngFile(): void { this.revokePreview(); }
 }

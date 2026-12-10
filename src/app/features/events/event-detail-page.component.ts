@@ -17,6 +17,7 @@ import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 import { EventMediaComposerDrawerComponent } from './event-media-composer-drawer.component';
 import { EventMediaDraft, EventMediaDraftField, EventMediaEditorDrawerComponent } from './event-media-editor-drawer.component';
 import { normalizeExternalVideoReference } from './external-video-reference';
@@ -25,14 +26,17 @@ import { EventWriteDrawerComponent } from './event-write-drawer.component';
 import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { eventActivityActionLabel, eventActivityTimeline } from './events-activity-presentation';
-import { eventDuration, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
+import { EventCompletionSectionComponent } from './event-completion-section.component';
+import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
+import { eventReturnQueryParams, EventReturnContext, readEventReturnContext } from './event-navigation-context';
+import { eventDuration, hasSavedLocation, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
-type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'activity';
+type DetailTab = 'overview' | 'media' | 'publication' | 'speakers' | 'sponsorships' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent, CrmActionMenuDirective],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -51,7 +55,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly activeTab = signal<DetailTab>('overview');
   readonly tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'publication', label: 'Publication' }, { id: 'speakers', label: 'Speakers' }, { id: 'activity', label: 'Activity history' },
+    { id: 'publication', label: 'Publication' }, { id: 'speakers', label: 'Speakers' }, { id: 'sponsorships', label: 'Sponsorships' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly media = signal<EventMedia[]>([]);
   readonly mediaState = signal<'loading' | 'success' | 'error'>('loading');
@@ -65,6 +69,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly operationError = signal<string | null>(null);
   readonly locationNavigationUrl = signal<string | null>(null);
   readonly locationFreshness = signal<LocationFreshness | null>(null);
+  readonly returnContext: EventReturnContext | null = readEventReturnContext(this.route.snapshot.queryParamMap);
   readonly saving = signal(false);
   readonly mediaSaving = signal(false);
   readonly mediaError = signal<string | null>(null);
@@ -93,6 +98,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly editingMedia = signal<EventMedia | null>(null);
   readonly previewMedia = signal<EventMedia | null>(null);
   readonly previewError = signal(false);
+  onCompletionChanged(item: EventRecord): void { this.event.set(item); this.loadActivity(); }
 
   readonly mediaForm = this.fb.nonNullable.group({
     source_type: ['UPLOAD' as 'UPLOAD' | 'EXTERNAL'],
@@ -105,18 +111,24 @@ export class EventDetailPageComponent implements OnDestroy {
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT') && !this.event()?.is_archived;
-  readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH') && !this.event()?.is_archived;
+  readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH') && !this.event()?.is_archived && !['CANCELLED', 'COMPLETED', 'POSTPONED'].includes(this.event()?.status ?? '');
   readonly canCancel = () => this.access.hasCapability('EVENTS_CANCEL') && !this.event()?.is_archived;
   readonly canArchive = () => this.access.hasCapability('EVENTS_ARCHIVE') && !this.event()?.is_archived;
   readonly canRestore = () => this.access.hasCapability('EVENTS_RESTORE') && !!this.event()?.is_archived;
   readonly canDelete = () => this.access.hasCapability('EVENTS_DELETE') && this.isDeletableDraft(this.event());
+  readonly canComplete = () => {
+    const current = this.event();
+    if (!current || !this.access.hasCapability('EVENTS_EDIT') || current.status !== 'SCHEDULED' || current.is_archived) return false;
+    const eligibilityTime = current.end_at ?? current.start_at;
+    return new Date(eligibilityTime).getTime() <= Date.now();
+  };
   readonly canManageMedia = () => this.access.hasCapability('EVENTS_MEDIA_MANAGE') && !this.event()?.is_archived;
   readonly canReschedule = () => !!this.event() && this.event()!.status === 'POSTPONED' && this.access.hasCapability('EVENTS_EDIT') && this.access.hasCapability('EVENTS_CANCEL') && !this.event()!.is_archived;
   readonly hasAvailableActions = () => {
     const current = this.event();
     return (!!current && this.canPublish() && (current.publication_status === 'UNPUBLISHED' || current.publication_status === 'PUBLISHED'))
       || (!!current && this.canCancel() && current.status === 'SCHEDULED')
-      || this.canArchive() || this.canRestore() || this.canDelete();
+      || this.canArchive() || this.canRestore() || this.canDelete() || this.canComplete();
   };
   closeActionsMenu(): void { if (this.actionsMenu) this.actionsMenu.nativeElement.open = false; }
 
@@ -155,7 +167,7 @@ export class EventDetailPageComponent implements OnDestroy {
         untracked(() => this.load());
       }
     });
-    effect(() => { this.event(); this.canPublish(); this.canCancel(); this.canArchive(); this.canRestore(); this.canDelete(); if (!this.hasAvailableActions()) untracked(() => this.closeActionsMenu()); });
+    effect(() => { this.event(); this.canPublish(); this.canCancel(); this.canArchive(); this.canRestore(); this.canDelete(); this.canComplete(); if (!this.hasAvailableActions()) untracked(() => this.closeActionsMenu()); if (!this.canRead()) untracked(() => this.confirmAction.set(null)); });
     this.load();
   }
 
@@ -167,25 +179,48 @@ export class EventDetailPageComponent implements OnDestroy {
     }
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this event.'); return; }
     const requestVersion = ++this.requestVersion;
+    this.locationNavigationUrl.set(null);
+    this.locationFreshness.set(null);
     this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
+      next: event => { if (requestVersion !== this.requestVersion || !this.canRead()) return; this.event.set({ ...event, tag_names: event.tag_names ?? [] }); this.loading.set(false); this.loadLocationMeta(requestVersion, event); this.loadMedia(); this.loadSchedules(); if (this.activeTab() === 'activity') this.loadActivity(); },
       error: (error: HttpErrorResponse) => { if (requestVersion !== this.requestVersion || !this.canRead() || this.access.status() !== 'ready') return; this.error.set(error.status === 401 || error.status === 403 ? 'You do not have permission to view this event.' : error.status === 404 ? 'This event could not be found.' : 'The event details could not be loaded.'); this.loading.set(false); },
     });
   }
 
-  private loadLocationMeta(requestVersion: number): void {
+  private loadLocationMeta(requestVersion: number, event: EventRecord): void {
     this.locationNavigationUrl.set(null);
     this.locationFreshness.set(null);
     this.service.locationNavigation(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
-    this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
+    const eligible = new Date(event.start_at).getTime() > Date.now()
+      && !event.is_archived
+      && !['CANCELLED', 'COMPLETED'].includes(event.status)
+      && !event.is_customized_occurrence;
+    if (eligible && hasSavedLocation(event)) {
+      this.service.locationFreshness(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); },
+        error: () => { if (requestVersion === this.requestVersion) this.locationFreshness.set(null); },
+      });
+    }
   }
 
-  selectTab(tab: DetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  selectTab(tab: DetailTab): void { this.activeTab.set(tab); void this.router.navigate([], { queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true }); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
+  backLink(): string[] { return this.returnContext ? ['/event-series', String(this.returnContext.seriesId)] : ['/events']; }
+  backQueryParams(): Record<string, unknown> { return this.returnContext ? { tab: 'recurrence' } : {}; }
+  backLabel(): string { return this.returnContext ? 'Back to occurrences' : 'Back to events'; }
+  returnQueryParams(): Record<string, unknown> { return eventReturnQueryParams(this.returnContext); }
+  arrangementReturnQueryParams(): Record<string, unknown> {
+    return {
+      event_id: this.id,
+      return_context: 'event-sponsorships',
+      return_event_id: this.id,
+      ...(this.returnContext ? { return_event_parent_context: this.returnContext.kind, return_event_parent_series_id: this.returnContext.seriesId } : {}),
+    };
+  }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'publication' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
   }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);
@@ -526,7 +561,7 @@ export class EventDetailPageComponent implements OnDestroy {
   private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
   private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
   private toDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
-  private isDeletableDraft(item: EventRecord | null): boolean { return !!item && !item.is_archived && item.status === 'SCHEDULED' && item.publication_status === 'UNPUBLISHED' && !item.first_published_at; }
+  private isDeletableDraft(item: EventRecord | null): boolean { return !!item && item.deletion_eligible === true; }
   private idempotencyKey(): string { return globalThis.crypto?.randomUUID?.() ?? `crm-${this.id}-${Date.now()}`; }
   private toIso(value: string): string | null {
     const date = new Date(value);

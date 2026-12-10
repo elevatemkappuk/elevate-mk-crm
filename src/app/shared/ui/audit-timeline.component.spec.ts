@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.component';
 
 @Component({
@@ -28,7 +29,7 @@ describe('AuditTimelineComponent', () => {
     expect(element.querySelectorAll('.audit-marker').length).toBe(2);
     expect(element.textContent).toContain('Person created');
     expect(element.textContent).toContain('System');
-    expect(element.textContent).toContain('Actor: Admin');
+    expect(element.textContent).toContain('User: Admin');
     expect(element.textContent).toContain('Target: Target Person');
     expect(element.textContent).toContain('Updated profile');
     expect(element.textContent).toContain('Unknown');
@@ -47,5 +48,13 @@ describe('AuditTimelineComponent', () => {
       .format(new Date('2026-08-31T10:00:00Z'));
     expect(days[0].textContent).toContain(newestLabel);
     expect(host.nativeElement.textContent.indexOf('Newer')).toBeLessThan(host.nativeElement.textContent.indexOf('Older'));
+  });
+
+  it('uses shared lifecycle badge tones for recognised statuses', () => {
+    const component = fixture.debugElement.query(By.directive(AuditTimelineComponent)).componentInstance as AuditTimelineComponent;
+    expect(component.statusTone('CONFIRMED')).toBe('success');
+    expect(component.statusTone('SCHEDULED')).toBe('info');
+    expect(component.statusTone('TERMINATED')).toBe('archived');
+    expect(component.statusTone('ARCHIVED')).toBe('archived');
   });
 });

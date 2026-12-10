@@ -11,6 +11,7 @@ import { downloadProtectedMedia } from '../../core/media/download-protected-medi
 import { EventActivity, EventCategory, EventMedia, EventRecord, EventSeries, EventTag, LocationFreshness, RecurrenceOccurrence } from '../../core/events/events.types';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { AuditTimelineComponent, AuditTimelineEvent } from '../../shared/ui/audit-timeline.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -21,14 +22,17 @@ import { EventMediaWorkspaceComponent } from './event-media-workspace.component'
 import { MediaPreviewDialogComponent } from './media-preview-dialog.component';
 import { DocumentPreviewLoader } from '../../shared/ui/document-preview.component';
 import { eventActivityTimeline } from './events-activity-presentation';
+import { formatSeriesDateTime, formatSeriesGenerationBoundary, formatSeriesOccurrencePeriod } from './event-series-formatting';
 import { SpeakerAssignmentWorkspaceComponent } from '../speakers/speaker-assignment-workspace.component';
-import { overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
+import { EventSponsorshipSectionComponent } from './event-sponsorship-section.component';
+import { CrmClickableRowDirective } from '../../shared/ui/crm-clickable-row.directive';
+import { hasSavedLocation, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName, recurrenceDescription } from './event-overview-presentation';
 
-type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'speakers' | 'activity';
+type SeriesDetailTab = 'overview' | 'media' | 'recurrence' | 'speakers' | 'sponsorships' | 'activity';
 
 @Component({
   selector: 'app-event-series-detail-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmSectionCardComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CrmClickableRowDirective, CrmSectionCardComponent, StatusBadgeComponent, ConfirmationDialogComponent, AuditTimelineComponent, EventMediaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, EventSponsorshipSectionComponent],
   templateUrl: './event-series-detail-page.component.html',
   styleUrl: './event-series-detail-page.component.css',
 })
@@ -40,6 +44,7 @@ export class EventSeriesDetailPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(StaffAccessService);
   readonly id = Number(this.route.snapshot.paramMap.get('id'));
+  arrangementReturnQueryParams(): Record<string, unknown> { return { event_series_id: this.id, return_context: 'event-series-sponsorships', return_series_id: this.id }; }
   readonly series = signal<EventSeries | null>(null);
   readonly preview = signal<RecurrenceOccurrence[]>([]);
   readonly generatedEvents = signal<EventRecord[]>([]);
@@ -51,7 +56,7 @@ export class EventSeriesDetailPageComponent {
   readonly activeTab = signal<SeriesDetailTab>('overview');
   readonly tabs: Array<{ id: SeriesDetailTab; label: string }> = [
     { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
-    { id: 'recurrence', label: 'Recurrence preview' }, { id: 'speakers', label: 'Speakers' }, { id: 'activity', label: 'Activity history' },
+    { id: 'recurrence', label: 'Occurrences' }, { id: 'speakers', label: 'Speakers' }, { id: 'sponsorships', label: 'Sponsorships' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly mediaDrafts = signal<Record<number, EventMediaDraft>>({});
   readonly editingMedia = signal<EventMedia | null>(null);
@@ -138,6 +143,8 @@ export class EventSeriesDetailPageComponent {
   load(): void {
     if (!this.canRead()) { this.loading.set(false); this.error.set('You do not have permission to view this Event Series.'); return; }
     const version = ++this.requestVersion;
+    this.locationNavigationUrl.set(null);
+    this.locationFreshness.set(null);
     this.activityStale = true;
     this.loading.set(true); this.error.set(null); this.operationError.set(null);
     forkJoin({ series: this.service.listSeries(), preview: this.service.recurrencePreview(this.id), events: this.service.list(), media: this.service.listSeriesMedia(this.id) })
@@ -147,7 +154,7 @@ export class EventSeriesDetailPageComponent {
           const seriesRows = Array.isArray(result.series) ? result.series : result.series.results;
           const series = seriesRows.find(item => item.id === this.id) ?? null;
           this.series.set(series);
-          this.loadLocationMeta(version);
+          if (series) this.loadLocationMeta(version, series);
           this.preview.set(result.preview);
           this.generatedEvents.set(result.events.filter(event => event.series === this.id));
           this.media.set(result.media);
@@ -182,17 +189,22 @@ export class EventSeriesDetailPageComponent {
     return (series.tags ?? []).map(id => this.tags().find(tag => tag.id === id)?.name ?? `Tag ${id}`);
   }
 
-  private loadLocationMeta(requestVersion: number): void {
+  private loadLocationMeta(requestVersion: number, series: EventSeries): void {
     this.locationNavigationUrl.set(null);
     this.locationFreshness.set(null);
     this.service.locationNavigation(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationNavigationUrl.set(value.available ? value.url : null); } });
-    this.service.locationFreshness(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value); } });
+    if (series.is_active && hasSavedLocation(series)) {
+      this.service.locationFreshness(this.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: value => { if (requestVersion === this.requestVersion && this.canRead() && this.access.status() === 'ready') this.locationFreshness.set(value.eligible ? value : null); },
+        error: () => { if (requestVersion === this.requestVersion) this.locationFreshness.set(null); },
+      });
+    }
   }
 
   selectTab(tab: SeriesDetailTab): void { this.activeTab.set(tab); if (tab === 'activity' && this.activityStale) this.loadActivity(); }
   private initialTabFromRoute(): SeriesDetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'recurrence' || requested === 'speakers' || requested === 'activity' ? requested : 'overview';
+    return requested === 'media' || requested === 'recurrence' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
   }
   loadActivity(): void {
     if (!this.canRead() || this.activityInFlight) return;
@@ -221,15 +233,23 @@ export class EventSeriesDetailPageComponent {
     this.confirmGeneration.set(false);
     this.applying.set(true); this.operationError.set(null);
     this.service.generateOccurrences(this.id, this.generationLimit()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: events => { if (!this.canRead() || !this.canManage() || this.access.status() !== 'ready') return; this.applying.set(false); this.toast.success('Occurrences applied', `${events.length} new occurrence${events.length === 1 ? '' : 's'} generated.`); this.load(); },
-      error: () => { this.applying.set(false); this.toast.error('Occurrences not generated', 'Check the series boundary and your permissions, then try again.'); },
+      next: events => { if (!this.canRead() || !this.canManage() || this.access.status() !== 'ready') return; this.applying.set(false); this.toast.success('Events generated', `${events.length} new Event${events.length === 1 ? '' : 's'} generated.`); this.load(); },
+      error: () => { this.applying.set(false); this.toast.error('Events could not be generated', 'Check the generation boundary and your permissions, then try again.'); },
     });
   }
 
-  requestApplyOccurrences(): void { if (this.canManage() && !this.applying()) this.confirmGeneration.set(true); }
+  requestApplyOccurrences(): void { if (this.canManage() && !this.applying() && this.hasOccurrencesToGenerate()) this.confirmGeneration.set(true); }
   cancelApplyOccurrences(): void { if (!this.applying()) this.confirmGeneration.set(false); }
 
   setLimit(value: string): void { const parsed = Number(value); if (Number.isFinite(parsed)) this.generationLimit.set(Math.min(100, Math.max(1, Math.floor(parsed)))); }
+  scheduledOccurrenceCount(): number { return this.preview().length; }
+  generatedOccurrenceCount(): number { return this.preview().filter(occurrence => !!this.eventFor(occurrence)).length; }
+  awaitingGenerationCount(): number { return Math.max(0, this.scheduledOccurrenceCount() - this.generatedOccurrenceCount()); }
+  hasOccurrencesToGenerate(): boolean { return this.awaitingGenerationCount() > 0; }
+  showGenerationLimit(): boolean { return this.scheduledOccurrenceCount() > 25; }
+  occurrenceStatus(occurrence: RecurrenceOccurrence): string { return this.eventFor(occurrence) ? 'Generated' : 'Awaiting generation'; }
+  occurrenceStatusTone(occurrence: RecurrenceOccurrence): StatusBadgeTone { return this.eventFor(occurrence) ? 'success' : 'neutral'; }
+  occurrencePeriod(occurrence: RecurrenceOccurrence): { date: string; time: string } { return formatSeriesOccurrencePeriod(occurrence.start_at, occurrence.end_at, this.series()?.timezone) ?? { date: 'Date unavailable', time: 'Time unavailable' }; }
 
   recurrenceLabel(): string {
     const series = this.series();
@@ -242,6 +262,7 @@ export class EventSeriesDetailPageComponent {
   }
 
   recurrenceDescription(): string { const item = this.series(); return item ? recurrenceDescription(item) : ''; }
+  generationBoundaryLabel(item: EventSeries): string { return formatSeriesGenerationBoundary(item.generation_until, item.timezone) ?? 'Not set'; }
   locationLabel(item: EventSeries): string { return overviewLocationLabel(item); }
   locationName(item: EventSeries): string { return overviewLocationName(item); }
   locationAddressLines(item: EventSeries): string[] { return overviewAddressLines(item); }

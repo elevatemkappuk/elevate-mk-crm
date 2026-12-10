@@ -22,6 +22,7 @@ import { EventClassificationEditorComponent } from './event-classification-edito
 import { eventScheduleRangeValidator } from '../../core/events/event-scheduling.validators';
 import { VenueWriteDrawerComponent } from '../venues/venue-write-drawer.component';
 import { Venue as VenueRecord } from '../../core/venues/venue.types';
+import { eventReturnQueryParams, EventReturnContext, readEventReturnContext } from './event-navigation-context';
 
 @Component({
   selector: 'app-event-write-page',
@@ -44,6 +45,7 @@ export class EventWritePageComponent implements OnDestroy {
   readonly saved = output<EventRecord>();
   private readonly destroyRef = inject(DestroyRef);
   readonly eventId = Number(this.route.snapshot.paramMap.get('id')) || null;
+  readonly returnContext: EventReturnContext | null = readEventReturnContext(this.route.snapshot.queryParamMap);
   readonly event = signal<EventRecord | null>(null);
   readonly loading = signal(!!this.eventId);
   readonly saving = signal(false);
@@ -97,6 +99,10 @@ export class EventWritePageComponent implements OnDestroy {
   readonly canManageTag = () => this.access.hasCapability('EVENTS_TAG_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   readonly canWrite = () => this.mode() === 'reschedule' ? this.canEdit() && this.access.hasCapability('EVENTS_CANCEL') : this.eventId ? this.canEdit() : this.canCreate();
+  backLink(): string[] { return this.returnContext ? ['/event-series', String(this.returnContext.seriesId)] : ['/events']; }
+  backQueryParams(): Record<string, unknown> { return this.returnContext ? { tab: 'recurrence' } : {}; }
+  backLabel(): string { return this.returnContext ? 'Back to occurrences' : 'Back to events'; }
+  returnQueryParams(tab?: string): Record<string, unknown> { return { ...eventReturnQueryParams(this.returnContext), ...(tab ? { tab } : {}) }; }
   private rescheduleInitializedId: number | null = null;
   locationEditorValue(): EventLocationEditorValue {
     const raw = this.form.getRawValue();
@@ -275,7 +281,8 @@ export class EventWritePageComponent implements OnDestroy {
     this.clearPendingCover();
     const destination = this.pendingNavigation();
     this.pendingNavigation.set(null);
-    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: { tab: 'media' } });
+    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: this.returnQueryParams('media') });
+    else if (this.returnContext) void this.router.navigate(this.backLink(), { queryParams: this.backQueryParams() });
     else void this.router.navigateByUrl('/events');
   }
   canReadMedia(): boolean { return this.access.hasCapability('EVENTS_READ'); }
@@ -347,16 +354,16 @@ export class EventWritePageComponent implements OnDestroy {
             file: cover, purpose: 'COVER', media_kind: 'IMAGE', title: `${event.name} cover`,
             caption: '', alt_text: '', access_mode: 'STAFF_ONLY',
           }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => { this.saving.set(false); this.clearPendingCover(); this.toast.success('Event created', 'The event details and cover image are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id]); },
+            next: () => { this.saving.set(false); this.clearPendingCover(); this.toast.success('Event created', 'The event details and cover image are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id], { queryParams: this.returnQueryParams() }); },
             error: () => {
               this.saving.set(false);
               this.coverError.set('Event details were saved, but the cover image was not uploaded. You can add it from the Media workspace.');
               this.toast.warning('Event saved', 'The event was created, but its cover image was not uploaded. You can add it from the Media workspace.');
-              if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id], { queryParams: { tab: 'media' } });
+              if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id], { queryParams: this.returnQueryParams('media') });
             },
           });
         } else {
-          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id]);
+          this.saving.set(false); this.toast.success(this.eventId ? 'Event updated' : 'Event created', 'The event details are saved.'); if (this.drawer()) this.saved.emit(event); else void this.router.navigate(['/events', event.id], { queryParams: this.returnQueryParams() });
         }
       },
       error: error => { this.saving.set(false); const parsed = parseApiValidationError(error); this.fieldErrors.set(parsed.fields); this.error.set(null); this.toast.error('Event could not be saved', parsed.summary || 'Review the highlighted fields and try again.'); },
@@ -404,7 +411,8 @@ export class EventWritePageComponent implements OnDestroy {
       this.discardOpen.set(true);
       return;
     }
-    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: { tab: 'media' } });
+    if (destination === 'media' && this.eventId) void this.router.navigate(['/events', this.eventId], { queryParams: this.returnQueryParams('media') });
+    else if (this.returnContext) void this.router.navigate(this.backLink(), { queryParams: this.backQueryParams() });
     else void this.router.navigateByUrl('/events');
   }
   private releaseCoverPreview(): void { const url = this.createCoverPreviewUrl(); if (url) URL.revokeObjectURL(url); this.createCoverPreviewUrl.set(null); }
