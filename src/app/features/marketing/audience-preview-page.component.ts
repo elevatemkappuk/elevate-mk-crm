@@ -29,6 +29,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { canManagePeople } from '../../core/auth/auth-access';
 import { CampaignCreateDialogComponent } from './campaign-create-dialog.component';
+import { parseApiValidationError, ParsedApiValidationError } from '../../core/http/api-validation';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 
@@ -86,6 +87,7 @@ export class AudiencePreviewPageComponent {
   readonly createDialogOpen = signal(false);
   readonly campaignSubmitting = signal(false);
   readonly campaignError = signal<string | null>(null);
+  readonly campaignValidation = signal<ParsedApiValidationError | null>(null);
   readonly currentSelection = computed(() => audienceSelection(this.queryState()));
   readonly contactSearchAllowed = computed(() => this.staffAccess.hasCapability('PERSON_CONTACT_READ'));
 
@@ -181,9 +183,15 @@ export class AudiencePreviewPageComponent {
     if (this.campaignSubmitting() || !name.trim()) return;
     this.campaignSubmitting.set(true);
     this.campaignError.set(null);
+    this.campaignValidation.set(null);
     this.campaignService.create({ name: name.trim(), audience_selection: this.currentSelection(), audience_ordering: this.queryState().ordering }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (campaign) => { this.campaignSubmitting.set(false); this.createDialogOpen.set(false); void this.router.navigate(['/marketing/campaigns', campaign.id]); },
-      error: (error: HttpErrorResponse) => { this.campaignSubmitting.set(false); this.campaignError.set(error.status === 400 ? 'Enter a valid campaign name and audience.' : 'The campaign could not be created right now. Try again.'); },
+      error: (error: HttpErrorResponse) => {
+        this.campaignSubmitting.set(false);
+        const parsed = parseApiValidationError(error);
+        this.campaignValidation.set(parsed);
+        this.campaignError.set(parsed.summary ?? (Object.keys(parsed.fields).length ? 'Review the highlighted campaign fields.' : parsed.message));
+      },
     });
   }
 

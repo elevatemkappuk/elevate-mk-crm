@@ -106,6 +106,7 @@
   [excludedCount]="response()?.excluded_count || 0"
   [busy]="campaignSubmitting()"
   [errorMessage]="campaignError()"
+  [validation]="campaignValidation()"
   (cancelled)="createDialogOpen.set(false)"
   (submitted)="createCampaign($event)"
 />

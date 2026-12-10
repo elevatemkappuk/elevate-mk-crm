@@ -74,4 +74,12 @@ describe('EventClassificationEditorComponent', () => {
     fixture.componentInstance.removeTag(1);
     expect(changes).toEqual([[]]);
   });
+
+  it('associates inline taxonomy name errors with the shared field error component', () => {
+    fixture.componentInstance.beginCreation('category');
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#new-category-name') as HTMLInputElement;
+    expect(input.getAttribute('aria-describedby')).toBe('new-category-name-error');
+    expect(fixture.nativeElement.querySelector('#new-category-name-error')).not.toBeNull();
+  });
 });

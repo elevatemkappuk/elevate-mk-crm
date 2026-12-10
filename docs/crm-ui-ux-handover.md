@@ -189,6 +189,26 @@ unexecuted. Final hardening must verify People privacy revocation, staff
 approval/invitation workflows, complete Angular and Django suites, browser UAT,
 and all previously deferred Increment 1A and Increment 2 requirements.
 
+### Increment 4 shared error handling status
+
+Marketing campaign creation and provider-preparation failures now use the
+shared API validation parser and safe provider-message presentation. Campaign
+creation maps server name errors to the shared field-error component while
+preserving the audience draft and duplicate-submit guard. Event category/tag
+inline creation and facility/layout inline creation use the same field-error
+and selective-clearing pattern. Catalogue facility, category and layout
+drawers now use a reactive validation form, shared field errors, selective
+server-error clearing, first-invalid focus, and the shared safe API fallback.
+Impact-preview, lifecycle, reorder, authorization and change-aware catalogue
+command contracts remain unchanged. Regression coverage was added but remains
+unexecuted under the deferred testing policy.
+
+Final hardening must verify Marketing consent and capability revocation,
+provider-error sanitization, campaign lifecycle and preparation conflicts,
+catalogue duplicate-name and stale-impact handling, complete Angular and
+Django suites, browser accessibility checks, and all previously deferred
+Increment 1A, Increment 2 and Increment 3 requirements.
+
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.

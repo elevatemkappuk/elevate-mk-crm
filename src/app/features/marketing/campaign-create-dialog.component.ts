@@ -1,12 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { applyApiValidationErrors, clearApiValidationError, clearApiValidationErrors, ParsedApiValidationError } from '../../core/http/api-validation';
 import { AudienceSelection } from '../../core/marketing/audience.types';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 @Component({
   selector: 'app-campaign-create-dialog',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FieldErrorComponent],
   template: `
     @if (open()) {
       <div class="backdrop" (click)="close()">
@@ -21,8 +24,8 @@ import { AudienceSelection } from '../../core/marketing/audience.types';
           <div class="criteria"><strong>Active criteria</strong><span>{{ criteriaSummary() }}</span></div>
           <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="busy()">
             <label class="crm-label" for="campaign-name">Campaign name</label>
-            <input class="crm-control" id="campaign-name" formControlName="name" maxlength="255" autocomplete="off" />
-            @if (form.controls.name.invalid && form.controls.name.touched) { <p class="error">Enter a campaign name.</p> }
+            <input class="crm-control" id="campaign-name" formControlName="name" maxlength="255" autocomplete="off" aria-describedby="campaign-name-error" [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched" />
+            <app-field-error [control]="form.controls.name" errorId="campaign-name-error" [message]="form.controls.name.hasError('api') ? null : 'Enter a campaign name.'" />
             @if (errorMessage()) { <p class="error" role="alert">{{ errorMessage() }}</p> }
             <div class="actions">
               <button type="button" class="crm-button crm-button--secondary" [disabled]="busy()" (click)="close()">Cancel</button>
@@ -52,9 +55,20 @@ export class CampaignCreateDialogComponent {
   readonly excludedCount = input(0);
   readonly busy = input(false);
   readonly errorMessage = input<string | null>(null);
+  readonly validation = input<ParsedApiValidationError | null>(null);
   readonly cancelled = output<void>();
   readonly submitted = output<string>();
   readonly form = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    this.form.controls.name.valueChanges.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => clearApiValidationError(this.form.controls.name));
+    effect(() => {
+      const parsed = this.validation();
+      clearApiValidationErrors(this.form);
+      if (parsed) applyApiValidationErrors(this.form, parsed, { campaign_name: 'name' });
+    });
+  }
 
   criteriaSummary(): string {
     const values = this.selection();

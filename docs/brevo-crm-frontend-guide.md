@@ -206,6 +206,14 @@ only for that validated context; normal Person navigation does not show it.
 
 ## Loading, errors, and responsive behavior
 
+Campaign creation and provider-preparation actions use the shared
+`parseApiValidationError` and `FieldErrorComponent` foundation. Campaign name
+validation is mapped to the form control, while failed submissions retain the
+audience selection and remain guarded against duplicate requests. Provider
+failure text is displayed only when it passes the CRM's safe-message policy;
+credentials, tokens, provider URLs and raw integration details are replaced by
+plain-language recovery guidance.
+
 Person Overview uses the existing page-level loading, not-found, and error
 state patterns. The marketing section follows the existing section-card
 layout, native form controls, visible focus styles, and pending-submit guard.
