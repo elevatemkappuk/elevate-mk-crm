@@ -1,9 +1,9 @@
 function formatter(timezone: string, dateStyle: 'full' | 'medium' = 'medium', timeStyle: 'short' | undefined = 'short'): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(undefined, { dateStyle, ...(timeStyle ? { timeStyle } : {}), timeZone: timezone });
+  return new Intl.DateTimeFormat('en-GB', { dateStyle, ...(timeStyle ? { timeStyle } : {}), timeZone: timezone });
 }
 
 function timeFormatter(timezone: string): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone: timezone });
+  return new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: timezone });
 }
 
 function zonedParts(value: Date, timezone: string): number[] {
@@ -49,7 +49,7 @@ export function eventLocalDateRange(start: string, end: string, timezone: string
 }
 
 export function formatEventLocalDate(dateKey: string): string {
-  return new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${dateKey}T12:00:00Z`));
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${dateKey}T12:00:00Z`));
 }
 
 export function formatEventScheduleDateTime(value: string, timezone: string): string {
