@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, Injector, input, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +22,7 @@ import { VenueContactDraft, VenueContactWriteDrawerComponent } from './venue-con
 import { VenuePhotoDraft, VenuePhotoWriteDrawerComponent, VenuePhotoWriteMode } from './venue-photo-write-drawer.component';
 import { EventMediaActionsComponent } from '../events/event-media-actions.component';
 import { formatGbp } from '../../shared/ui/crm-currency-format';
+import { parseApiValidationError } from '../../core/http/api-validation';
 
 type Layout = VenueLayoutCapacity | VenueSpaceLayoutCapacity;
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
@@ -394,7 +396,7 @@ export class VenueOperationsEditorComponent implements OnInit, OnDestroy {
   private clearPhotoPreviewState(): void { this.photoPreviewErrors.set({}); this.photoPreviewAttempts.set({}); }
   private revokeSelectedPhotoPreview(): void { const url = this.selectedPhotoPreviewUrl(); if (url) URL.revokeObjectURL(url); this.selectedPhotoPreviewUrl.set(null); }
   private clearProtectedState(): void { this.clearPhotoPreviewState(); this.closePhotoDrawer(); this.layouts.set([]); this.facilities.set([]); this.catalogueFacilities.set([]); this.facilityCategories.set([]); this.layoutTypes.set([]); this.definitions.set([]); this.rates.set([]); this.contacts.set([]); this.photos.set([]); this.facilitySelectionOpen.set(false); this.contactDrawerOpen.set(false); this.bulkFacilityPhase.set(null); this.bulkFacilityImpact.set(null); this.bulkFacilityError.set(null); }
-  private mutate(request: Observable<any>, success: string, after?: () => void, requiresOpsManage = true): void { if (requiresOpsManage ? !this.canOpsManage() : !this.canContactManage()) return; this.busy.set(true); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); after?.(); this.toast.success(success); this.refresh(); }, error: () => { this.busy.set(false); this.message.set('The requested operation could not be completed.'); this.toast.error('Operation failed'); } }); }
-  private validationMessage(error: { error?: unknown }): string { const body = error?.error; if (body && typeof body === 'object') { const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string'); if (values.length) return values.join(' '); } return 'The requested operation could not be completed.'; }
+  private mutate(request: Observable<any>, success: string, after?: () => void, requiresOpsManage = true): void { if (requiresOpsManage ? !this.canOpsManage() : !this.canContactManage()) return; this.busy.set(true); request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); after?.(); this.toast.success(success); this.refresh(); }, error: (error: HttpErrorResponse) => { this.busy.set(false); const parsed = parseApiValidationError(error); this.message.set(parsed.summary ?? parsed.message); this.toast.error('Operation failed', parsed.summary ?? parsed.message); } }); }
+  private validationMessage(error: unknown): string { const parsed = parseApiValidationError(error); return parsed.summary ?? parsed.message; }
   ngOnDestroy(): void { this.clearProtectedState(); }
 }

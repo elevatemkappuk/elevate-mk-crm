@@ -249,6 +249,14 @@ Agreement navigation and restores the originating tab when returning.
 
 ## 9. Shared CRM UI components
 
+Sponsorship arrangement create/edit workflows use the shared API validation
+parser and control-error application foundation. Field aliases remain defined
+at the form boundary, form-level messages retain unmapped or non-field errors,
+and drafts remain in place after validation or revision-conflict responses.
+This Increment 2 migration does not change Sponsor or Sponsorship Arrangement
+API contracts or authorization rules. Automated Increment 2 validation remains
+deferred until final hardening.
+
 | Pattern/component | Location and use |
 | --- | --- |
 | Fixed drawer | `src/app/shared/ui/crm-drawer.component.*`; fixed header/content/footer, scroll isolation, dirty-state protection and projected `drawerFooter`. |

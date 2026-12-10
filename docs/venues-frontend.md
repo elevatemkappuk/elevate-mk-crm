@@ -6,6 +6,15 @@ Venue and Space detail pages use the API dependency projection before lifecycle 
 
 Venue and Space payload construction follows the current serializer contract: optional text fields are sent as empty strings when cleared, nullable coordinates and capacities remain `null`, and protected fields are omitted unless independently authorized. Duplicate detection sends only its supported fields. Backend field-validation responses are projected into a safe form summary with field names and actionable messages while entered values remain in the form.
 
+The Venue and Space write editors use the shared `parseApiValidationError`,
+`applyApiValidationErrors`, `clearApiValidationError` and `FieldErrorComponent`
+foundation. API messages are attached to the owning control, announced through
+the existing field semantics, and cleared only when that control changes; other
+server errors and client validation errors remain intact. Unmapped errors stay
+in the form-level summary. Coordinate and postcode checks use the same control
+error path, and failed saves preserve the dirty draft and change-aware update
+payload.
+
 The shared `VenueOperationsEditorComponent` is used for parent Venues and Spaces. It supports layout capacity upserts with positive-capacity validation, searchable active facility assignment, indicative hire-rate creation for fixed, starting-from, free and quotation-required pricing, contact creation, protected JPEG/PNG/WebP uploads, credentialed native API `/preview/` image rendering, and atomic gallery reorder with concurrent-submit protection.
 
 Operational content requires `EVENTS_VENUE_OPERATIONS_READ`; operational mutations additionally require `EVENTS_VENUE_OPERATIONS_MANAGE`. Contacts require independent `EVENTS_VENUE_CONTACT_READ` and `EVENTS_VENUE_CONTACT_MANAGE` capabilities. Restricted instructions are written only when `EVENTS_LOCATION_RESTRICTED_MANAGE` is present. The API remains authoritative for ownership, validation, primary-contact rules, currency validation, protected projections and 401/403 responses.
@@ -14,7 +23,7 @@ The photograph workspace uses authorized API preview endpoints with `crossorigin
 
 The API exposes layout create/upsert plus update/removal, facility-definition list/create/update, assignment update/soft-removal, rate create/update/deactivation, contact create/update/deactivation, and photograph metadata/reorder/soft-removal routes. Removal of operational records is soft where the model provides `is_active`; layout removal uses the dedicated layout route. All mutations remain parent-scoped and capability-protected. The Venue form presents the API's single general-arrival/directions field once; Venue descriptions are not sent because the current Venue contract does not expose a description field.
 
-Shared event-location editing, snapshot refresh and recovery workflows remain outside this implementation. Remaining runtime verification includes browser-level authorization-revocation behavior and live protected-media expiry handling; automated tests were added but not executed under the repository policy.
+Shared event-location editing, snapshot refresh and recovery workflows remain outside this implementation. Remaining runtime verification includes browser-level authorization-revocation behavior and live protected-media expiry handling; Increment 2 regression tests and the complete CRM/API hardening suites remain unexecuted by explicit instruction. The Increment 1A requirements also remain open: the complete Django regression suite, PostgreSQL archive-versus-Agenda-mutation concurrency verification (including the existing Windows execution blocker), and final backend lifecycle acceptance.
 
 ## Detail workspace
 

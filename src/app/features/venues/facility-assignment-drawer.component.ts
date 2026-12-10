@@ -6,6 +6,7 @@ import { FacilityCategory, FacilityDefinition } from '../../core/catalogue/catal
 import { VenueFacility, VenueSpaceFacility } from '../../core/venues/venue.types';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { parseApiValidationError } from '../../core/http/api-validation';
 
 type FacilityAssignment = VenueFacility | VenueSpaceFacility;
 export interface FacilityAssignmentImpactReview {
@@ -125,12 +126,5 @@ export class FacilityAssignmentDrawerComponent {
       });
   }
 
-  private validationMessage(error: { error?: unknown }): string {
-    const body = error?.error;
-    if (body && typeof body === 'object') {
-      const values = Object.values(body as Record<string, unknown>).flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === 'string');
-      if (values.length) return values.join(' ');
-    }
-    return 'The facility catalogue entry could not be created.';
-  }
+  private validationMessage(error: unknown): string { const parsed = parseApiValidationError(error); return parsed.summary ?? parsed.message; }
 }

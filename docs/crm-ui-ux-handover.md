@@ -169,6 +169,16 @@ Prefer SCSS/CSS custom properties and shared components/styles where appropriate
 
 ## 13. Testing and Validation Workflow
 
+### Increment 2 shared error handling status
+
+Venue and Space write editors, plus Venue operations/catalogue error paths,
+were migrated to the shared API validation parser and field-error foundation.
+The Increment 2 regression spec was added but not executed. Final hardening
+must still run the complete Angular and Django regression suites, browser and
+authorization-revocation checks, and the PostgreSQL archive-versus-Agenda
+mutation concurrency verification. The known Windows concurrency execution
+blocker and final backend lifecycle acceptance from Increment 1A remain open.
+
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.

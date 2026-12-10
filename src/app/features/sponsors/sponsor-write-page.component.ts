@@ -70,6 +70,7 @@ export class SponsorWritePageComponent {
   }
 
   setType(type: SponsorType): void { this.draft.sponsor_type = type; this.duplicateConflict.set(null); }
+  clearEditedError(event: Event): void { const field = (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)?.name; if (!field) return; this.fieldErrors.update(errors => { if (!(field in errors)) return errors; const next = { ...errors }; delete next[field]; return next; }); }
 
   submit(): void {
     if (this.submitting() || !this.canManage()) return;
