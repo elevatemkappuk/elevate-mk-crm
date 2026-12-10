@@ -14,6 +14,12 @@ export interface ConfirmationContextItem {
   readonly accessibleValue?: string;
 }
 
+export interface ConfirmationMessageParts {
+  readonly before: string;
+  readonly emphasis: string;
+  readonly after: string;
+}
+
 export interface ConfirmationCompactContext {
   readonly primary: string;
   readonly secondary: string;
@@ -53,7 +59,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
             @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId">@if (summary.avatarUrl || summary.avatarInitials) { <span class="context-summary__avatar">@if (summary.avatarUrl) { <img [src]="summary.avatarUrl" [alt]="summary.primary" /> } @else { <span aria-hidden="true">{{ summary.avatarInitials }}</span> }</span> }<div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span>@if (summary.detail) { <small>{{ summary.detail }}</small> }@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }@if (summary.metrics?.length) { <div class="context-summary__metrics">@for (metric of summary.metrics; track metric.label) { <div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></div> }</div> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
             @else if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
             @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
-            <p [id]="messageId">{{ resolvedMessage() }}</p>
+            <p [id]="messageId">@if (messageParts(); as parts) { {{ parts.before }}<strong>{{ parts.emphasis }}</strong>{{ parts.after }} } @else { {{ resolvedMessage() }} }</p>
             @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
             @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
             @if (choiceOptions().length) { <div class="reason-field"><label class="crm-label" [for]="choiceId">{{ choiceLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><app-crm-select [id]="choiceId" [value]="choiceValue()" [options]="choiceOptions()" placeholder="Choose a status" [disabled]="busy()" (valueChanged)="choiceChanged.emit($event)" /></div> }
@@ -87,6 +93,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     h2, p { margin: 0; overflow-wrap: anywhere; }
     h2 { color: var(--crm-text-strong); font-size: var(--crm-font-lg); line-height: var(--crm-leading-heading); }
     p { color: var(--crm-text-secondary); line-height: var(--crm-leading); white-space: pre-line; }
+    p strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-bold); }
     .dialog-heading-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--crm-radius-md); background: var(--crm-warning-surface); color: var(--crm-warning); }
     .dialog-heading-icon--gold { background: var(--crm-warning-surface); color: var(--crm-shell-accent-hover); }
     .dialog-heading-icon--circle { border-radius: 50%; }
@@ -140,6 +147,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly preset = input<'standard' | 'unsaved-changes'>('standard');
   readonly title = input.required<string>();
   readonly message = input.required<string>();
+  readonly messageParts = input<ConfirmationMessageParts | null>(null);
   readonly iconPath = input<string | null>(null);
   readonly actionIconPath = input<string | null>(null);
   readonly context = input<string | null>(null);
@@ -221,7 +229,9 @@ export class ConfirmationDialogComponent implements OnDestroy {
   private focusInside(): void {
     const element = this.activeDialog;
     if (!element) return;
-    const first = !this.busy() && this.requireReason()
+    const first = !this.busy() && (this.resolvedActionVariant() === 'destructive' || this.resolvedActionVariant() === 'destructive-outline')
+      ? element.querySelector<HTMLButtonElement>('.button-secondary:not(:disabled)')
+      : !this.busy() && this.requireReason()
       ? element.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)')
       : element.querySelector<HTMLButtonElement>('.crm-button--primary:not(:disabled)')
         ?? element.querySelector<HTMLButtonElement>('button:not(:disabled)');
@@ -314,7 +324,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
     const explicitPath = this.actionIconPath();
     if (explicitPath) return explicitPath;
     return this.actionVariant() === 'destructive' || this.actionVariant() === 'destructive-outline'
-      ? 'M6 6l12 12M18 6 6 18'
+      ? 'M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3'
       : this.actionVariant() === 'caution'
         ? 'M12 8v4m0 4h.01M10.3 4.5 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0Z'
         : 'm5 12 4 4L19 6';

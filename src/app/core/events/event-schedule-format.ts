@@ -31,8 +31,25 @@ export function localInputToZonedIso(value: string, timezone: string): string | 
   return new Date(candidate).toISOString();
 }
 
-function dateKey(value: string, timezone: string): string {
+export function zonedDateKey(value: string, timezone: string): string {
   return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: timezone }).format(new Date(value));
+}
+
+export function eventLocalDateRange(start: string, end: string, timezone: string): string[] {
+  const first = zonedDateKey(start, timezone);
+  const last = zonedDateKey(end, timezone);
+  const dates: string[] = [];
+  const cursor = new Date(`${first}T12:00:00Z`);
+  const final = new Date(`${last}T12:00:00Z`).getTime();
+  while (cursor.getTime() <= final && dates.length < 366) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+export function formatEventLocalDate(dateKey: string): string {
+  return new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${dateKey}T12:00:00Z`));
 }
 
 export function formatEventScheduleDateTime(value: string, timezone: string): string {
@@ -45,7 +62,7 @@ export function formatEventScheduleRange(start: string, end: string | null, time
   if (!end) return `${startDate}, ${startTime} – End time not set`;
   const endDate = formatter(timezone, 'medium', undefined).format(new Date(end));
   const endTime = timeFormatter(timezone).format(new Date(end));
-  return dateKey(start, timezone) === dateKey(end, timezone)
+  return zonedDateKey(start, timezone) === zonedDateKey(end, timezone)
     ? `${startDate}, ${startTime}–${endTime}`
     : `${startDate}, ${startTime} – ${endDate}, ${endTime}`;
 }

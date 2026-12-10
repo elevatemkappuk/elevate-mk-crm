@@ -22,6 +22,12 @@ documented confirmation, reason, revision and impact-token contracts.
 
 Reuse the existing shared components, CSS classes and `--crm-` design tokens.
 Do not create feature-local colour systems or duplicate dialog/toast patterns.
+Detail-tab sections must use the shared `.crm-section-heading` structure and
+keep authorized section actions in the right-hand header action group in both
+empty and populated states. Use solid teal `crm-button--secondary` actions with
+the shared `.crm-button__icon`; reserve gold `crm-button--brand` for page-level
+primary actions. Use `app-state-message` for centered, permission-aware section
+empty states and do not duplicate feature-local empty-state cards or buttons.
 Use `ToastService` and the shell `ToastContainerComponent` for authoritative
 mutation outcomes. Keep success/error/warning messages plain-language and
 safe; preserve inline field validation and persistent page-level loading errors.

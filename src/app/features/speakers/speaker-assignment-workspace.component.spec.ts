@@ -38,6 +38,17 @@ describe('SpeakerAssignmentWorkspaceComponent', () => {
     expect(component.label('WORKSHOP_LEADER')).toBe('Workshop Leader');
   });
 
+  it('uses the shared section header action and empty-state presentation', () => {
+    const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);
+    fixture.componentRef.setInput('parentType', 'event');
+    fixture.componentRef.setInput('parentId', 12);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.crm-section-heading__actions .crm-button--secondary')?.textContent).toContain('Add speaker');
+    expect(fixture.nativeElement.textContent).toContain('No speakers assigned yet');
+    expect(fixture.nativeElement.textContent).toContain('Add speakers to build your event speaker lineup.');
+  });
+
   it('loads an initial candidate page when the add drawer opens and preserves selected value state', () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(SpeakerAssignmentWorkspaceComponent);

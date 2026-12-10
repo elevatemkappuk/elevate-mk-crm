@@ -299,9 +299,13 @@ an optional centred maximum width. No existing feature page adopts this yet.
 
 ## Shared components and migration boundaries
 
-The five existing shared UI components consume tokens without changing their
-inputs or outputs. Confirmation retains confirm-first initial focus, Escape and
-backdrop cancellation, and busy guards. Focus wraps within its two enabled buttons;
+The five existing shared UI components consume tokens and preserve their
+established contracts. Confirmation uses Cancel-first initial focus for destructive
+confirmations and confirm-first focus for ordinary actions, with Escape and
+backdrop cancellation and busy guards. Destructive confirmation actions use the
+shared trash icon by default; callers may provide a different icon only when the
+operation's meaning requires it. Confirmation message emphasis is rendered from
+text-bound message parts, never interpolated markup. Focus wraps within its two enabled buttons;
 the container holds focus while busy. Closing or destroying the dialog restores
 the connected opener. IDs are unique per instance. This is the current single-modal
 pattern, not a framework for stacked dialogs or arbitrary projected controls.
@@ -593,3 +597,23 @@ pattern. Venue-specific tabs include Spaces and Contacts; Space workspaces retai
 parent Venue location as inherited context and do not expose a nested Spaces or
 independent Contacts tab. Operational editors should be scoped to the selected tab
 and should reuse `CrmDrawerComponent` for future form-drawer conversions.
+
+## Detail section header and empty-state standard
+
+Bounded sections within Event, Event Series and other CRM detail workspaces use
+the shared `.crm-section-heading` structure: a left-aligned title and supporting
+context in `.crm-section-heading__copy`, with status indicators and authorized
+section actions in `.crm-section-heading__actions`. Keep the action area in the
+same header position for empty and populated states. Section-level create or
+continue actions use the solid teal `crm-button crm-button--secondary` variant
+with the shared `.crm-button__icon` plus icon; gold `crm-button--brand` remains
+reserved for page-level primary actions.
+
+Use `StateMessageComponent` (`app-state-message`) for section empty states with
+`centered`, a relevant icon path, concise heading and supporting message. Keep
+the shared full-width surface, border, radius, spacing and minimum height. Empty
+state copy must reflect the effective permission and lifecycle state: do not
+instruct read-only or unauthorized users to perform an unavailable action.
+Reuse this pattern for Event Series sections while preserving genuine domain
+differences. Do not add feature-local empty-state cards, action placement or
+button/icon styling when these shared patterns apply.

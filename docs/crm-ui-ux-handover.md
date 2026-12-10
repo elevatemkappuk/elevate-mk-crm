@@ -248,6 +248,17 @@ delivery or privacy boundary changes. Automated tests, type checks, builds and
 browser accessibility verification remain deferred to Phase 9 final hardening;
 the new Speaker regression coverage is recorded as added but not executed.
 
+### Agenda schedule-field presentation
+
+The Agenda drawer derives Event-local calendar days from the authoritative Event
+schedule and timezone. Single-day Events expose only a required time control;
+multi-day or overnight Events expose a restricted Event-day select plus a time
+control. The existing datetime API contract remains unchanged: the selected
+Event-local day and time are converted with the shared timezone utility before a
+create or change-aware update request. Existing edit values are reconstructed
+from the saved timestamp, and schedule-boundary or DST-invalid values remain
+backend-authoritative. Regression coverage is added but unexecuted.
+
 ### Shared Error Handling final hardening register
 
 This is the authoritative consolidated register for Increments 1A–6. It
@@ -266,6 +277,9 @@ marked unexecuted, deferred or blocked is a passed check.
 | Application-wide FieldError regression | Implemented / unexecuted | Run shared-component, Agenda and Speaker coverage for valid touched/dirty controls, optional fields, explicit server errors, accessibility visibility and mixed valid/invalid submissions. |
 | Application-wide validation styling regression | Implemented / unexecuted | Run browser verification that every visible invalid control retains the shared error border across focus changes, corrected controls recover normal styling, and focus indicators remain independently visible. |
 | Application-wide form submission eligibility | Implemented / source-inspected; regression coverage added but unexecuted | Run Agenda, Speaker, People, Venue/Space and cross-module submit eligibility coverage, including valid/invalid, pending, permission, conflict, no-op edit, server recovery, duplicate submission and nested-form cases during Phase 9. |
+| Event detail section layout consistency | Implemented / source-inspected; regression coverage added but unexecuted | Verify Agenda, Speakers and Sponsorships headers, stable section actions, permission-aware shared empty states and responsive/browser presentation during Phase 9. |
+| Agenda Event-local day and time selection | Implemented / source-inspected; regression coverage added but unexecuted | Verify single-day time-only presentation, restricted multi-day/overnight days, Event timezone/DST conversion, edit preservation, schedule boundaries and unchanged PATCH omission during Phase 9. |
+| Agenda populated programme presentation | Implemented / source-inspected; regression coverage added but unexecuted | Verify date grouping, Event-local times, responsive wrapping, icon-action keyboard focus, speaker identity fallback and read-only/archived presentation in browser during Phase 9. |
 | Dynamic FormArray additions, removals, reordering and stale responses | Implemented / unexecuted | Run the new snapshot-guard specs for stale indexed responses and unrelated error preservation. Consumers must capture structure before asynchronous submission. |
 | Complete Angular regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |
 | Complete Django regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |

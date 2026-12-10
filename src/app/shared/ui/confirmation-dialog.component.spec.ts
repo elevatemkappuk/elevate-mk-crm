@@ -76,6 +76,21 @@ describe('ConfirmationDialogComponent keyboard interaction', () => {
     expect(button('primary').querySelector('svg path')?.getAttribute('d')).toBe(trashPath);
   });
 
+  it('uses a trash icon and focuses Cancel for destructive confirmations', async () => {
+    fixture.componentRef.setInput('actionVariant', 'destructive');
+    await open();
+    expect(document.activeElement).toBe(button('secondary'));
+    expect(button('primary').querySelector('svg path')?.getAttribute('d')).toContain('M4 7h16');
+  });
+
+  it('renders emphasized confirmation message parts as text', async () => {
+    fixture.componentRef.setInput('messageParts', { before: 'Remove ', emphasis: '<Agenda item>', after: ' from this agenda?' });
+    await open();
+    const emphasis = fixture.nativeElement.querySelector('p strong') as HTMLElement;
+    expect(emphasis.textContent).toBe('<Agenda item>');
+    expect(emphasis.querySelector('script')).toBeNull();
+  });
+
   it('renders the recognised four-item context as a compact summary with a status badge', async () => {
     fixture.componentRef.setInput('contextItems', [
       { label: 'Sponsor', value: 'Historical Sponsor' },

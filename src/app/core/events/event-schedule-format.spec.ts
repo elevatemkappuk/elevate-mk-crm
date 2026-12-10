@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatAgendaStartBoundary, formatEventScheduleRange, localInputToZonedIso, zonedIsoToLocalInput } from './event-schedule-format';
+import { eventLocalDateRange, formatAgendaStartBoundary, formatEventLocalDate, formatEventScheduleRange, localInputToZonedIso, zonedIsoToLocalInput } from './event-schedule-format';
 
 describe('event schedule formatting', () => {
   it('keeps same-day schedules compact and includes both dates for overnight schedules', () => {
@@ -17,5 +17,11 @@ describe('event schedule formatting', () => {
     expect(value).toBe('2027-01-10T15:00:00.000Z');
     expect(zonedIsoToLocalInput(value!, 'America/New_York')).toBe('2027-01-10T10:00');
     expect(localInputToZonedIso('2027-03-14T02:30', 'America/New_York')).toBeNull();
+  });
+
+  it('derives Event-local calendar days across overnight and DST schedules', () => {
+    expect(eventLocalDateRange('2027-12-11T23:00:00Z', '2027-12-13T01:00:00Z', 'Europe/London')).toEqual(['2027-12-11', '2027-12-12', '2027-12-13']);
+    expect(formatEventLocalDate('2027-12-12')).toContain('Saturday');
+    expect(formatEventLocalDate('2027-12-12')).toContain('2027');
   });
 });
