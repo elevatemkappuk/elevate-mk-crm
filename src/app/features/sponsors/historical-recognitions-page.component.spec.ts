@@ -22,6 +22,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
   const user = { id: 1, staff_roles: ['CRM_VIEWER'] };
 
   beforeEach(async () => {
+    user.staff_roles = ['CRM_VIEWER'];
     historicalRecognitions = vi.fn().mockReturnValue(of({ count: 0, next: null, previous: null, results: [] }));
     authorizeHistoricalRecognition = vi.fn().mockReturnValue(of({}));
     correctHistoricalRecognition = vi.fn().mockReturnValue(of({}));
@@ -52,10 +53,11 @@ describe('HistoricalRecognitionsPageComponent', () => {
 
   it('clears loading and exposes a retryable error when the request fails', () => {
     historicalRecognitions.mockReturnValue(throwError(() => ({ status: 500 })));
+    component.load();
     fixture.detectChanges();
 
     expect(component.loading()).toBe(false);
-    expect(component.error()).toBe('Historical recognition could not be loaded.');
+    expect(component.error()).toBe('The request could not be completed. Review the highlighted fields and try again.');
     expect(fixture.nativeElement.querySelector('button')?.textContent).toContain('Retry');
   });
 
@@ -69,6 +71,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
       revision: 1, corrected_at: null, source_arrangements: [{ id: 2, provenance: 'DIRECT', source_revision: 1 }],
       available_actions: [],
     }] }));
+    component.load();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Historical Sponsor');
@@ -82,6 +85,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
   });
 
   it('provides withdrawal-specific copy and contextual historical details', () => {
+    user.staff_roles = ['CRM_MANAGER'];
     const item = {
       id: 4, event_id: 24, event_name: 'Completed Event', event_end_at: '2026-12-08T21:00:00Z', event_timezone: 'Europe/London',
       completion_recorded_at: '2026-12-09T02:15:00Z', sponsor_id: 9, historical_display_name: 'Historical Sponsor',
@@ -160,6 +164,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
   });
 
   it('uses the approved historical authorisation copy and teal eye action', () => {
+    user.staff_roles = ['CRM_MANAGER'];
     const item = { id: 4, revision: 1, event_id: 24, event_name: 'Completed Event', event_timezone: 'Europe/London', event_end_at: '2026-12-08T21:00:00Z', historical_display_name: 'Historical Sponsor', public_recognition_authorized: false, recognition_withdrawn: false, available_actions: ['retrospective'] } as any;
     component.action.set({ item, kind: 'retrospective' });
     fixture.detectChanges();

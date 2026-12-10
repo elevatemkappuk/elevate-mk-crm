@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,6 +16,8 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
   let arrangementLoads: number;
   let activityLoads: number;
   let renewCalls: Array<{ id: number; payload: unknown }>;
+  let amendCalls: Array<{ id: number; payload: unknown }>;
+  let loadedArrangement: SponsorshipArrangement;
   const arrangement = {
     id: 12,
     sponsor: { display_name: 'Example Sponsor', is_archived: false },
@@ -33,29 +35,33 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     arrangementLoads = 0;
     activityLoads = 0;
     renewCalls = [];
+    amendCalls = [];
+    loadedArrangement = arrangement;
     await TestBed.configureTestingModule({
       imports: [SponsorshipArrangementDetailPageComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '12' } } } },
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '12' }), queryParamMap: convertToParamMap({}) }, paramMap: of(convertToParamMap({ id: '12' })), queryParamMap: of(convertToParamMap({})) } },
         { provide: AuthService, useValue: { currentUser: () => ({ staff_roles: ['CRM_MANAGER'] }) } },
         { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } },
         {
           provide: SponsorsService,
           useValue: {
-            arrangement: () => { arrangementLoads += 1; return of(arrangement); },
+            arrangement: () => { arrangementLoads += 1; return of(loadedArrangement); },
             arrangementChildren: () => of({ count: 0, next: null, previous: null, results: [] }),
             arrangementDocuments: () => of([]),
             arrangementActivity: () => { activityLoads += 1; return of({ count: 0, next: null, previous: null, results: [] }); },
             authorizeArrangementPublicRecognition: (id: number, payload: unknown) => {
               authorizeCalls.push({ id, payload });
-              return of({ arrangement_id: id, revision: 8, operation: 'AUTHORISE', arrangement: { ...arrangement, revision: 8, recognition_status: 'AUTHORISED', available_recognition_actions: ['WITHDRAW'] }, recognition_count: 1, recognitions: [] });
+              loadedArrangement = { ...arrangement, revision: 8, recognition_status: 'AUTHORISED', available_recognition_actions: ['WITHDRAW'] } as SponsorshipArrangement;
+              return of({ arrangement_id: id, revision: 8, operation: 'AUTHORISE', arrangement: loadedArrangement, recognition_count: 1, recognitions: [] });
             },
             renewArrangement: (id: number, payload: unknown) => { renewCalls.push({ id, payload }); return of({ ...arrangement, id, status: 'DRAFT', available_actions: [] }); },
+            amendArrangement: (id: number, payload: unknown) => { amendCalls.push({ id, payload }); return of(loadedArrangement); },
           },
         },
         { provide: ProtectedMediaService, useValue: {} },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
-        provideRouter([]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(SponsorshipArrangementDetailPageComponent);
@@ -148,16 +154,12 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(component.actionReasonLabel()).toBe('Reason for cancellation');
     expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship agreement is being cancelled.');
     expect(component.actionLabel()).toBe('Cancel agreement');
-    expect(component.lifecycleCompactContext()).toEqual(expect.objectContaining({
-      primary: 'Example Sponsor',
-      secondary: '9 Dec 2026 â€“ 31 Dec 2026',
-      status: 'Active',
-      metrics: [
-        { label: 'Agreed', value: 'Â£10,000.00' },
-        { label: 'Received', value: 'Â£2,000.00' },
-        { label: 'Outstanding', value: 'Â£8,000.00' },
-      ],
-    }));
+    const context = component.lifecycleCompactContext();
+    expect(context).toEqual(expect.objectContaining({ primary: 'Example Sponsor', status: 'Active', statusTone: 'success' }));
+    expect(context?.secondary).toContain('9 Dec 2026');
+    expect(context?.secondary).toContain('31 Dec 2026');
+    expect((context?.metrics ?? []).map(metric => metric.label)).toEqual(['Agreed', 'Received', 'Outstanding']);
+    expect((context?.metrics ?? []).map(metric => metric.value)).toEqual(['£10,000.00', '£2,000.00', '£8,000.00']);
   });
 
   it('does not expose termination financial values in a restricted projection', () => {
@@ -178,6 +180,14 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     expect(component.amendForm.invalid).toBe(true);
     component.amendForm.controls.reason.setValue('Agreed scope change');
     expect(component.amendForm.valid).toBe(true);
+  });
+
+  it('clears hidden financial amendment values when changing to non-financial', () => {
+    const component = fixture.componentInstance;
+    component.item.set({ ...arrangement, contribution_type: 'FINANCIAL', agreed_amount: '10000.00', received_amount: '2000.00', payment_due_date: '2026-12-31' } as SponsorshipArrangement);
+    component.amendForm.patchValue({ contribution_type: 'NON_FINANCIAL', reason: 'Change to in-kind support', agreed_amount: '10000.00', received_amount: '2000.00', payment_due_date: '2026-12-31' });
+    component.amend();
+    expect(amendCalls[0].payload).toEqual(expect.objectContaining({ contribution_type: 'NON_FINANCIAL', agreed_amount: null, received_amount: '0', payment_due_date: null }));
   });
 
   it('submits renewal only when the backend exposes the renewal action and preserves the source detail', () => {

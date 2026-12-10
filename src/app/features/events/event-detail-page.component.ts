@@ -111,7 +111,7 @@ export class EventDetailPageComponent implements OnDestroy {
 
   readonly canRead = () => this.access.hasCapability('EVENTS_READ');
   readonly canEdit = () => this.access.hasCapability('EVENTS_EDIT') && !this.event()?.is_archived;
-  readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH') && !this.event()?.is_archived;
+  readonly canPublish = () => this.access.hasCapability('EVENTS_PUBLISH') && !this.event()?.is_archived && !['CANCELLED', 'COMPLETED', 'POSTPONED'].includes(this.event()?.status ?? '');
   readonly canCancel = () => this.access.hasCapability('EVENTS_CANCEL') && !this.event()?.is_archived;
   readonly canArchive = () => this.access.hasCapability('EVENTS_ARCHIVE') && !this.event()?.is_archived;
   readonly canRestore = () => this.access.hasCapability('EVENTS_RESTORE') && !!this.event()?.is_archived;
@@ -167,7 +167,7 @@ export class EventDetailPageComponent implements OnDestroy {
         untracked(() => this.load());
       }
     });
-    effect(() => { this.event(); this.canPublish(); this.canCancel(); this.canArchive(); this.canRestore(); this.canDelete(); this.canComplete(); if (!this.hasAvailableActions()) untracked(() => this.closeActionsMenu()); });
+    effect(() => { this.event(); this.canPublish(); this.canCancel(); this.canArchive(); this.canRestore(); this.canDelete(); this.canComplete(); if (!this.hasAvailableActions()) untracked(() => this.closeActionsMenu()); if (!this.canRead()) untracked(() => this.confirmAction.set(null)); });
     this.load();
   }
 

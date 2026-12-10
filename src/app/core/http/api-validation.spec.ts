@@ -16,8 +16,9 @@ describe('parseApiValidationError', () => {
     const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { agreed_amount: ['A valid number is required.'], nested: { value: ['Invalid value.'] } } }));
     const form = new FormGroup({ agreed_amount: new FormControl(''), nested: new FormGroup({ value: new FormControl('') }) });
     const unmapped = applyApiValidationErrors(form, parsed);
-    expect(unmapped).toEqual(['Invalid value.']);
+    expect(unmapped).toEqual([]);
     expect(form.controls.agreed_amount.errors?.['api']).toBe('A valid number is required.');
+    expect(form.get('nested.value')?.errors?.['api']).toBe('Invalid value.');
   });
 
   it('retains an unmapped DRF field error as safe form-level text', () => {

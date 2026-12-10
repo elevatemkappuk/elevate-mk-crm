@@ -55,7 +55,7 @@ describe('EventSponsorshipSectionComponent', () => {
     expect(fixture.componentInstance.loading()).toBe(false);
     expect(fixture.componentInstance.error()).toBeNull();
     expect(fixture.componentInstance.rows()).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('No sponsorship arrangements yet');
+    expect(fixture.nativeElement.textContent).toContain('No sponsorship agreements yet');
   });
 
   it('renders a permission error without requesting contextual sponsorships', () => {
@@ -87,7 +87,7 @@ describe('EventSponsorshipSectionComponent', () => {
 
     expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(fixture.nativeElement.textContent).toContain('Authorised');
-    expect(fixture.nativeElement.textContent).toContain('Event unpublished');
+    expect(fixture.nativeElement.textContent).toContain('This Event is unpublished');
     expect(fixture.nativeElement.textContent).toContain('Direct Event');
     expect(fixture.nativeElement.textContent).toContain('Inherited from Event Series');
   });

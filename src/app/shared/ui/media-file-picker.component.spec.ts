@@ -33,7 +33,7 @@ describe('MediaFilePickerComponent', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
     const click = vi.spyOn(input, 'click');
-    fixture.nativeElement.querySelector('.selected-file-card__actions button').click();
+    fixture.nativeElement.querySelector('.selected-file-card__change').click();
     expect(click).toHaveBeenCalledOnce();
 
     const selected: File[] = [];

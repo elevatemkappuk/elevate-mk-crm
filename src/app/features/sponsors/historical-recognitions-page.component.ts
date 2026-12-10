@@ -56,6 +56,9 @@ export class HistoricalRecognitionsPageComponent {
         this.loading.set(false);
         this.action.set(null);
         this.error.set(ready ? 'You do not have permission to view historical recognition.' : null);
+      } else if (!this.canManage()) {
+        this.action.set(null);
+        this.justification.set('');
       } else if (!this.canAdmin() && this.action()?.kind === 'correct') {
         this.action.set(null);
         this.justification.set('');

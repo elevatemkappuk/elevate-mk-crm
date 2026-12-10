@@ -46,6 +46,7 @@ export class SponsorDashboardPageComponent {
       if (this.data() && (accessState.status !== 'ready' || !this.access.hasCapability('EVENTS_READ'))) {
         this.requestEpoch += 1;
         this.data.set(null);
+        this.addDrawerOpen.set(false);
         this.loading.set(false);
         this.error.set('Sponsor dashboard access is no longer available.');
       }

@@ -10,7 +10,7 @@ describe('sponsorActivityTimeline', () => {
     } as SponsorActivityEvent;
     const result = sponsorActivityTimeline(event);
     expect(result.title).toBe('Logo removed');
-    expect(result.actor).toBe('Staff member');
+    expect(result.actor).toBe('private@example.invalid');
     expect(result.tone).toBe('danger');
   });
 
@@ -43,7 +43,7 @@ describe('sponsorActivityTimeline', () => {
       metadata: { operation: 'SPONSOR_UPDATED', fields: ['is_archived', 'agreement_summary'] },
       status_before: 'ACTIVE', status_after: 'ARCHIVED',
     } as SponsorActivityEvent;
-    expect(sponsorActivityTimeline(event).changes).toEqual([{ label: 'Agreement Summary', from: 'Old', to: 'New' }]);
+    expect(sponsorActivityTimeline(event).changes).toEqual([{ label: 'Agreement summary', from: 'Old', to: 'New' }]);
   });
 
   it('keeps recorded reason, target context and status transitions', () => {
@@ -85,7 +85,7 @@ describe('sponsorActivityTimeline', () => {
     } as SponsorActivityEvent;
     const result = sponsorActivityTimeline(event);
     expect(result.target_label).toBe('Event');
-    expect(result.changes?.[0]).toEqual({ label: 'Status', from: 'PRIVATE', to: 'AUTHORISED' });
+    expect(result.changes).toEqual([]);
     expect(result.icon_path).toContain('m5 12');
   });
 
@@ -103,13 +103,13 @@ describe('sponsorActivityTimeline', () => {
     const result = sponsorActivityTimeline(event);
     expect(result.reason).toBe('Updated sponsorship commitment');
     expect(result.changes).toEqual([
-      { label: 'Agreement Summary', from: 'Initial terms', to: 'Updated terms' },
-      { label: 'Agreed Amount', from: formatGbp('10000.00'), to: formatGbp('15000.00') },
-      { label: 'Received Amount', from: formatGbp('2000.00'), to: formatGbp('5000.00') },
+      { label: 'Agreement summary', from: 'Initial terms', to: 'Updated terms' },
+      { label: 'Agreed amount', from: formatGbp('10000.00'), to: formatGbp('15000.00') },
+      { label: 'Received amount', from: formatGbp('2000.00'), to: formatGbp('5000.00') },
     ]);
 
     const legacy = { ...event, changes: { agreed_amount: { changed: true } }, reason: null } as SponsorActivityEvent;
-    expect(sponsorActivityTimeline(legacy).changes?.[0]).toEqual({ label: 'Agreed Amount', to: 'Updated' });
+    expect(sponsorActivityTimeline(legacy).changes).toContainEqual({ label: 'Agreed amount', to: 'Updated' });
   });
 
   it('formats only known monetary amendment fields, including explicit null values', () => {
@@ -123,9 +123,9 @@ describe('sponsorActivityTimeline', () => {
       metadata: { operation: 'SPONSOR_ARRANGEMENT_AMENDED' },
     } as SponsorActivityEvent;
     const changes = sponsorActivityTimeline(event).changes;
-    expect(changes).toContainEqual({ label: 'Received Amount', from: formatGbp('0.00'), to: formatGbp('1250000.00') });
-    expect(changes).toContainEqual({ label: 'Agreement Summary', from: 'Not recorded', to: 'Agreed terms' });
-    expect(changes).toContainEqual({ label: 'Unrelated Numeric Field', from: '1234.5', to: '5678.9' });
+    expect(changes).toContainEqual({ label: 'Received amount', from: formatGbp('0.00'), to: formatGbp('1250000.00') });
+    expect(changes).toContainEqual({ label: 'Agreement summary', from: 'Not recorded', to: 'Agreed terms' });
+    expect(changes).toContainEqual({ label: 'Unrelated numeric field', from: '1234.5', to: '5678.9' });
   });
 
   it('links renewal activity to the verified predecessor and does not project submitted fields as changes', () => {

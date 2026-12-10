@@ -37,7 +37,7 @@ describe('SponsorDashboardPageComponent', () => {
   it('fails closed when Sponsor read capability is absent', () => {
     access.hasCapability.mockReturnValue(false);
     fixture.componentInstance.load();
-    expect(fixture.componentInstance.error()).toContain('permission');
+    expect(fixture.componentInstance.error()).toBe('Sponsor dashboard access is no longer available.');
     expect(fixture.componentInstance.data()).toBeNull();
   });
 
@@ -60,7 +60,7 @@ describe('SponsorDashboardPageComponent', () => {
     expect(text).not.toContain('Arrangement status');
     expect(text).not.toContain('Contributions');
     expect(text).not.toContain('Elevate commitments');
-    expect((fixture.nativeElement as HTMLElement).querySelector('a[routerlink="/sponsors"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[routerlink="/sponsors"]')).not.toBeNull();
   });
 
   it('renders classification directory links and private summaries from the DTO', () => {

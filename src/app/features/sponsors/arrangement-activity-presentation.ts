@@ -42,7 +42,8 @@ function activityChanges(entry: ArrangementActivityEvent): AuditTimelineEvent['c
   const hasStatusTransition = Boolean(entry.status_before || entry.status_after);
   const operation = `${entry.action} ${entry.label}`.toUpperCase();
   const lifecycleOperation = ['CONFIRMED', 'TERMINATED', 'CANCELLED'].some(value => operation.includes(value));
-  const omitLifecycleField = (field: string) => (hasStatusTransition || lifecycleOperation) && ['status', 'reason'].includes(field);
+  const renewalOperation = operation.includes('RENEWED');
+  const omitLifecycleField = (field: string) => renewalOperation || ((hasStatusTransition || lifecycleOperation) && ['status', 'reason'].includes(field));
   const actual = Object.entries(persisted).filter(([field]) => !omitLifecycleField(field)).filter(([, change]) => change && (change.from !== undefined || change.to !== undefined));
   if (actual.length) {
     return actual.map(([field, change]) => ({

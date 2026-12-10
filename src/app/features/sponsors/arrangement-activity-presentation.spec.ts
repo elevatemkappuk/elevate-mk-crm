@@ -8,7 +8,7 @@ describe('arrangementActivityTimeline', () => {
       entity_type: 'SponsorshipAgreementDocument', entity_id: '8', actor: null, fields: ['file_size'],
     } as ArrangementActivityEvent;
     expect(arrangementActivityTimeline(event).title).toBe('Agreement document uploaded');
-    expect(arrangementActivityTimeline(event).actor).toBe('System');
+    expect(arrangementActivityTimeline(event).actor).toBe('System activity');
   });
 
   it('uses destructive presentation for cancelled arrangements', () => {

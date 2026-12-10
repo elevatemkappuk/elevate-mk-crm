@@ -64,6 +64,7 @@ export class CrmActionMenuDirective implements AfterViewInit, OnDestroy {
   close(restoreFocus = false): void {
     if (!this.host.nativeElement.open) return;
     this.host.nativeElement.open = false;
+    this.updateTriggerState();
     this.registry.closed(this);
     if (restoreFocus) this.trigger()?.focus();
   }
