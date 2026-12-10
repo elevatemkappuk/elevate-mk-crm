@@ -546,3 +546,63 @@ S3-compatible provider verification, provider-error verification, browser
 accessibility/responsive checks, Python 3.13 deployment parity, and migration
 deployment sequencing review. Residual MP4 framing-only validation remains a
 documented security limitation and is not independently accepted here.
+
+## Phase 9.5 UI, UX and accessibility acceptance — 2026-12-10
+
+The Events Foundation and affected shared CRM implementation were reviewed
+against `docs/ui-foundation.md`, the shared component conventions and the
+Phase 9 acceptance requirements. The source review found consistent use of
+CRM tokens, shared buttons, section headings, state messages, field errors,
+drawers, confirmation dialogs and permission-aware action predicates in the
+reviewed Events, Agenda, Speakers, Sponsorships, Venues and Spaces workflows.
+No confirmed in-scope shared UI, UX or accessibility defect was identified
+that could be corrected safely without browser evidence; no implementation
+changes were made in this stage.
+
+### UI and accessibility matrix
+
+| Area | Source-level acceptance result | Runtime/browser status |
+|---|---|---|
+| Design tokens and action hierarchy | Reviewed; affected workflows use shared CRM tokens and semantic button variants | Browser visual confirmation outstanding |
+| Page headers, tabs, sections and empty states | Reviewed across Events, Series, Agenda, Speakers, Sponsorships, Venues and Spaces; shared structures are present | Responsive/browser confirmation outstanding |
+| Forms, eligibility and shared errors | Shared field errors, invalid state, submission guards, draft/conflict handling and protected-field patterns covered by existing regression tests | Keyboard and browser workflow confirmation outstanding |
+| Drawers and dialogs | Shared drawer and confirmation components, pending guards and accessible labels reviewed | Focus trapping/restoration and responsive confirmation outstanding |
+| Navigation and permission-aware actions | Source predicates and navigation patterns reviewed; backend remains authoritative | Role-specific browser verification outstanding |
+| Agenda programme and editor | Event-local grouping, shared actions, time/day controls and archived/read-only predicates reviewed | Browser visual, keyboard and responsive verification outstanding |
+| Media UX | Protected preview, retry, metadata, revision conflicts and permission-loss handling reviewed | Local browser/provider verification outstanding; S3 remains external |
+| Responsive layouts | Responsive rules and overflow handling reviewed in source | No viewport browser run was possible without authenticated setup |
+| Accessibility | Labels, icon-button names, error associations, focus styles and semantic controls reviewed in source/tests | No formal WCAG conformance claim; browser keyboard/zoom/contrast verification outstanding |
+
+### Verification evidence
+
+- Angular regression suite: **152 test files, 1,067/1,067 passed**.
+- Application TypeScript check: **passed**.
+- Specification TypeScript check: **passed**.
+- Production build: **passed**.
+- Playwright discovery: **4 tests in 2 files**.
+- Playwright execution: **4 skipped** because
+  `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` were not configured. Chromium
+  execution was available, but no authenticated browser workflow ran.
+- `git diff --check`: passed.
+- No credentials, browser storage state, operational data or live provider was
+  used.
+
+### Component-style budget disposition
+
+The production build continues to report `anyComponentStyle` warnings for the
+shared confirmation dialog and several Events, Speakers, Venues, Sponsors,
+Staff, Administration and shell styles. The warnings reflect existing
+component-local CSS volume and repeated presentation rules; they do not block
+the build or establish a visual defect. They remain maintainability work under
+`CRM-PERF-001`/`CRM-MAINT-001` in `docs/FUTURE_ENHANCEMENTS.md`. Budgets were
+not increased and styles were not removed solely to suppress warnings.
+
+### Phase 9.5 assessment
+
+Source-level UI, UX and accessibility review plus automated Angular verification
+is clean for the reviewed implementation. Authenticated browser acceptance,
+responsive visual checks, keyboard-only workflow checks, formal representative
+WCAG-oriented verification, permission-aware browser checks, real S3 media UX
+and final runtime acceptance remain outstanding release requirements. They are
+not reclassified as future enhancements merely because credentials and an
+isolated authenticated browser environment were unavailable.
