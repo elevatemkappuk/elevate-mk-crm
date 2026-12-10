@@ -297,6 +297,38 @@ Events and protected-media acceptance requirements remain governed by
 media-delivery standard; this register links their outstanding evidence rather
 than duplicating those contracts.
 
+### Phase 9.1 backend hardening evidence — 2026-12-10
+
+Phase 9.1 verification used the API repository's `ElevateTestRunner` against
+fresh, dedicated PostgreSQL test databases. The operational database was not
+used, and all test databases were destroyed by the runner after each command.
+
+| Check | Result | Evidence and limitation |
+| --- | --- | --- |
+| Django system check | Passed | `manage.py check` reported no issues. |
+| Migration drift check | Passed | `makemigrations --check --dry-run --noinput` reported no changes. |
+| Migration plan | Passed | `migrate --plan` reported no planned operations. |
+| Targeted Events/Sponsors hardening | Passed | 291/291 tests passed with S3 disabled in-process to avoid unavailable external storage. |
+| Speaker photo focused coverage | Passed | 7/7 tests passed with S3 disabled in-process; the default-storage run was blocked by the local proxy refusing S3 connections. |
+| Complete Django regression suite | Passed | 1,972/1,972 tests passed in 281.028 seconds with the corrective migration applied and S3 disabled in-process. Existing non-fatal OpenAPI schema warnings and mocked provider/audit error logs were emitted as expected. |
+| Agenda model, API and service integrity coverage | Passed | 29/29 focused tests passed after correcting the constraint name, using `TransactionTestCase`, adding the corrective migration and covering cross-Event association updates. |
+| PostgreSQL archive-versus-Agenda concurrency | Unverified / blocked | No dedicated current-head test exists. Source review confirms Event-first locking, but reliable concurrent archive-versus-create/edit/remove/publish/unpublish/schedule evidence remains outstanding; Windows multiprocessing limitations remain applicable. |
+
+The confirmed defect was in committed migration `0016_event_agenda_foundation`,
+which reused one PL/pgSQL trigger function across tables with different
+columns. PostgreSQL then raised `record "old" has no field "event_id"` or
+`"agenda_id"`. Migration `0017_fix_agenda_ownership_triggers` now replaces
+that function and its bindings with table-specific ownership functions,
+preserving the deferred cross-Event constraint trigger and all ownership
+guards. The deferrable-uniqueness test also contained an incorrect constraint
+name; it now references the migration's actual
+`event_agenda_item_start_unique` constraint.
+
+Fresh migration-chain execution, an isolated upgrade from migration 0016 to
+0017, and the complete Django suite passed after the correction. Dedicated
+PostgreSQL archive-versus-Agenda concurrency evidence remains a release
+requirement and was not claimed as passed here.
+
 - Add or update focused tests when UI behavior changes.
 - Do **not** run tests during intermediate polish unless explicitly requested.
 - Use lightweight validation while iterating: `npm run build` and `git diff --check`.
