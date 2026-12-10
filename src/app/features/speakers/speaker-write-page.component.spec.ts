@@ -107,4 +107,25 @@ describe('SpeakerWritePageComponent', () => {
     expect(component.form.controls.first_name.value).toBe('Ada');
     expect(fixture.nativeElement.querySelector('#speaker-first-name-error')?.textContent).toContain("Use the person's preferred name.");
   });
+
+  it('shows errors only for missing required names while optional fields remain quiet', () => {
+    const fixture = TestBed.createComponent(SpeakerWritePageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.submit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#speaker-first-name-error')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-last-name-error')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Review this field.');
+    expect(fixture.nativeElement.querySelector('#speaker-headline-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-job-title-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-company-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#speaker-first-name')?.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.querySelector('#speaker-last-name')?.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.textContent).not.toContain('First name and last name are required.');
+    component.form.controls.first_name.setValue('Ada');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#speaker-first-name')?.getAttribute('aria-invalid')).toBe('false');
+    expect(fixture.nativeElement.querySelector('#speaker-first-name-error')).toBeNull();
+  });
 });

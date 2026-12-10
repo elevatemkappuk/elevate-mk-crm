@@ -25,7 +25,16 @@ describe('FieldErrorComponent', () => {
 
   it('does not render an error for an untouched control', () => {
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.hidden).toBe(true);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.each([
+    ['touched', (control: FormControl) => control.markAsTouched()],
+    ['dirty', (control: FormControl) => control.markAsDirty()],
+  ])('does not render a valid %s control error', (_state, mark) => {
+    mark(fixture.componentInstance.control);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('renders a touched validation error with its accessible id', () => {
@@ -33,5 +42,50 @@ describe('FieldErrorComponent', () => {
     fixture.componentInstance.control.markAsTouched();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#field-error')?.textContent).toContain('required');
+  });
+
+  it('does not render null, undefined or empty error states', () => {
+    fixture.componentInstance.control.markAsTouched();
+    fixture.componentInstance.control.setErrors(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    fixture.componentInstance.control.setErrors({});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('renders recognised, unknown and explicit server errors only when invalid', () => {
+    fixture.componentInstance.control.setErrors({ maxlength: { requiredLength: 10, actualLength: 11 } });
+    fixture.componentInstance.control.markAsTouched();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('no more than 10');
+    fixture.componentInstance.control.setErrors({ custom: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Review this field.');
+    fixture.componentInstance.control.setErrors({ api: 'The value is already used.' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('The value is already used.');
+  });
+
+  it('preserves the accessible error association only while visible', () => {
+    fixture.componentInstance.control.setErrors({ required: true });
+    fixture.componentInstance.control.markAsTouched();
+    fixture.detectChanges();
+    const error = fixture.nativeElement.querySelector('#field-error');
+    expect(error?.getAttribute('role')).toBe('alert');
+    fixture.componentInstance.control.setErrors(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#field-error')).toBeNull();
+  });
+
+  it('supports multiple invalid controls without coupling visibility to focus', () => {
+    fixture.componentInstance.control.setErrors({ required: true });
+    fixture.componentInstance.control.markAsTouched();
+    fixture.detectChanges();
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    expect(fixture.nativeElement.querySelector('#field-error')).not.toBeNull();
+    input.remove();
   });
 });

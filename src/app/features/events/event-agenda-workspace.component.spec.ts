@@ -50,4 +50,18 @@ describe('EventAgendaWorkspaceComponent', () => {
     fixture.componentInstance.openEdit({ id: 4, title: 'Panel', description: '', start_at: '2027-01-10T10:30:00.000Z', revision: 3, speakers: [{ event_speaker_id: 22, display_name: 'Ada Lovelace', primary_role: 'WORKSHOP_LEADER' }] });
     expect(fixture.componentInstance.form.controls.event_speaker_ids.value).toEqual([22]);
   });
+
+  it('shows an error only for the missing Title when the other fields are valid', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreate();
+    fixture.componentInstance.form.controls.start_at.setValue('2027-01-10T10:30');
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('This field is required.');
+    expect(fixture.nativeElement.textContent).not.toContain('Review this field.');
+    expect(fixture.nativeElement.querySelector('#agenda-start-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#agenda-description-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#agenda-speakers-error')).toBeNull();
+  });
 });

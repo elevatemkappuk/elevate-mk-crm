@@ -263,6 +263,8 @@ marked unexecuted, deferred or blocked is a passed check.
 | Increment 4 Marketing, Brevo and catalogues regression coverage | Implemented / unexecuted | Verify consent/capability revocation, provider-error sanitization, campaign lifecycle, catalogue impact-preview, duplicate-name and revision-conflict behavior. |
 | Increment 5 nested validation utility coverage | Implemented / unexecuted | Run indexed mapping, aliases, nested group/array errors, selective clearing and client-error preservation specs. |
 | Increment 6 Speaker and cross-module consistency coverage | Implemented / unexecuted | Run Speaker field mapping, draft preservation, accessibility and application-wide regression coverage. |
+| Application-wide FieldError regression | Implemented / unexecuted | Run shared-component, Agenda and Speaker coverage for valid touched/dirty controls, optional fields, explicit server errors, accessibility visibility and mixed valid/invalid submissions. |
+| Application-wide validation styling regression | Implemented / unexecuted | Run browser verification that every visible invalid control retains the shared error border across focus changes, corrected controls recover normal styling, and focus indicators remain independently visible. |
 | Dynamic FormArray additions, removals, reordering and stale responses | Implemented / unexecuted | Run the new snapshot-guard specs for stale indexed responses and unrelated error preservation. Consumers must capture structure before asynchronous submission. |
 | Complete Angular regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |
 | Complete Django regression suite | Deferred / unexecuted | Execute during Phase 9 final hardening. |

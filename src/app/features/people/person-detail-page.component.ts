@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
@@ -410,7 +410,7 @@ export class PersonDetailPageComponent {
   });
 
   constructor() {
-    [this.makeMemberForm, this.endMembershipForm, this.professionalProfileForm, this.assignSkillForm, this.assignInterestForm, this.assignTagForm, this.classificationCorrectionForm].forEach(form => Object.values(form.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationErrors(control))));
+    [this.makeMemberForm, this.endMembershipForm, this.professionalProfileForm, this.assignSkillForm, this.assignInterestForm, this.assignTagForm, this.classificationCorrectionForm].forEach(form => (Object.values(form.controls) as AbstractControl[]).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationErrors(control))));
     effect(() => {
       const staffAccess = this.staffAccess;
       if (!staffAccess?.isReady()) return;

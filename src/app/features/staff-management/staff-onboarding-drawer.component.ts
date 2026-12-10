@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, inject, output, signal, viewChild } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { StaffManagementService, StaffOnboardingValidationRequest } from '../../core/staff-management/staff-management.service';
@@ -44,7 +44,7 @@ export class StaffOnboardingDrawerComponent {
 
   constructor() {
     this.form.controls.role_code.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.updateReasonValidators());
-    Object.values(this.form.controls).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationError(control)));
+    (Object.values(this.form.controls) as AbstractControl[]).forEach(control => control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => clearApiValidationError(control)));
     this.updateReasonValidators();
     this.service.onboardingRoles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => { this.roles.set(response.results); this.loadingRoles.set(false); },

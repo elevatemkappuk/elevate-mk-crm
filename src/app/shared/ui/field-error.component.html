@@ -1,1 +1,1 @@
-<small class="crm-error" [id]="errorId()" role="alert" [hidden]="!visible()" [attr.aria-hidden]="visible() ? null : 'true'">{{ text() }}</small>
+@if (visible()) { <small class="crm-error" [id]="errorId()" role="alert">{{ text() }}</small> }
