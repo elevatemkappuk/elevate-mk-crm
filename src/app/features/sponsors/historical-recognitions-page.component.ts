@@ -133,7 +133,7 @@ export class HistoricalRecognitionsPageComponent {
   message(): string {
     const kind = this.action()?.kind;
     if (kind === 'withdraw') return "This will remove the Sponsor's public recognition for this completed Event.\n\nThe historical sponsorship record, preserved branding, financial information and recognition for other Events will remain unchanged.";
-    if (kind === 'retrospective') return 'This will authorise public recognition for this completed Event using the preserved historical record.\n\nPublic recognition remains subject to Event publication and eligibility requirements. The historical Sponsor name, branding and source arrangements will remain unchanged.';
+    if (kind === 'retrospective') return 'This will authorise public recognition for this completed Event using the preserved historical record.\n\nPublic recognition remains subject to Event publication and eligibility requirements. The historical Sponsor name, branding and source agreements will remain unchanged.';
     return 'Correct inaccurate historical recognition information. The original record and the reason for your correction will be retained in the activity history.';
   }
   correctionOptions(): readonly { value: string; label: string }[] {

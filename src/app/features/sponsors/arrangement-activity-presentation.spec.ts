@@ -12,20 +12,20 @@ describe('arrangementActivityTimeline', () => {
   });
 
   it('uses destructive presentation for cancelled arrangements', () => {
-    const event = { id: 5, action: 'EVENT_UPDATED', label: 'Arrangement cancelled', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [] } as ArrangementActivityEvent;
+    const event = { id: 5, action: 'EVENT_UPDATED', label: 'Agreement cancelled', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [] } as ArrangementActivityEvent;
     expect(arrangementActivityTimeline(event).tone).toBe('danger');
   });
 
   it('uses lifecycle-specific icons and persisted status changes', () => {
-    const terminated = { id: 51, action: 'EVENT_UPDATED', label: 'Arrangement terminated', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [], changes: { status: { from: 'CONFIRMED', to: 'TERMINATED' } }, status_before: 'CONFIRMED', status_after: 'TERMINATED', reason: 'Agreement ended early' } as ArrangementActivityEvent;
-    const cancelled = { ...terminated, id: 52, label: 'Arrangement cancelled', status_after: 'CANCELLED', changes: { status: { from: 'DRAFT', to: 'CANCELLED' } } } as ArrangementActivityEvent;
+    const terminated = { id: 51, action: 'EVENT_UPDATED', label: 'Agreement terminated', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [], changes: { status: { from: 'CONFIRMED', to: 'TERMINATED' } }, status_before: 'CONFIRMED', status_after: 'TERMINATED', reason: 'Agreement ended early' } as ArrangementActivityEvent;
+    const cancelled = { ...terminated, id: 52, label: 'Agreement cancelled', status_after: 'CANCELLED', changes: { status: { from: 'DRAFT', to: 'CANCELLED' } } } as ArrangementActivityEvent;
     expect(arrangementActivityTimeline(terminated).icon_path).toContain('M12 3a9 9');
     expect(arrangementActivityTimeline(terminated).changes).toEqual([]);
     expect(arrangementActivityTimeline(cancelled).icon_path).toContain('m-3 6');
   });
 
   it('does not expose legacy lifecycle fields as generic Updated rows', () => {
-    const event = { id: 53, action: 'EVENT_UPDATED', label: 'Arrangement terminated', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: ['status', 'reason'] } as ArrangementActivityEvent;
+    const event = { id: 53, action: 'EVENT_UPDATED', label: 'Agreement terminated', occurred_at: '2026-12-08T10:00:00Z', entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: ['status', 'reason'] } as ArrangementActivityEvent;
     expect(arrangementActivityTimeline(event).changes).toEqual([]);
   });
 
@@ -33,7 +33,7 @@ describe('arrangementActivityTimeline', () => {
     const event = {
       id: 6, action: 'EVENT_UPDATED', label: 'Public recognition withdrawn', occurred_at: '2026-12-08T10:00:00Z',
       entity_type: 'SponsorshipArrangement', entity_id: '9', actor: { id: 2, display_name: 'Arrangement Admin', email: null },
-      fields: [], reason: 'Sponsor requested privacy', context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship arrangement' },
+      fields: [], reason: 'Sponsor requested privacy', context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship agreement' },
       status_before: 'AUTHORISED', status_after: 'WITHDRAWN',
     } as ArrangementActivityEvent;
     const result = arrangementActivityTimeline(event);
@@ -47,7 +47,7 @@ describe('arrangementActivityTimeline', () => {
     const event = {
       id: 7, action: 'EVENT_UPDATED', label: 'Public recognition withdrawn', occurred_at: '2026-12-08T10:00:00Z',
       entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: [],
-      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship arrangement' },
+      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship agreement' },
     } as ArrangementActivityEvent;
     const result = arrangementActivityTimeline(event);
     expect(result.target_label).toBe('Event');
@@ -56,7 +56,7 @@ describe('arrangementActivityTimeline', () => {
 
   it('renders persisted amendment values and formats financial changes as GBP', () => {
     const event = {
-      id: 8, action: 'EVENT_UPDATED', label: 'Arrangement amended', occurred_at: '2026-12-08T10:00:00Z',
+      id: 8, action: 'EVENT_UPDATED', label: 'Agreement amended', occurred_at: '2026-12-08T10:00:00Z',
       entity_type: 'SponsorshipArrangement', entity_id: '9', actor: null, fields: ['agreed_amount'],
       reason: 'Updated sponsorship commitment',
       changes: {
@@ -74,14 +74,14 @@ describe('arrangementActivityTimeline', () => {
 
   it('presents renewal lineage as a linked related arrangement without amendment fields', () => {
     const event = {
-      id: 9, action: 'EVENT_UPDATED', label: 'Arrangement renewed', occurred_at: '2026-12-08T10:00:00Z',
+      id: 9, action: 'EVENT_UPDATED', label: 'Agreement renewed', occurred_at: '2026-12-08T10:00:00Z',
       entity_type: 'SponsorshipArrangement', entity_id: '12', actor: null, fields: ['renewal_of', 'reason'],
       context: { related_arrangement: { id: 8, sponsor_name: 'Example Sponsor', start_date: '2026-01-01', end_date: '2026-12-31', effective_status: 'ENDED', agreed_amount: '1250.00' } },
       reason: 'Prepare the next period',
     } as ArrangementActivityEvent;
     const result = arrangementActivityTimeline(event);
     expect(result.icon_path).toContain('M3 12a9');
-    expect(result.target).toBe('Arrangement #8');
+    expect(result.target).toBe('Agreement #8');
     expect(result.target_url).toBe('/sponsorship-arrangements/8');
     expect(result.changes).toEqual([]);
   });

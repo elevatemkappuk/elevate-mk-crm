@@ -42,7 +42,7 @@ describe('SponsorshipArrangementsPageComponent directory presentation', () => {
     expect(host.textContent).not.toContain('View');
   });
 
-  it('renders Add arrangement as an active router link', () => {
+  it('renders Add agreement as an active router link', () => {
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.crm-button');
     expect(link?.getAttribute('href')).toBe('/sponsorship-arrangements/new');
   });

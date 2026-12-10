@@ -131,8 +131,8 @@ export class EventSponsorshipSectionComponent {
     if (!item) return '';
     if (item.kind === 'suppression') {
       return item.restore
-        ? 'Recognition will become eligible again for this Event, subject to arrangement authorisation and Event publication rules.'
-        : 'This will hide the Sponsor’s public recognition under this sponsorship arrangement for this Event.\n\nThe sponsorship agreement, financial records and recognition for other Events will remain unchanged.';
+        ? 'Recognition will become eligible again for this Event, subject to agreement authorisation and Event publication rules.'
+        : 'This will hide the Sponsor’s public recognition under this sponsorship agreement for this Event.\n\nThe sponsorship agreement, financial records and recognition for other Events will remain unchanged.';
     }
     return item.restore
       ? 'This will reinstate the inherited sponsorship for this Event. The Event Series sponsorship agreement and other Events will remain unchanged.'

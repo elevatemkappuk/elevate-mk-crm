@@ -39,7 +39,7 @@ describe('SponsorDetailPageComponent arrangement presentation', () => {
 
     expect(component.lifecycleReasonLabel()).toBe('Reason for archival');
     expect(component.lifecycleReasonPlaceholder()).toBe('Explain why this Sponsor is being archived.');
-    expect(component.lifecycleMessage()).toContain('new arrangements');
+    expect(component.lifecycleMessage()).toContain('new agreements');
     expect(component.lifecycleCompactContext()).toEqual(expect.objectContaining({ primary: 'Example Sponsor', secondary: 'Organisation · London', detail: '', status: 'Active', avatarInitials: 'ES' }));
     expect(component.lifecycleActionIconPath()).toContain('M3 7h18');
   });
@@ -53,7 +53,7 @@ describe('SponsorDetailPageComponent arrangement presentation', () => {
     (component as any).initials = () => 'ES';
 
     expect(component.lifecycleReasonLabel()).toBe('Reason for restoration');
-    expect(component.lifecycleMessage()).toContain('does not reactivate terminated or cancelled sponsorship arrangements');
+    expect(component.lifecycleMessage()).toContain('does not reactivate terminated or cancelled sponsorship agreements');
     expect(component.lifecycleCompactContext()).toEqual(expect.objectContaining({ secondary: 'Individual · Manchester', detail: '', status: 'Archived', statusTone: 'muted' }));
     expect(component.lifecycleActionIconPath()).toContain('M12 3v8');
   });

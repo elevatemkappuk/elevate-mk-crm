@@ -31,9 +31,9 @@ describe('SponsorManagementWorkspaceComponent', () => {
   it('renders the shared heading and four routing-derived tabs', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('h1')?.textContent).toContain('Sponsor Management');
-    expect(host.textContent).toContain('Manage sponsors, sponsorship arrangements and recognition.');
+    expect(host.textContent).toContain('Manage Sponsors, sponsorship agreements and recognition.');
     expect(Array.from(host.querySelectorAll('.staff-tabs a')).map(link => link.textContent?.trim())).toEqual([
-      'Overview', 'Sponsors', 'Sponsorship arrangements', 'Historical recognition',
+      'Overview', 'Sponsors', 'Sponsorship agreements', 'Historical recognition',
     ]);
     expect(host.querySelector('.staff-tabs a[aria-current="page"]')?.textContent).toContain('Overview');
   });

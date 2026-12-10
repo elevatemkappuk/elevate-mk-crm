@@ -98,7 +98,7 @@ describe('SponsorDashboardPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Financial overview');
     expect(host.textContent).toContain('Requires attention');
-    expect(host.textContent).toContain('Arrangements expiring within 30 days');
+    expect(host.textContent).toContain('Agreements expiring within 30 days');
     expect(host.textContent).toContain('Overdue financial balances');
     expect(host.textContent).toContain('Overdue Elevate commitments');
     expect(host.textContent).not.toContain('Overdue fulfilment');

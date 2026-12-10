@@ -52,13 +52,13 @@ describe('sponsorActivityTimeline', () => {
       actor: { id: 8, display_name: 'Ava Staff', email: null }, changes: {},
       metadata: { operation: 'RECOGNITION_SUPPRESSION_UPDATED' },
       reason: 'Sponsor requested privacy',
-      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship arrangement' },
+      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship agreement' },
       status_before: 'VISIBLE', status_after: 'HIDDEN',
     } as SponsorActivityEvent;
     const result = sponsorActivityTimeline(event);
     expect(result.title).toBe('Recognition hiding updated');
     expect(result.actor).toBe('Ava Staff');
-    expect(result.target).toBe('Winter Event · Sponsorship arrangement');
+    expect(result.target).toBe('Winter Event · Sponsorship agreement');
     expect(result.reason).toBe('Sponsor requested privacy');
     expect(result.status_before).toBe('VISIBLE');
     expect(result.status_after).toBe('HIDDEN');
@@ -80,7 +80,7 @@ describe('sponsorActivityTimeline', () => {
       id: 8, action: 'EVENT_UPDATED', occurred_at: '2026-12-08T10:00:00Z', actor: null,
       changes: { status: { from: 'PRIVATE', to: 'AUTHORISED' } },
       metadata: { operation: 'SPONSOR_ARRANGEMENT_PUBLIC_RECOGNITION_AUTHORIZED' },
-      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship arrangement' },
+      context: { event_name: 'Winter Event', arrangement_label: 'Sponsorship agreement' },
       status_before: 'PRIVATE', status_after: 'AUTHORISED',
     } as SponsorActivityEvent;
     const result = sponsorActivityTimeline(event);
@@ -135,7 +135,7 @@ describe('sponsorActivityTimeline', () => {
       context: { renewed_from: { id: 8, sponsor_name: 'Example Sponsor', start_date: '2026-01-01', end_date: '2026-12-31', effective_status: 'ENDED', agreed_amount: '1250.00' } },
     } as SponsorActivityEvent;
     const result = sponsorActivityTimeline(event);
-    expect(result.title).toBe('Arrangement renewed');
+    expect(result.title).toBe('Agreement renewed');
     expect(result.icon_path).toContain('M3 12a9');
     expect(result.target_url).toBe('/sponsorship-arrangements/8');
     expect(result.changes).toEqual([]);

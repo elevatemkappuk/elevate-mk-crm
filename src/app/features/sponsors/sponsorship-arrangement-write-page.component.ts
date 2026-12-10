@@ -164,7 +164,7 @@ export class SponsorshipArrangementWritePageComponent {
     if (!this.id) return;
     this.service.arrangement(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: item => { this.item.set(item); this.loading.set(false); this.sponsorSearch.set(item.sponsor?.display_name ?? ''); this.eventSearch.set(item.target.type === 'EVENT' ? item.target.name ?? '' : ''); this.seriesSearch.set(item.target.type === 'EVENT_SERIES' ? item.target.name ?? '' : ''); this.form.patchValue({ sponsor_id: item.sponsor_id, scope: item.scope, event_id: item.target.type === 'EVENT' ? String(item.target.id ?? '') : '', event_series_id: item.target.type === 'EVENT_SERIES' ? String(item.target.id ?? '') : '', contribution_type: item.contribution_type, agreement_summary: item.agreement_summary, agreement_date: item.agreement_date ?? '', agreed_amount: item.agreed_amount ?? '', received_amount: item.received_amount ?? '0', payment_due_date: item.payment_due_date ?? '', start_date: item.start_date ?? '', end_date: item.end_date ?? '', open_ended: !item.end_date }); this.toggleOpenEnded(!item.end_date); this.form.markAsPristine(); this.loadSponsors(''); if (item.scope === 'EVENT') this.loadEvents(''); if (item.scope === 'EVENT_SERIES') this.loadSeries(''); },
-      error: () => { this.loading.set(false); this.error.set('The arrangement could not be loaded.'); },
+      error: () => { this.loading.set(false); this.error.set('The agreement could not be loaded.'); },
     });
   }
 
@@ -177,14 +177,14 @@ export class SponsorshipArrangementWritePageComponent {
     const payload = this.payload(); this.saving.set(true); this.error.set(null);
     const request = this.editing && this.id !== null ? this.service.updateArrangement(this.id, { ...payload, expected_revision: this.item()?.revision }) : this.service.createArrangement(payload);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: item => { this.saving.set(false); this.toast.success(this.editing ? 'Arrangement updated' : 'Arrangement created'); void this.router.navigate(['/sponsorship-arrangements', item.id], { queryParams: this.returnQueryParams() }); },
+      next: item => { this.saving.set(false); this.toast.success(this.editing ? 'Agreement updated' : 'Agreement created'); void this.router.navigate(['/sponsorship-arrangements', item.id], { queryParams: this.returnQueryParams() }); },
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
         const parsed = parseApiValidationError(error);
         const unmapped = applyApiValidationErrors(this.form, parsed);
-        const message = parsed.summary ?? (Object.keys(parsed.fields).length ? 'Please correct the highlighted fields.' : 'The arrangement could not be saved. Try again.');
+        const message = parsed.summary ?? (Object.keys(parsed.fields).length ? 'Please correct the highlighted fields.' : 'The agreement could not be saved. Try again.');
         this.error.set(unmapped.length ? `${message} ${unmapped.join(' ')}` : message);
-        this.toast.error('Arrangement not saved', message);
+        this.toast.error('Agreement not saved', message);
       },
     });
   }

@@ -26,10 +26,10 @@ const LABELS: Record<string, string> = {
   EVENT_ARCHIVED: 'Sponsor archived', EVENT_RESTORED: 'Sponsor restored',
   SPONSOR_BRANDING_UPLOADED: 'Logo uploaded', SPONSOR_BRANDING_REPLACED: 'Logo replaced',
   SPONSOR_BRANDING_METADATA_UPDATED: 'Logo details updated', SPONSOR_BRANDING_REMOVED: 'Logo removed',
-  SPONSOR_ARRANGEMENT_CREATED: 'Arrangement created', SPONSOR_ARRANGEMENT_DRAFT_UPDATED: 'Draft arrangement updated',
-  SPONSOR_ARRANGEMENT_CONFIRMED: 'Arrangement confirmed', SPONSOR_ARRANGEMENT_AMENDED: 'Arrangement amended',
-  SPONSOR_ARRANGEMENT_TERMINATED: 'Arrangement terminated', SPONSOR_ARRANGEMENT_CANCELLED: 'Arrangement cancelled',
-  SPONSOR_ARRANGEMENT_RENEWED: 'Arrangement renewed',
+  SPONSOR_ARRANGEMENT_CREATED: 'Agreement created', SPONSOR_ARRANGEMENT_DRAFT_UPDATED: 'Draft agreement updated',
+  SPONSOR_ARRANGEMENT_CONFIRMED: 'Agreement confirmed', SPONSOR_ARRANGEMENT_AMENDED: 'Agreement amended',
+  SPONSOR_ARRANGEMENT_TERMINATED: 'Agreement terminated', SPONSOR_ARRANGEMENT_CANCELLED: 'Agreement cancelled',
+  SPONSOR_ARRANGEMENT_RENEWED: 'Agreement renewed',
   SPONSOR_ARRANGEMENT_PUBLIC_RECOGNITION_AUTHORIZED: 'Public recognition authorised',
   SPONSOR_ARRANGEMENT_PUBLIC_RECOGNITION_WITHDRAWN: 'Public recognition withdrawn',
   SPONSOR_ARRANGEMENT_CONTRIBUTION_CREATED: 'Non-financial contribution added',
@@ -108,7 +108,7 @@ function targetContextLabel(entry: SponsorActivityEvent): string {
 function targetLabel(entry: SponsorActivityEvent): string | null {
   const context = entry.context;
   if (!context) return null;
-  if (context.renewed_from) return `Arrangement #${context.renewed_from.id}`;
+  if (context.renewed_from) return `Agreement #${context.renewed_from.id}`;
   if (context.event_name && context.arrangement_label) return `${context.event_name} · ${context.arrangement_label}`;
   return context.event_name || context.arrangement_label || null;
 }

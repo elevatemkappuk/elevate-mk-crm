@@ -114,9 +114,9 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     });
     component.openAction('terminate');
 
-    expect(component.actionMessage()).toContain('This will end the sponsorship arrangement early.');
+    expect(component.actionMessage()).toContain('This will end the sponsorship agreement early.');
     expect(component.actionReasonLabel()).toBe('Reason for termination');
-    expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship arrangement is being terminated.');
+    expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship agreement is being terminated.');
     expect(component.terminationCompactContext()).toEqual(expect.objectContaining({
       primary: 'Example Sponsor',
       secondary: '9 Dec 2026 – 31 Dec 2026',
@@ -143,11 +143,11 @@ describe('SponsorshipArrangementDetailPageComponent public recognition', () => {
     });
     component.openAction('cancel');
 
-    expect(component.actionMessage()).toContain('This will cancel the sponsorship arrangement.');
+    expect(component.actionMessage()).toContain('This will cancel the sponsorship agreement.');
     expect(component.actionMessage()).toContain('does not automatically waive outstanding obligations or refund payments.');
     expect(component.actionReasonLabel()).toBe('Reason for cancellation');
-    expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship arrangement is being cancelled.');
-    expect(component.actionLabel()).toBe('Cancel arrangement');
+    expect(component.actionReasonPlaceholder()).toBe('Explain why this sponsorship agreement is being cancelled.');
+    expect(component.actionLabel()).toBe('Cancel agreement');
     expect(component.lifecycleCompactContext()).toEqual(expect.objectContaining({
       primary: 'Example Sponsor',
       secondary: '9 Dec 2026 â€“ 31 Dec 2026',
