@@ -1,9 +1,73 @@
-.participant-summary { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
-.participant-summary span { display: grid; gap: .2rem; }
-.participant-table-wrap { overflow-x: auto; margin-top: 1rem; }
-.crm-table small { display: block; color: var(--crm-muted-text, #667085); }
-.registration-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
-.crm-checkbox { display: flex; gap: .5rem; align-items: center; margin-top: 1rem; }
-.person-results { display: grid; gap: .25rem; margin: .5rem 0 1rem; }
-.person-result { text-align: left; border: 1px solid var(--crm-border, #d0d5dd); background: white; padding: .6rem; border-radius: .35rem; }
+.participants-workspace { display: grid; gap: 1rem; padding-top: 1.25rem; }
+.workspace-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.workspace-header h2 { margin: 0; font-size: var(--crm-font-title, 1.35rem); }
+.workspace-header p { margin: .35rem 0 0; color: var(--crm-text-secondary, #667085); }
+.workspace-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.workspace-header__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.participant-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.participant-summary div { display: grid; gap: .2rem; padding: .8rem 1rem; border: 1px solid var(--crm-border, #d0d5dd); border-radius: .5rem; background: var(--crm-surface, #fff); }
+.participant-summary strong { font-size: 1.25rem; }
+.participant-summary span, .crm-table small { display: block; color: var(--crm-text-secondary, #667085); font-size: .85rem; }
+.summary-context { margin: -.35rem 0 0; color: var(--crm-text-secondary, #667085); font-size: .9rem; }
+.participant-toolbar { display: flex; align-items: center; max-width: 32rem; }
+.participant-toolbar .search-field { width: 100%; }
+.participant-toolbar .search-field { position: relative; min-width: 0; }
+.participant-toolbar .search-field .crm-control { padding-left: 2.75rem; padding-right: 2.75rem; }
+.participant-toolbar .search-field__icon { position: absolute; top: 50%; left: var(--crm-space-3); width: 1.1rem; height: 1.1rem; transform: translateY(-50%); fill: none; stroke: var(--crm-text-muted); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; pointer-events: none; }
+.participant-toolbar .search-field__clear { position: absolute; top: 50%; right: var(--crm-space-2); transform: translateY(-50%); }
+.participant-table-wrap { overflow-x: auto; }
+.ticket-reference { display: grid; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.ticket-reference:disabled { cursor: default; }
+.actions-menu { position: relative; }
+.actions-menu summary { list-style: none; cursor: pointer; }
+.actions-menu summary::-webkit-details-marker { display: none; }
+.actions-menu__panel { position: absolute; z-index: 2; right: 0; min-width: 12rem; display: grid; gap: .2rem; padding: .4rem; border: 1px solid var(--crm-border, #d0d5dd); border-radius: .4rem; background: var(--crm-surface, #fff); box-shadow: var(--crm-shadow-dialog, 0 8px 24px #0002); }
+.actions-menu__panel button { border: 0; padding: .55rem .65rem; background: transparent; color: inherit; text-align: left; cursor: pointer; border-radius: .25rem; }
+.actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-muted, #f2f4f7); }
+.actions-menu__note { padding: .45rem .65rem; color: var(--crm-text-secondary, #667085); font-size: .8rem; }
+.workspace-header__actions svg { width: 1rem; height: 1rem; margin-right: .35rem; vertical-align: -.15rem; }
+.crm-pagination { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
+.crm-pagination span { margin-right: auto; color: var(--crm-text-secondary, #667085); }
+.drawer-form-content { display: grid; gap: 1rem; padding-bottom: 1.5rem; }
+.helper-copy, .help-copy { color: var(--crm-text-secondary, #667085); }
+.registration-settings-content { min-height: 100%; }
+.settings-section { display: grid; gap: .75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--crm-border, #d0d5dd); }
+.settings-section h3 { margin: 0; font-size: 1rem; }
+.settings-section .crm-help { margin: 0; }
+.settings-choice-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.settings-narrow-field { max-width: 18rem; }
+.settings-date-time-grid { display: grid; gap: 1rem; }
+.settings-date-time { display: grid; grid-template-columns: minmax(0, 3fr) minmax(8rem, 2fr); gap: .75rem; align-items: end; }
+.settings-date-time > .crm-label, .settings-date-time app-crm-date-picker { min-width: 0; }
+.registration-window-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.registration-window-group { display: grid; gap: .65rem; min-width: 0; }
+.registration-window-group h4 { margin: 0; font-size: .95rem; }
+.registration-window-group .crm-help { margin: 0; }
+.settings-timezone { margin: 0; color: var(--crm-text-secondary, #667085); font-size: .9rem; }
+.crm-checkbox { display: flex; gap: .5rem; align-items: center; }
+.eligibility-options { display: grid; gap: .75rem; }
+.eligibility-option { align-items: flex-start; }
+.eligibility-option > span, .crm-switch__copy { display: grid; gap: .2rem; }
+.eligibility-option small, .crm-switch small, .override-action-row small { color: var(--crm-text-secondary, #667085); }
+.settings-note { padding: .7rem .8rem; border-left: 3px solid var(--crm-info, #26718b); background: var(--crm-info-surface, #edf8fb); color: var(--crm-text-secondary, #667085); font-size: .875rem; }
+.crm-switch { display: inline-flex; align-items: center; gap: .7rem; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.crm-switch:disabled { cursor: not-allowed; opacity: .65; }
+.crm-switch__track { position: relative; flex: none; width: 2.75rem; height: 1.5rem; border-radius: 999px; background: var(--crm-border, #d0d5dd); transition: background .15s ease; }
+.crm-switch__thumb { position: absolute; top: .2rem; left: .2rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--crm-surface, #fff); box-shadow: 0 1px 3px #0003; transition: transform .15s ease; }
+.crm-switch[aria-checked='true'] .crm-switch__track { background: var(--crm-teal, #176b83); }
+.crm-switch[aria-checked='true'] .crm-switch__thumb { transform: translateX(1.25rem); }
+.crm-switch:focus-visible { outline: 2px solid var(--crm-focus, #176b83); outline-offset: 3px; border-radius: .25rem; }
+.person-results { display: grid; gap: .25rem; }
+.person-result { text-align: left; border: 1px solid var(--crm-border, #d0d5dd); background: var(--crm-surface, #fff); padding: .6rem; border-radius: .35rem; }
 .selected-person { font-weight: 600; }
+.advanced-overrides { display: grid; gap: .75rem; }
+.advanced-overrides summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; cursor: pointer; font-weight: 600; list-style: none; }
+.advanced-overrides summary::-webkit-details-marker { display: none; }
+.advanced-overrides summary svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; transition: transform .15s ease; }
+.advanced-overrides[open] summary svg { transform: rotate(180deg); }
+.advanced-overrides p { margin: 0; }
+.override-actions { display: grid; gap: .5rem; }
+.override-action-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-top: 1px solid var(--crm-border, #d0d5dd); }
+.override-action-row > span { display: grid; gap: .2rem; }
+@media (max-width: 48rem) { .workspace-header { display: grid; } .workspace-header__actions { width: 100%; } .workspace-header__actions .crm-button { flex: 1; } .participant-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 36rem) { .participant-summary { grid-template-columns: 1fr; } .settings-choice-row, .registration-window-groups, .settings-date-time { grid-template-columns: 1fr; } }

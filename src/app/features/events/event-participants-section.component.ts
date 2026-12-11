@@ -1,27 +1,33 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EventParticipantsResponse, EventParticipationRecord, EventRegistrationConfig } from '../../core/events/events.types';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { parseApiValidationError } from '../../core/http/api-validation';
+import { EventParticipantsResponse, EventParticipationRecord, EventRecord, EventRegistrationConfig } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { PersonDirectoryItem } from '../../core/people/people.types';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
-import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
-import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
+import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ActivatedRoute } from '@angular/router';
 import { RouterLink } from '@angular/router';
 import { TicketHistoryComponent } from '../../shared/ui/ticket-history.component';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
+import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
+import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
+import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, RouterLink, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
 export class EventParticipantsSectionComponent {
   readonly eventId = input<number | null>(null);
+  readonly event = input<EventRecord | null>(null);
   private readonly route = inject(ActivatedRoute);
   readonly resolvedEventId = computed(() => this.eventId() ?? Number(this.route.snapshot.paramMap.get('id')));
   readonly active = signal(this.route.snapshot.queryParamMap.get('tab') === 'participants');
@@ -34,6 +40,7 @@ export class EventParticipantsSectionComponent {
   readonly error = signal<string | null>(null);
   readonly response = signal<EventParticipantsResponse | null>(null);
   readonly query = signal('');
+  readonly page = signal(1);
   readonly busyId = signal<number | null>(null);
   readonly config = signal<EventRegistrationConfig | null>(null);
   readonly configLoading = signal(true);
@@ -47,17 +54,45 @@ export class EventParticipantsSectionComponent {
   readonly addBusy = signal(false);
   readonly overrideSaving = signal(false);
   readonly overrideError = signal<string | null>(null);
+  readonly addDrawerOpen = signal(false);
+  readonly settingsDrawerOpen = signal(false);
+  readonly ticketHistoryItem = signal<EventParticipationRecord | null>(null);
+  readonly openingDate = new FormControl('', { nonNullable: true });
+  readonly closingDate = new FormControl('', { nonNullable: true });
+  readonly cancellationDate = new FormControl('', { nonNullable: true });
+  readonly openingTimeControl = new FormControl('', { nonNullable: true });
+  readonly closingTimeControl = new FormControl('', { nonNullable: true });
+  readonly cancellationTimeControl = new FormControl('', { nonNullable: true });
+  readonly capacityControl = new FormControl<number | null>(null);
+  readonly openingTime = signal('');
+  readonly closingTime = signal('');
+  readonly cancellationTime = signal('');
+  readonly capacityMode = signal<'UNLIMITED' | 'LIMITED'>('UNLIMITED');
+  readonly capacityValue = signal<number | null>(null);
+  readonly eligibilityDraft = signal<Record<string, boolean>>({});
+  readonly pausedDraft = signal(false);
+  readonly settingsDraftDirty = signal(false);
+  readonly settingsDraftError = signal<string | null>(null);
+  readonly advancedOverridesOpen = signal(false);
+  private settingsDraftInitialising = false;
 
-  constructor() { this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => { const active = params.get('tab') === 'participants'; this.active.set(active); const returnedPersonId = Number(params.get('person_id')); if (active && returnedPersonId > 0) { this.people.getPerson(returnedPersonId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: person => this.selectedPerson.set(person as unknown as PersonDirectoryItem) }); } if (active && !this.response()) { this.load(); this.loadConfig(); } }); if (this.active()) { this.load(); this.loadConfig(); } }
+  constructor() {
+    this.openingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.openingDate); this.markSettingsDraftDirty(); });
+    this.closingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.closingDate); this.markSettingsDraftDirty(); });
+    this.cancellationDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.cancellationDate); this.markSettingsDraftDirty(); });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => { const active = params.get('tab') === 'participants'; this.active.set(active); const returnedPersonId = Number(params.get('person_id')); if (active && returnedPersonId > 0) { this.people.getPerson(returnedPersonId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: person => this.selectedPerson.set(person as unknown as PersonDirectoryItem) }); } if (active && !this.response()) { this.load(); this.loadConfig(); } });
+    if (this.active()) { this.load(); this.loadConfig(); }
+  }
   loadConfig(): void {
     this.configLoading.set(true);
     this.service.getRegistration(this.resolvedEventId()).subscribe({ next: value => { this.config.set(value.config); this.configLoading.set(false); }, error: () => { this.configError.set('Registration settings could not be loaded.'); this.configLoading.set(false); } });
   }
-  saveConfig(values: Partial<EventRegistrationConfig>): void {
+  saveConfig(values: Partial<EventRegistrationConfig>, closeDrawerOnSuccess = false): void {
     const current = this.config();
     this.configSaving.set(true); this.configError.set(null);
-    this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { this.config.set(value.config); this.configSaving.set(false); this.toast.success('Registration settings saved'); }, error: error => { this.configError.set(error?.error?.detail || 'Registration settings could not be saved. Refresh and retry.'); this.configSaving.set(false); } });
+    this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { this.config.set(value.config); this.configSaving.set(false); this.settingsDraftDirty.set(false); this.settingsDraftError.set(null); this.loadSettingsDraft(value.config); this.toast.success(closeDrawerOnSuccess ? 'Registration settings updated successfully.' : 'Registration settings saved'); if (closeDrawerOnSuccess) { this.settingsDrawerOpen.set(false); this.load(); this.loadConfig(); } }, error: error => { const parsed = parseApiValidationError(error); this.configError.set(null); this.settingsDraftError.set(parsed.summary ?? parsed.message); this.applySettingsApiErrors(parsed.fields); this.configSaving.set(false); } });
   }
+  initializeNativeRegistration(): void { if (this.canInitializeNativeRegistration()) this.saveConfig({}); }
   overrideRestriction(field: 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused', value: string | boolean | null): void {
     if (!this.canOverride() || this.overrideSaving()) return;
     const nextValue = field === 'is_paused' ? value : window.prompt(`New value for ${field.replaceAll('_', ' ')} (ISO date/time, or blank to clear):`, typeof value === 'string' ? value : '') ?? null;
@@ -65,28 +100,170 @@ export class EventParticipantsSectionComponent {
     const justification = window.prompt('Confirm the registration restriction override and enter a bounded justification:')?.trim();
     if (!justification || justification.length > 4000 || !window.confirm(`Override ${field.replaceAll('_', ' ')} for this Event?`)) return;
     this.overrideSaving.set(true); this.overrideError.set(null);
-    this.service.overrideRegistration(this.resolvedEventId(), { [field]: nextValue, expected_revision: this.config()?.revision, justification }).subscribe({ next: response => { this.config.set(response.config); this.overrideSaving.set(false); this.toast.success('Registration restriction override saved'); }, error: error => { this.overrideError.set(error?.error?.detail || 'The restriction override could not be saved. Refresh and retry.'); this.overrideSaving.set(false); } });
+    this.service.overrideRegistration(this.resolvedEventId(), { [field]: nextValue, expected_revision: this.config()?.revision, justification }).subscribe({ next: response => { this.config.set(response.config); this.loadSettingsDraft(response.config); this.overrideSaving.set(false); this.toast.success('Registration restriction override saved'); }, error: error => { this.overrideError.set(error?.error?.detail || 'The restriction override could not be saved. Refresh and retry.'); this.overrideSaving.set(false); } });
   }
   searchPeople(value: string): void { this.personQuery.set(value); if (value.trim().length < 2) { this.personResults.set([]); return; } this.people.searchPeople(value).subscribe({ next: response => this.personResults.set(response.results), error: () => this.personResults.set([]) }); }
+  openAddDrawer(): void { this.addError.set(null); this.addDrawerOpen.set(true); }
+  closeAddDrawer(): void { if (!this.addBusy()) this.addDrawerOpen.set(false); }
+  openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
+  closeSettingsDrawer(): void { if (!this.configSaving() && !this.overrideSaving() && !this.settingsDraftDirty()) this.settingsDrawerOpen.set(false); }
+  setSettingTime(field: 'opening' | 'closing' | 'cancellation', value: string): void { this[field + 'Time' as 'openingTime' | 'closingTime' | 'cancellationTime'].set(value); const control = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl; control.setValue(value, { emitEvent: false }); this.clearSettingsFieldError(control); this.markSettingsDraftDirty(); }
+  setCapacityMode(value: 'UNLIMITED' | 'LIMITED'): void { this.capacityMode.set(value); this.markSettingsDraftDirty(); }
+  setCapacityValue(value: string): void { const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.clearSettingsFieldError(this.capacityControl); this.markSettingsDraftDirty(); }
+  setEligibility(key: string, value: boolean): void { this.eligibilityDraft.update(policy => ({ ...policy, [key]: value })); this.markSettingsDraftDirty(); }
+  setPaused(value: boolean): void { this.pausedDraft.set(value); this.markSettingsDraftDirty(); }
+  saveSettings(): void {
+    if (!this.config() || this.configSaving() || !this.access.hasCapability('EVENTS_EDIT')) return;
+    const opening = this.combineSettingDateTime(this.openingDate.value, this.openingTime());
+    const closing = this.combineSettingDateTime(this.closingDate.value, this.closingTime());
+    const cancellation = this.combineSettingDateTime(this.cancellationDate.value, this.cancellationTime());
+    const validation = this.validateSettingsDraft(opening, closing, cancellation);
+    if (validation) { this.settingsDraftError.set(validation); return; }
+    this.saveConfig({ capacity: this.capacityMode() === 'LIMITED' ? this.capacityValue() : null, registration_open_at: opening, registration_close_at: closing, cancellation_deadline: cancellation, is_paused: this.pausedDraft(), eligibility_policy: this.eligibilityDraft() }, true);
+  }
+  validateSettingsDraft(opening: string | null, closing: string | null, cancellation: string | null): string | null {
+    this.clearSettingsValidationErrors();
+    const combinations: Array<[string, string, string]> = [['opening', this.openingDate.value, this.openingTime()], ['closing', this.closingDate.value, this.closingTime()], ['cancellation', this.cancellationDate.value, this.cancellationTime()]];
+    const incomplete = combinations.find(([, date, time]) => (!!date && !time) || (!date && !!time));
+    if (incomplete) { const controls = incomplete[0] === 'opening' ? [this.openingDate, this.openingTimeControl] : incomplete[0] === 'closing' ? [this.closingDate, this.closingTimeControl] : [this.cancellationDate, this.cancellationTimeControl]; const message = `Choose both a date and time for the ${incomplete[0]} setting, or clear both fields.`; controls.forEach(control => this.setSettingsFieldError(control, message)); return message; }
+    if (this.capacityMode() === 'LIMITED' && (!Number.isInteger(this.capacityValue()) || (this.capacityValue() ?? 0) < 1)) { const message = 'Enter a capacity of at least 1, or choose Unlimited.'; this.setSettingsFieldError(this.capacityControl, message); return message; }
+    if (opening && closing && new Date(closing).getTime() < new Date(opening).getTime()) { const message = 'The closing date and time must be after the opening date and time.'; this.setSettingsFieldError(this.openingDate, message); this.setSettingsFieldError(this.closingDate, message); return message; }
+    return null;
+  }
+  private clearSettingsValidationErrors(): void { [this.openingDate, this.closingDate, this.cancellationDate, this.openingTimeControl, this.closingTimeControl, this.cancellationTimeControl, this.capacityControl].forEach(control => this.clearSettingsFieldError(control)); }
+  private setSettingsFieldError(control: FormControl, message: string): void { control.setErrors({ settings: message }); control.markAsTouched(); }
+  private clearSettingsFieldError(control: FormControl): void { if (control.errors?.['settings'] || control.errors?.['api']) control.setErrors(null); }
+  private applySettingsApiErrors(fields: Record<string, string>): void {
+    const mappings: Record<string, FormControl[]> = {
+      registration_open_at: [this.openingDate, this.openingTimeControl],
+      registration_close_at: [this.closingDate, this.closingTimeControl],
+      cancellation_deadline: [this.cancellationDate, this.cancellationTimeControl],
+      capacity: [this.capacityControl],
+    };
+    Object.entries(fields).forEach(([field, message]) => (mappings[field] ?? []).forEach(control => this.setSettingsFieldError(control, message)));
+  }
+  private markSettingsDraftDirty(): void { if (!this.settingsDraftInitialising) this.settingsDraftDirty.set(true); }
+  private loadSettingsDraft(settings: EventRegistrationConfig): void {
+    this.settingsDraftInitialising = true;
+    this.openingDate.setValue(this.settingDatePart(settings.registration_open_at), { emitEvent: false });
+    this.closingDate.setValue(this.settingDatePart(settings.registration_close_at), { emitEvent: false });
+    this.cancellationDate.setValue(this.settingDatePart(settings.cancellation_deadline), { emitEvent: false });
+    this.openingTime.set(this.settingTimePart(settings.registration_open_at));
+    this.closingTime.set(this.settingTimePart(settings.registration_close_at));
+    this.cancellationTime.set(this.settingTimePart(settings.cancellation_deadline));
+    this.openingTimeControl.setValue(this.openingTime(), { emitEvent: false });
+    this.closingTimeControl.setValue(this.closingTime(), { emitEvent: false });
+    this.cancellationTimeControl.setValue(this.cancellationTime(), { emitEvent: false });
+    this.capacityMode.set(settings.capacity === null ? 'UNLIMITED' : 'LIMITED');
+    this.capacityValue.set(settings.capacity);
+    this.capacityControl.setValue(settings.capacity, { emitEvent: false });
+    this.eligibilityDraft.set({ ...settings.eligibility_policy });
+    this.pausedDraft.set(settings.is_paused);
+    if (this.access.hasCapability('EVENTS_EDIT')) { this.openingDate.enable({ emitEvent: false }); this.closingDate.enable({ emitEvent: false }); this.cancellationDate.enable({ emitEvent: false }); }
+    else { this.openingDate.disable({ emitEvent: false }); this.closingDate.disable({ emitEvent: false }); this.cancellationDate.disable({ emitEvent: false }); }
+    this.settingsDraftDirty.set(false);
+    this.settingsDraftInitialising = false;
+  }
+  private settingDatePart(value: string | null): string { return this.settingParts(value).date; }
+  private settingTimePart(value: string | null): string { return this.settingParts(value).time; }
+  private settingParts(value: string | null): { date: string; time: string } {
+    if (!value) return { date: '', time: '' };
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: this.event()?.timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value));
+      const get = (type: string) => parts.find(part => part.type === type)?.value || '';
+      return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
+    } catch { return { date: '', time: '' }; }
+  }
+  private combineSettingDateTime(date: string, time: string): string | null {
+    if (!date && !time) return null;
+    if (!date || !time) return null;
+    const [year, month, day] = date.split('-').map(Number);
+    const [hour, minute] = time.split(':').map(Number);
+    let candidate = new Date(Date.UTC(year, month - 1, day, hour, minute));
+    const timeZone = this.event()?.timezone || 'UTC';
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const parts = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(candidate);
+        const get = (type: string) => Number(parts.find(part => part.type === type)?.value || 0);
+        const represented = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+        candidate = new Date(candidate.getTime() + Date.UTC(year, month - 1, day, hour, minute) - represented);
+      }
+      return candidate.toISOString();
+    } catch { return null; }
+  }
   addParticipant(): void {
     const person = this.selectedPerson(); const justification = this.addJustification().trim();
     if (!person || !justification || this.addBusy()) return;
     this.addBusy.set(true); this.addError.set(null);
-    this.service.addStaffParticipant(this.resolvedEventId(), { person_id: person.id, justification }).subscribe({ next: () => { this.toast.success('Participant registered'); this.addBusy.set(false); this.selectedPerson.set(null); this.personQuery.set(''); this.addJustification.set(''); this.load(); }, error: error => { this.addError.set(error?.error?.detail || error?.error?.registration || 'Participant could not be registered.'); this.addBusy.set(false); } });
+    this.service.addStaffParticipant(this.resolvedEventId(), { person_id: person.id, justification }).subscribe({ next: () => { this.toast.success('Participant registered'); this.addBusy.set(false); this.selectedPerson.set(null); this.personQuery.set(''); this.addJustification.set(''); this.addDrawerOpen.set(false); this.load(); }, error: error => { this.addError.set(error?.error?.detail || error?.error?.registration || 'Participant could not be registered.'); this.addBusy.set(false); } });
   }
   rejoin(item: EventParticipationRecord): void { const justification = window.prompt('Justification for rejoining this participant:')?.trim(); if (!justification || this.addBusy()) return; this.addBusy.set(true); this.service.addStaffParticipant(this.resolvedEventId(), { person_id: item.person.id, justification }).subscribe({ next: () => { this.toast.success('Participant rejoined'); this.addBusy.set(false); this.load(); }, error: error => { this.addError.set(error?.error?.detail || 'Participant could not rejoin.'); this.addBusy.set(false); } }); }
   justifiedAction(item: EventParticipationRecord, action: string): void { const justification = window.prompt('Justification:')?.trim(); if (justification) { this.busyId.set(item.id); this.service.participationAction(item.id, action, { justification }).subscribe({ next: () => { this.toast.success('Participation updated'); this.busyId.set(null); this.load(); }, error: () => { this.toast.error('The action could not be completed.'); this.busyId.set(null); } }); } }
   resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }
   load(): void {
     this.loading.set(true); this.error.set(null);
-    this.service.participants(this.resolvedEventId(), { q: this.query() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.participants(this.resolvedEventId(), { q: this.query(), page: this.page(), page_size: 25 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => { this.response.set(value); this.loading.set(false); },
       error: () => { this.error.set('Participants could not be loaded.'); this.loading.set(false); },
     });
   }
-  search(value: string): void { this.query.set(value); this.load(); }
+  search(value: string): void { this.query.set(value); this.page.set(1); this.load(); }
+  previousPage(): void { if (this.page() > 1) { this.page.update(value => value - 1); this.load(); } }
+  nextPage(): void { const data = this.response(); if (data?.next) { this.page.update(value => value + 1); this.load(); } }
   canManage(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_MANAGE'); }
   canOverride(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_OVERRIDE'); }
+  nativeRegistrationConfigured(): boolean { return this.config()?.registration_method === 'NATIVE'; }
+  nativeRegistrationUnavailableReason(): string {
+    if (this.configLoading()) return 'Registration availability is still loading.';
+    const settings = this.config();
+    const current = this.event();
+    if (!current) return 'Event lifecycle is still loading.';
+    if (current.is_archived) return 'Native registration is unavailable because this Event is archived.';
+    if (current.status !== 'SCHEDULED') return 'Native registration is unavailable because this Event is no longer scheduled.';
+    if (new Date(current.start_at).getTime() <= Date.now()) return 'Native registration is unavailable because this Event has already started.';
+    if (!settings) return 'Native registration has not been initialized for this Event.';
+    if (settings.registration_method !== 'NATIVE') return 'Native registration is unavailable for this Event.';
+    if (settings.is_paused) return 'Native registration is currently paused.';
+    if (!settings.registration_open_at || new Date(settings.registration_open_at).getTime() > Date.now()) return 'Native registration has not opened.';
+    if (settings.registration_close_at && new Date(settings.registration_close_at).getTime() <= Date.now()) return 'Native registration has closed.';
+    return '';
+  }
+  nativeRegistrationAvailable(): boolean { return !this.configLoading() && this.nativeRegistrationUnavailableReason() === ''; }
+  registrationStatusLabel(): string {
+    if (this.configLoading()) return 'Checking';
+    const reason = this.nativeRegistrationUnavailableReason();
+    if (reason) {
+      if (reason.includes('not opened')) return 'Not open';
+      if (reason.includes('closed')) return 'Closed';
+      if (reason.includes('paused')) return 'Paused';
+      if (reason.includes('initialized')) return 'Not initialized';
+      return 'Unavailable';
+    }
+    if (this.nativeRegistrationAvailable()) {
+      const summary = this.response()?.summary;
+      if (this.nativeRegistrationConfigured() && summary?.capacity !== null && summary?.remaining_capacity === 0) return 'Fully booked';
+      return 'Open';
+    }
+    return 'Unavailable';
+  }
+  registrationStatusTone(): StatusBadgeTone {
+    const label = this.registrationStatusLabel();
+    if (label === 'Open') return 'success';
+    if (label === 'Paused' || label === 'Fully booked') return 'warning';
+    return 'neutral';
+  }
+  registrationStatusHelp(): string {
+    if (this.registrationStatusLabel() === 'Fully booked') return 'Registration is full. No remaining places are available.';
+    return this.nativeRegistrationUnavailableReason() || 'Native registration is open for new participants.';
+  }
+  registrationStatusHelpId(): string { return `event-${this.resolvedEventId()}-registration-status-help`; }
+  canInitializeNativeRegistration(): boolean {
+    const current = this.event();
+    return this.access.hasCapability('EVENTS_EDIT') && !this.configLoading() && !this.config()
+      && !!current && !current.is_archived && current.status === 'SCHEDULED' && new Date(current.start_at).getTime() > Date.now();
+  }
+  canAddParticipant(): boolean { return this.canManage() && this.nativeRegistrationAvailable(); }
+  remainingPlaces(summary: EventParticipantsResponse['summary']): number | string { return summary.capacity === null ? (this.nativeRegistrationConfigured() ? 'Unlimited' : 'Unavailable') : (summary.remaining_capacity ?? 0); }
   cancel(item: EventParticipationRecord): void {
     if (!this.canOverride() || this.busyId() !== null) return;
     const justification = window.prompt('Justification for cancelling this participation:')?.trim();
@@ -94,5 +271,8 @@ export class EventParticipantsSectionComponent {
     this.busyId.set(item.id);
     this.service.participationAction(item.id, 'cancel', { justification }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.toast.success('Participation cancelled'); this.busyId.set(null); this.load(); }, error: () => { this.toast.error('Participation could not be cancelled.'); this.busyId.set(null); } });
   }
-  lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Legacy'; }
+  lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
+  canCancel(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle !== 'CANCELLED'; }
+  canRejoin(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
 }

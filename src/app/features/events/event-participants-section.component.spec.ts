@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
 
 describe('EventParticipantsSectionComponent', () => {
@@ -17,5 +18,91 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('ciphertext');
     expect(fixture.nativeElement.textContent).not.toContain('credential');
+  });
+
+  it('does not expose native lifecycle actions for historical participation', () => {
+    const item = { id: 1, event_id: 7, person: { id: 4, first_name: 'Historic', last_name: 'Person', primary_email: null }, status: 'REGISTERED', registration_lifecycle: null, registration_method: null, registration_version: 0, reconfirmation_version: 0, reconfirmation_deadline: null, registered_at: null, ticket: null };
+    expect(fixture.componentInstance.isNativeParticipation(item)).toBe(false);
+    expect(fixture.componentInstance.lifecycleLabel(null)).toBe('Historical');
+  });
+
+  it('does not present unavailable native registration as unlimited capacity', () => {
+    fixture.componentInstance.config.set(null);
+    expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('Unavailable');
+  });
+
+  it('explains historical Event registration availability without technical language', () => {
+    fixture.componentRef.setInput('event', { id: 7, public_id: 'evt-7', name: 'Past Event', short_description: '', description_html: '', start_at: '2020-01-01T10:00:00Z', end_at: null, timezone: 'UTC', format: 'ONLINE', visibility: 'PUBLIC', status: 'COMPLETED', publication_status: 'PUBLISHED', is_archived: false, venue: null, tag_names: [] });
+    fixture.componentInstance.config.set(null);
+    fixture.componentInstance.configLoading.set(false);
+    expect(fixture.componentInstance.nativeRegistrationUnavailableReason()).toContain('no longer scheduled');
+    expect(fixture.componentInstance.nativeRegistrationUnavailableReason()).not.toContain('backend-authoritative');
+  });
+
+  it('presents registration availability with shared badge tones', () => {
+    fixture.componentRef.setInput('event', { id: 7, public_id: 'evt-7', name: 'Upcoming Event', short_description: '', description_html: '', start_at: '2099-01-01T10:00:00Z', end_at: null, timezone: 'UTC', format: 'ONLINE', visibility: 'PUBLIC', status: 'SCHEDULED', publication_status: 'PUBLISHED', is_archived: false, venue: null, tag_names: [] });
+    fixture.componentInstance.configLoading.set(false);
+    fixture.componentInstance.config.set({ registration_method: 'NATIVE', registration_open_at: '2098-01-01T10:00:00Z', registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 1 } as any);
+    expect(fixture.componentInstance.registrationStatusLabel()).toBe('Not open');
+    expect(fixture.componentInstance.registrationStatusTone()).toBe('neutral');
+    fixture.componentInstance.config.update(value => value ? { ...value, is_paused: true } : value);
+    expect(fixture.componentInstance.registrationStatusLabel()).toBe('Paused');
+    expect(fixture.componentInstance.registrationStatusTone()).toBe('warning');
+  });
+
+  it('rejects incomplete registration date and time pairs before saving', () => {
+    fixture.componentInstance.openingDate.setValue('2099-01-01');
+    fixture.componentInstance.openingTime.set('');
+    expect(fixture.componentInstance.validateSettingsDraft(null, null, null)).toContain('opening');
+    expect(fixture.componentInstance.openingDate.hasError('settings')).toBe(true);
+    expect(fixture.componentInstance.openingDate.touched).toBe(true);
+  });
+
+  it('requires a positive capacity when Limited is selected', () => {
+    fixture.componentInstance.capacityMode.set('LIMITED');
+    fixture.componentInstance.capacityValue.set(null);
+    expect(fixture.componentInstance.validateSettingsDraft(null, null, null)).toContain('capacity');
+  });
+
+  it('keeps registration window defaults explicit in the drawer copy', () => {
+    fixture.componentInstance.active.set(true);
+    fixture.componentInstance.configLoading.set(false);
+    fixture.componentInstance.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 1 });
+    fixture.componentInstance.openSettingsDrawer();
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent || '';
+    expect(text).toContain('Registration window');
+    expect(text).toContain('Registration opens');
+    expect(text).toContain('Registration closes');
+    expect(text).toContain('Cancellation deadline');
+    expect(text).toContain('Registration eligibility');
+    expect(text).toContain('Require an email address');
+    expect(text).toContain('Temporarily stop new registrations without affecting existing participants.');
+    expect(text).not.toContain('Opens — date');
+    expect(text).not.toContain('Cancellation deadline — time');
+  });
+
+  it('uses the draft switch state for pausing registration', () => {
+    fixture.componentInstance.pausedDraft.set(false);
+    fixture.componentInstance.settingsDraftDirty.set(false);
+    fixture.componentInstance.setPaused(true);
+    expect(fixture.componentInstance.pausedDraft()).toBe(true);
+    expect(fixture.componentInstance.settingsDraftDirty()).toBe(true);
+  });
+
+  it('closes and refreshes after the registration update is confirmed', () => {
+    const component = fixture.componentInstance;
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 4 });
+    component.settingsDrawerOpen.set(true);
+    component.settingsDraftDirty.set(true);
+    const service = (component as any).service;
+    spyOn(service, 'updateRegistration').and.returnValue(of({ event_id: 7, config: { registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 5 } }));
+    spyOn(component, 'load');
+    spyOn(component, 'loadConfig');
+    component.saveConfig({}, true);
+    expect(component.settingsDrawerOpen()).toBe(false);
+    expect(component.settingsDraftDirty()).toBe(false);
+    expect(component.load).toHaveBeenCalled();
+    expect(component.loadConfig).toHaveBeenCalled();
   });
 });
