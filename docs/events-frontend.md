@@ -49,6 +49,17 @@ The Events directory integration now follows the People and Staff directory
 patterns: full-width workspace layout, shared filter controls, server-backed
 search/filter/sort/date query parameters, result counts, pagination, shared
 status badges, responsive table overflow and keyboard-visible record links.
+The implemented CRM query contract is `q`, `status`, `publication_status`,
+`format`, `visibility`, `category`/`categories`, `tag`/`tags`, `series`,
+`from_date`, `to_date`, `ordering`, `page`, and `page_size` (25, 50 or 100 in
+the current client; the API maximum is 100). Category and tag selections are
+sent as comma-separated IDs. The API applies OR semantics within each
+taxonomy group and AND semantics between category and tag groups. A filtered
+request returns the standard paginated envelope; an unfiltered request keeps
+the legacy array response.
+
+This is CRM discovery only. It does not expose the Community/Mobile consumer
+routes, consumer search, promotional previews or a Next Event projection.
 
 The Create/Edit Event editor now uses a responsive main/sidebar workspace with
 shared section cards, date/time, location, venue, taxonomy, visibility and
@@ -741,3 +752,31 @@ dedicated withdrawal handles Private and Authorised records; Admin correction
 only changes Authorised or Withdrawn records back to Private. The CRM hides
 actions not present in that projection and keeps reasons, revisions and audit
 feedback in the shared submission lifecycle.
+
+Phase 2.2 adds backend consumer-content governance fields and a positive Speaker
+consumer-visibility approval contract. The current Phase 2.3 CRM worktree also
+contains source for existing-Event governance controls; the API remains
+authoritative for the dedicated `EVENTS_CONSUMER_CONTENT_MANAGE` capability,
+validation, asset ownership, optimistic revision handling and audit behavior.
+
+## Phase 2.3 discovery and governance status
+
+**CRM discovery and governance UI: Implemented / source-inspected in the
+current worktree. Consumer discovery: Source-inspected in the current API
+worktree, but not consumed by CRM.** The Events directory provides the
+server-backed query and pagination
+behavior described above, with capability and access-loss handling in the
+current CRM source. Existing-Event edit forms expose the promotion-enabled
+flag, a separate 500-character promotional summary and an approved cover-media
+ID when `EVENTS_CONSUMER_CONTENT_MANAGE` is present. Speaker detail exposes
+consumer-visibility approval/withdrawal with the capability and archived/
+privacy guards. These controls are subject to API validation, asset ownership,
+optimistic revision handling and audit; the Media workspace remains the owner
+of cover assets.
+
+The CRM has no Next Event homepage projection. Its `start_at` ordering is an
+ordinary directory sort, not the API's request-time Next Event derivation. The
+consumer API now has source-inspected discovery and a Next Event endpoint, but
+Community/Mobile integration remains outside the implemented CRM surface.
+Browser/runtime and automated-test verification of the current worktree changes
+remain unverified.

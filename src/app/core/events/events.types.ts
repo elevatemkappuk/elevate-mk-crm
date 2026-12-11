@@ -67,6 +67,9 @@ export interface EventRecord {
   tag_names: string[];
   created_at?: string;
   updated_at?: string;
+  public_promotion_enabled?: boolean;
+  promotional_summary?: string;
+  promotional_cover_media?: number | null;
   deletion_eligible?: boolean;
   agenda_deletion_consequences?: { agenda_id: number; publication_status: AgendaPublicationStatus; revision: number; item_count: number; will_be_removed: boolean } | null;
 }
@@ -100,6 +103,10 @@ export interface EventWriteRequest {
   online_platform?: string;
   online_join_url?: string;
   online_access_instructions?: string;
+  public_promotion_enabled?: boolean;
+  promotional_summary?: string;
+  promotional_cover_media?: number | null;
+  expected_updated_at?: string;
 }
 
 export interface EventSeries {

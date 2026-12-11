@@ -11,6 +11,7 @@ export class SpeakerService {
   create(payload: SpeakerCreateRequest): Observable<Speaker> { return this.http.post<Speaker>(`${this.base}/`, payload); }
   get(id: number): Observable<Speaker> { return this.http.get<Speaker>(`${this.base}/${id}/`); }
   update(id: number, payload: Partial<SpeakerCreateRequest> & { expected_revision: number }): Observable<Speaker> { return this.http.patch<Speaker>(`${this.base}/${id}/`, payload); }
+  setConsumerVisibility(id: number, enabled: boolean, expected_revision: number): Observable<Speaker> { return this.http.post<Speaker>(`${this.base}/${id}/consumer-visibility/`, { enabled, expected_revision }); }
   lifecycle(id: number, action: 'archive' | 'restore', expected_revision: number): Observable<unknown> { return this.http.post<SpeakerLifecycleResponse>(`${this.base}/${id}/lifecycle/`, { action, expected_revision }); }
   privacy(id: number, action: 'restrict' | 'restore', justification: string, expected_revision: number): Observable<unknown> { return this.http.post<Speaker>(`${this.base}/${id}/privacy/${action}/`, { justification, expected_revision }); }
   assignments(id: number): Observable<SpeakerAssignment[]> { return this.http.get<SpeakerAssignment[]>(`${this.base}/${id}/assignments/`); }
