@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
 
 describe('EventParticipantsSectionComponent', () => {
@@ -84,9 +85,21 @@ describe('EventParticipantsSectionComponent', () => {
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('.crm-error--operation[role="alert"]');
-    expect(alert?.querySelector('h3')?.textContent).toContain('Unable to register participant');
+    expect(alert?.querySelector('h3')?.textContent).toContain('Registration unsuccessful');
     expect(alert?.querySelector('p')?.textContent).toContain('The Event is currently at capacity.');
     expect(alert?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('uses the approved friendly fallback for an unexpected registration failure', () => {
+    const component = fixture.componentInstance;
+    component.config.set({ registration_method: 'NATIVE', eligibility_policy: {}, capacity: null, is_paused: false } as any);
+    component.selectedPerson.set({ id: 13, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any);
+    component.setAddJustification('Staff registration');
+    spyOn((component as any).service, 'addStaffParticipant').and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+    component.addParticipant();
+
+    expect(component.addError()).toBe("We couldn't register this participant. Please try again. If the problem continues, contact support.");
   });
 
   it('rejects incomplete registration date and time pairs before saving', () => {
