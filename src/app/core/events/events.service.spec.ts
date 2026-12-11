@@ -33,6 +33,13 @@ describe('EventsService', () => {
     expect(receivedId).toBe(2);
   });
 
+  it('uses the registration Person projection rather than the privacy target search', () => {
+    service.searchRegistrationPeople(7, 'Helen').subscribe();
+    const request = http.expectOne(`${apiBaseUrl}/events/7/registration/people/?q=Helen&page_size=25`);
+    expect(request.request.method).toBe('GET');
+    request.flush({ count: 1, next: null, previous: null, results: [{ id: 13, record_type: 'COMMUNITY', first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' }] });
+  });
+
   it('posts rescheduling to the dedicated lifecycle endpoint with the staff reason', () => {
     service.reschedule(7, { start_at: '2027-01-10T10:00:00.000Z', end_at: '2027-01-10T12:00:00.000Z', timezone: 'Europe/London', reason: 'Replacement date confirmed' }).subscribe();
     const request = http.expectOne(`${apiBaseUrl}/events/7/reschedule/`);

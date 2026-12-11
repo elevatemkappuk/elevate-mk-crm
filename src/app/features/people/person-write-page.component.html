@@ -6,7 +6,7 @@
       <app-state-message title="Person not found" message="The requested person record is not available in the CRM People domain." tone="error" />
     } @else {
       <section class="page">
-        @if (drawer() && mode() !== 'edit') {
+        @if (drawer() && mode() !== 'edit' && !lockMode()) {
           <fieldset class="person-types" [disabled]="submitting()">
             <legend>Person type</legend>
           <label class="crm-selection-card" [class.selected]="mode() === 'member'"><input type="radio" name="person-type" value="member" [checked]="mode() === 'member'" (change)="changeType('member')" /><span><strong>Member</strong><small>Person + active Membership</small></span></label>

@@ -50,6 +50,45 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.registrationStatusTone()).toBe('warning');
   });
 
+  it('blocks a Contact without email when the Event requires usable contact details', () => {
+    fixture.componentInstance.config.set({ eligibility_policy: { require_usable_email: false }, registration_method: 'NATIVE' } as any);
+    const person = { id: 4, first_name: 'No', last_name: 'Email', primary_email: null, mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '', relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null } as any;
+    expect(fixture.componentInstance.personEligibilityReason(person)).toContain('usable email');
+    expect(fixture.componentInstance.canSelectPerson(person)).toBe(false);
+  });
+
+  it('keeps a newly created Contact selected without registering it automatically', () => {
+    const person = { id: 9, first_name: 'New', last_name: 'Contact', primary_email: 'new@example.test', mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '' } as any;
+    fixture.componentInstance.contactCreated(person);
+    expect(fixture.componentInstance.selectedPerson()?.id).toBe(9);
+    expect(fixture.componentInstance.contactDrawerOpen()).toBe(false);
+  });
+
+  it('does not treat restricted email information as a missing email', () => {
+    const person = { id: 13, first_name: 'Helen', last_name: 'Amoako', primary_email: null, privacy: { contact_restricted: true, demographic_restricted: false }, relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any;
+    expect(fixture.componentInstance.personEmailLabel(person)).toBe('Email details restricted');
+    expect(fixture.componentInstance.personEligibilityReason(person)).toBeNull();
+  });
+
+  it('uses the shared field-error state for an empty registration justification', () => {
+    fixture.componentInstance.selectedPerson.set({ id: 13, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any);
+    fixture.componentInstance.addParticipant();
+    expect(fixture.componentInstance.addJustificationControl.touched).toBe(true);
+    expect(fixture.componentInstance.addJustificationControl.hasError('required')).toBe(true);
+  });
+
+  it('renders operation registration errors as an accessible alert with a clear heading', () => {
+    fixture.componentInstance.active.set(true);
+    fixture.componentInstance.addDrawerOpen.set(true);
+    fixture.componentInstance.addError.set('The Event is currently at capacity.');
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('.crm-error--operation[role="alert"]');
+    expect(alert?.querySelector('h3')?.textContent).toContain('Unable to register participant');
+    expect(alert?.querySelector('p')?.textContent).toContain('The Event is currently at capacity.');
+    expect(alert?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('rejects incomplete registration date and time pairs before saving', () => {
     fixture.componentInstance.openingDate.setValue('2099-01-01');
     fixture.componentInstance.openingTime.set('');

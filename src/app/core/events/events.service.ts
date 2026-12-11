@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { ProtectedMediaService } from '../media/protected-media.service';
+import { PersonDirectoryItem, PaginatedResponse } from '../people/people.types';
 import { AgendaItemRemoval, AgendaItemUpdate, AgendaMutationResponse, AgendaReschedulePreview, AgendaItemWrite, EventActivity, EventAgenda, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventPageSize, EventParticipationRecord, EventParticipantsResponse, EventRecord, EventRegistrationConfig, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PrecreationRecurrencePreview, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +24,7 @@ export class EventsService {
   }
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
   getRegistration(id: number): Observable<{ event_id: number; config: EventRegistrationConfig | null }> { return this.http.get<{ event_id: number; config: EventRegistrationConfig | null }>(`${this.baseUrl}/${id}/registration/`); }
+  searchRegistrationPeople(id: number, query: string): Observable<PaginatedResponse<PersonDirectoryItem>> { return this.http.get<PaginatedResponse<PersonDirectoryItem>>(`${this.baseUrl}/${id}/registration/people/`, { params: this.queryParams({ q: query.trim(), page_size: 25 }) }); }
   updateRegistration(id: number, request: Partial<EventRegistrationConfig> & { expected_revision?: number }): Observable<{ event_id: number; config: EventRegistrationConfig }> { return this.http.patch<{ event_id: number; config: EventRegistrationConfig }>(`${this.baseUrl}/${id}/registration/`, request); }
   overrideRegistration(id: number, request: { expected_revision?: number; registration_open_at?: string | null; registration_close_at?: string | null; cancellation_deadline?: string | null; is_paused?: boolean; justification: string }): Observable<{ event_id: number; config: EventRegistrationConfig }> { return this.http.post<{ event_id: number; config: EventRegistrationConfig }>(`${this.baseUrl}/${id}/registration/override/`, request); }
   participants(id: number, query: { page?: number; page_size?: number; q?: string; lifecycle?: string } = {}): Observable<EventParticipantsResponse> { return this.http.get<EventParticipantsResponse>(`${this.baseUrl}/${id}/participants/`, { params: this.queryParams(query) }); }

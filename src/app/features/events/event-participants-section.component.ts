@@ -1,18 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { EventParticipantsResponse, EventParticipationRecord, EventRecord, EventRegistrationConfig } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
-import { PersonDirectoryItem } from '../../core/people/people.types';
+import { PersonDirectoryItem, PersonListItem } from '../../core/people/people.types';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ActivatedRoute } from '@angular/router';
-import { RouterLink } from '@angular/router';
+import { AddPersonDrawerComponent } from '../people/add-person-drawer.component';
 import { TicketHistoryComponent } from '../../shared/ui/ticket-history.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
@@ -21,7 +21,7 @@ import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent],
+  imports: [CommonModule, ReactiveFormsModule, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
@@ -50,11 +50,14 @@ export class EventParticipantsSectionComponent {
   readonly personResults = signal<PersonDirectoryItem[]>([]);
   readonly selectedPerson = signal<PersonDirectoryItem | null>(null);
   readonly addJustification = signal('');
+  readonly addJustificationControl = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(4000)] });
   readonly addError = signal<string | null>(null);
   readonly addBusy = signal(false);
   readonly overrideSaving = signal(false);
   readonly overrideError = signal<string | null>(null);
   readonly addDrawerOpen = signal(false);
+  readonly contactDrawerOpen = signal(false);
+  readonly contactCreatedNotice = signal<string | null>(null);
   readonly settingsDrawerOpen = signal(false);
   readonly ticketHistoryItem = signal<EventParticipationRecord | null>(null);
   readonly openingDate = new FormControl('', { nonNullable: true });
@@ -102,8 +105,22 @@ export class EventParticipantsSectionComponent {
     this.overrideSaving.set(true); this.overrideError.set(null);
     this.service.overrideRegistration(this.resolvedEventId(), { [field]: nextValue, expected_revision: this.config()?.revision, justification }).subscribe({ next: response => { this.config.set(response.config); this.loadSettingsDraft(response.config); this.overrideSaving.set(false); this.toast.success('Registration restriction override saved'); }, error: error => { this.overrideError.set(error?.error?.detail || 'The restriction override could not be saved. Refresh and retry.'); this.overrideSaving.set(false); } });
   }
-  searchPeople(value: string): void { this.personQuery.set(value); if (value.trim().length < 2) { this.personResults.set([]); return; } this.people.searchPeople(value).subscribe({ next: response => this.personResults.set(response.results), error: () => this.personResults.set([]) }); }
-  openAddDrawer(): void { this.addError.set(null); this.addDrawerOpen.set(true); }
+  searchPeople(value: string): void { this.personQuery.set(value); this.selectedPerson.set(null); this.addError.set(null); if (value.trim().length < 2) { this.personResults.set([]); return; } this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({ next: response => this.personResults.set(response.results), error: () => this.personResults.set([]) }); }
+  openAddDrawer(): void { this.addError.set(null); this.contactCreatedNotice.set(null); this.addDrawerOpen.set(true); }
+  openContactDrawer(): void { if (this.addBusy()) return; this.addError.set(null); this.contactDrawerOpen.set(true); }
+  contactCreated(person: PersonListItem): void {
+    const selected: PersonDirectoryItem = {
+      ...person,
+      job_title: null,
+      relationship: 'CONTACT',
+      community_account_status: 'NOT_SET_UP',
+    };
+    this.selectedPerson.set(selected);
+    this.personResults.set([]);
+    this.personQuery.set(`${person.first_name} ${person.last_name}`.trim());
+    this.contactCreatedNotice.set('Contact created. Review the eligibility requirements before registering this person.');
+    this.contactDrawerOpen.set(false);
+  }
   closeAddDrawer(): void { if (!this.addBusy()) this.addDrawerOpen.set(false); }
   openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
   closeSettingsDrawer(): void { if (!this.configSaving() && !this.overrideSaving() && !this.settingsDraftDirty()) this.settingsDrawerOpen.set(false); }
@@ -193,10 +210,27 @@ export class EventParticipantsSectionComponent {
   }
   addParticipant(): void {
     const person = this.selectedPerson(); const justification = this.addJustification().trim();
-    if (!person || !justification || this.addBusy()) return;
+    const eligibilityReason = person ? this.personEligibilityReason(person) : null;
+    this.addJustificationControl.setValue(justification, { emitEvent: false });
+    this.addJustificationControl.markAsTouched();
+    if (!person || eligibilityReason || this.addJustificationControl.invalid || this.addBusy()) return;
     this.addBusy.set(true); this.addError.set(null);
-    this.service.addStaffParticipant(this.resolvedEventId(), { person_id: person.id, justification }).subscribe({ next: () => { this.toast.success('Participant registered'); this.addBusy.set(false); this.selectedPerson.set(null); this.personQuery.set(''); this.addJustification.set(''); this.addDrawerOpen.set(false); this.load(); }, error: error => { this.addError.set(error?.error?.detail || error?.error?.registration || 'Participant could not be registered.'); this.addBusy.set(false); } });
+    this.service.addStaffParticipant(this.resolvedEventId(), { person_id: person.id, justification }).subscribe({ next: () => { this.toast.success('Participant registered'); this.addBusy.set(false); this.selectedPerson.set(null); this.personQuery.set(''); this.addJustification.set(''); this.addJustificationControl.reset(''); this.addDrawerOpen.set(false); this.load(); }, error: error => { const parsed = parseApiValidationError(error); const message = parsed.summary ?? parsed.message ?? error?.error?.detail ?? error?.error?.registration ?? 'Participant could not be registered.'; this.addError.set(message); this.toast.error('Participant could not be registered', message); this.addBusy.set(false); } });
   }
+  setAddJustification(value: string): void { this.addJustification.set(value); this.addJustificationControl.setValue(value, { emitEvent: false }); if (this.addJustificationControl.touched) this.addJustificationControl.updateValueAndValidity({ emitEvent: false }); }
+  personInitials(person: PersonDirectoryItem): string { return `${person.first_name?.[0] ?? ''}${person.last_name?.[0] ?? ''}`.toUpperCase() || '?'; }
+  personEmailLabel(person: PersonDirectoryItem): string { return person.privacy?.contact_restricted ? 'Email details restricted' : person.primary_email || 'No email address'; }
+  personClassificationLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active Member' : person.relationship === 'FORMER_MEMBER' ? 'Former Member' : 'Contact'; }
+  personMembershipLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active membership' : person.relationship === 'FORMER_MEMBER' ? 'Membership ended' : 'No active membership'; }
+  personEligibilityReason(person: PersonDirectoryItem): string | null {
+    const policy = this.config()?.eligibility_policy ?? {};
+    const reasons: string[] = [];
+    if (policy['require_active_membership'] && person.relationship !== 'ACTIVE_MEMBER') reasons.push('requires active membership');
+    if (policy['require_community_access'] && person.community_account_status !== 'ACTIVE') reasons.push('requires Community access');
+    if ((policy['require_usable_email'] || (person.relationship === 'CONTACT' && person.community_account_status !== 'ACTIVE')) && !person.primary_email && !person.privacy?.contact_restricted) reasons.push('requires a usable email address');
+    return reasons.length ? `Cannot register: ${reasons.join(' and ')}.` : null;
+  }
+  canSelectPerson(person: PersonDirectoryItem): boolean { return !this.personEligibilityReason(person); }
   rejoin(item: EventParticipationRecord): void { const justification = window.prompt('Justification for rejoining this participant:')?.trim(); if (!justification || this.addBusy()) return; this.addBusy.set(true); this.service.addStaffParticipant(this.resolvedEventId(), { person_id: item.person.id, justification }).subscribe({ next: () => { this.toast.success('Participant rejoined'); this.addBusy.set(false); this.load(); }, error: error => { this.addError.set(error?.error?.detail || 'Participant could not rejoin.'); this.addBusy.set(false); } }); }
   justifiedAction(item: EventParticipationRecord, action: string): void { const justification = window.prompt('Justification:')?.trim(); if (justification) { this.busyId.set(item.id); this.service.participationAction(item.id, action, { justification }).subscribe({ next: () => { this.toast.success('Participation updated'); this.busyId.set(null); this.load(); }, error: () => { this.toast.error('The action could not be completed.'); this.busyId.set(null); } }); } }
   resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }

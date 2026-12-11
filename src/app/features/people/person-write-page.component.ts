@@ -34,11 +34,13 @@ export class PersonWritePageComponent {
   private readonly peopleService = inject(PeopleService);
   private readonly destroyRef = inject(DestroyRef);
   readonly drawer = input(false);
+  readonly initialMode = input<WriteMode | null>(null);
+  readonly lockMode = input(false);
   readonly existingPerson = input<PersonListItem | null>(null);
   readonly cancelled = output<void>();
   readonly saved = output<PersonListItem>();
   readonly personForm = viewChild(PersonFormComponent);
-  readonly mode = signal<WriteMode>((this.route.snapshot.data['mode'] as WriteMode) || 'member');
+  readonly mode = signal<WriteMode>(this.initialMode() ?? ((this.route.snapshot.data['mode'] as WriteMode) || 'member'));
   readonly person = signal<PersonListItem | null>(null);
   readonly loading = signal(this.mode() === 'edit');
   readonly notFound = signal(false);
