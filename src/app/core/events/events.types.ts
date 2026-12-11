@@ -74,6 +74,15 @@ export interface EventRecord {
   agenda_deletion_consequences?: { agenda_id: number; publication_status: AgendaPublicationStatus; revision: number; item_count: number; will_be_removed: boolean } | null;
 }
 
+export interface EventRegistrationConfig {
+  registration_method: 'NATIVE' | 'EXTERNAL' | 'NONE'; eligibility_policy: Record<string, boolean>;
+  capacity: number | null; registration_open_at: string | null; registration_close_at: string | null;
+  cancellation_deadline: string | null; is_paused: boolean; revision: number;
+}
+export interface EventTicketReference { public_id: string; status: string; is_current: boolean; effective_valid: boolean; invalidity_reasons: string[]; created_at: string; replaced_at: string | null; revoked_at: string | null; }
+export interface EventParticipationRecord { id: number; event_id: number; event?: { id: number; name: string; start_at: string }; person: { id: number; first_name: string; last_name: string; primary_email: string | null }; status: string; registration_lifecycle: string | null; registration_method: string | null; registration_version: number; reconfirmation_version: number; reconfirmation_deadline: string | null; registered_at: string | null; ticket: EventTicketReference | null; ticket_history?: EventTicketReference[]; }
+export interface EventParticipantsResponse { count: number; next: string | null; previous: string | null; results: EventParticipationRecord[]; summary: { total_going: number; occupied_capacity: number; capacity: number | null; remaining_capacity: number | null }; }
+
 export type AgendaPublicationStatus = 'DRAFT' | 'PUBLISHED';
 export interface AgendaSpeakerProjection { event_speaker_id: number; display_name: string; primary_role: string; }
 export interface AgendaItem { id: number; title: string; description: string; start_at: string; revision: number; speakers: AgendaSpeakerProjection[]; }

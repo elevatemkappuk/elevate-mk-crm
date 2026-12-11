@@ -200,7 +200,7 @@ export class PersonWritePageComponent {
           ...(identityOverride && 'allow_duplicate_mobile' in identityOverride ? identityOverride : {}),
         } satisfies UpdatePersonRequest);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (person) => { this.submitting.set(false); this.saved.emit(person); if (!this.drawer() || this.mode() !== 'edit') void this.router.navigate(['/people', person.id]); },
+      next: (person) => { this.submitting.set(false); this.saved.emit(person); const returnEventId = Number(this.route.snapshot.queryParamMap.get('return_event_id')); const returnTab = this.route.snapshot.queryParamMap.get('return_tab'); if (this.mode() === 'contact' && returnEventId > 0 && returnTab === 'participants') { void this.router.navigate(['/events', returnEventId], { queryParams: { tab: returnTab, person_id: person.id } }); } else if (!this.drawer() || this.mode() !== 'edit') void this.router.navigate(['/people', person.id]); },
       error: (error: HttpErrorResponse) => { this.submitting.set(false); this.handleError(error); },
     });
   }

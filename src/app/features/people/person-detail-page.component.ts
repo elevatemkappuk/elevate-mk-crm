@@ -46,6 +46,7 @@ import { PersonNotesSectionComponent } from './person-notes-section.component';
 import { PersonProfileHeaderComponent } from './person-profile-header.component';
 import { redactOverviewAfterAccessLoss } from '../../core/people/person-privacy';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
+import { PersonEventsSectionComponent } from './person-events-section.component';
 
 type ProfessionalProfileFormMode = 'create' | 'edit' | null;
 type SkillRemovalState = number | null;
@@ -82,6 +83,7 @@ interface AssignSkillFormValue {
     CrmDrawerComponent,
     PersonWritePageComponent,
     FieldErrorComponent,
+    PersonEventsSectionComponent,
   ],
   templateUrl: './person-detail-page.component.html',
   styleUrl: './person-detail-page.component.scss',
@@ -91,6 +93,7 @@ export class PersonDetailPageComponent {
   readonly activeTab = signal('overview');
   readonly profileTabs = computed(() => [
     { id: 'overview', label: 'Overview' }, { id: 'membership', label: 'Membership' },
+    { id: 'events', label: 'Events' },
     ...(this.canAccessInternalNotes() ? [{ id: 'notes', label: 'Notes' }] : []),
     ...(this.canAccessAuditHistory() ? [{ id: 'history', label: 'History' }] : []),
     ...(this.canAccessPrivacyAudit() ? [{ id: 'privacy', label: 'Privacy Audit' }] : []),

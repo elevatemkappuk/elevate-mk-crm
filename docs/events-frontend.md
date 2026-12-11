@@ -780,3 +780,29 @@ consumer API now has source-inspected discovery and a Next Event endpoint, but
 Community/Mobile integration remains outside the implemented CRM surface.
 Browser/runtime and automated-test verification of the current worktree changes
 remain unverified.
+
+## Phase 3E staff participation workspace
+
+The Event detail workspace now exposes a Participants tab through the existing
+query-tab navigation. It consumes the capability-gated staff participation API,
+shows Total Going separately from occupied capacity, and renders opaque ticket
+references with effective validity only. Registration settings, Person search,
+staff registration, rejoin, cancellation, reconfirmation, resend, replacement,
+and justification-gated actions reuse the existing Events service and shared CRM
+state, status, section, and navigation components.
+
+Phase 3E.2 completes the source-level Staff CRM workflow: supported eligibility
+policies are editable independently of Event visibility; restriction overrides
+have a dedicated capability-gated, confirmed and justified API action; and
+Contact creation returns to the originating registration context without
+auto-registering the new Person. Event and Person workspaces share the
+read-only ticket-history presentation and never expose credential material.
+These flows remain subject to backend authorization and Phase 3G runtime and
+browser verification.
+
+Person profiles expose an Events tab backed by the same Person-centric
+participation contract. CRM capability codes include all five approved Events
+participation capabilities. Native registration and notification delivery remain
+production-disabled. Automated tests remain unexecuted; TypeScript compilation
+has been checked, while Angular bundling remains blocked by the environment's
+`spawn EPERM` failure when esbuild attempts to start its service.

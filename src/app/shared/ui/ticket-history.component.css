@@ -1,0 +1,5 @@
+.ticket-history { margin-top: .5rem; font-size: .85rem; }
+.ticket-history h4 { margin: 0 0 .25rem; }
+.ticket-history p, .ticket-history ul { margin: .2rem 0; }
+.ticket-history ul { padding-left: 1.2rem; }
+.ticket-reasons { color: var(--crm-color-danger, #a12626); }

@@ -568,6 +568,9 @@
             }
           </app-crm-section-card>
         </section>
+        <section [hidden]="selectedTab() !== 'events'" aria-label="Events">
+          <app-person-events-section [personId]="person()!.id" />
+        </section>
         @if (canAccessInternalNotes()) {
           <section [hidden]="selectedTab() !== 'notes'" aria-label="Notes">
             <app-person-notes-section [personId]="person()!.id" [canMutateInternalNotes]="canMutateInternalNotes()" />

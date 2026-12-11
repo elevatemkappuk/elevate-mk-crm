@@ -1,0 +1,2 @@
+.person-events-table { overflow-x: auto; }
+.crm-table small { display: block; color: var(--crm-muted-text, #667085); }

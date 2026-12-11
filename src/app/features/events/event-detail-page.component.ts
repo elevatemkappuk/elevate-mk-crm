@@ -31,13 +31,14 @@ import { EventSponsorshipSectionComponent } from './event-sponsorship-section.co
 import { eventReturnQueryParams, EventReturnContext, readEventReturnContext } from './event-navigation-context';
 import { eventDuration, hasSavedLocation, overviewAddress, overviewAddressLines, overviewArrivalInstructions, overviewLocationLabel, overviewLocationName, overviewSpaceName, overviewVenueId, overviewVenueName } from './event-overview-presentation';
 import { EventAgendaWorkspaceComponent } from './event-agenda-workspace.component';
+import { EventParticipantsSectionComponent } from './event-participants-section.component';
 
 type ConfirmAction = 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore' | 'delete' | 'removeMedia' | 'cancelSchedule' | null;
-type DetailTab = 'overview' | 'media' | 'publication' | 'agenda' | 'speakers' | 'sponsorships' | 'activity';
+type DetailTab = 'overview' | 'participants' | 'media' | 'publication' | 'agenda' | 'speakers' | 'sponsorships' | 'activity';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventAgendaWorkspaceComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent, CrmActionMenuDirective],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, ConfirmationDialogComponent, CrmSectionCardComponent, EventMediaWorkspaceComponent, EventAgendaWorkspaceComponent, EventParticipantsSectionComponent, SpeakerAssignmentWorkspaceComponent, EventMediaComposerDrawerComponent, EventMediaEditorDrawerComponent, EventWriteDrawerComponent, MediaPreviewDialogComponent, StateMessageComponent, StatusBadgeComponent, AuditTimelineComponent, EventCompletionSectionComponent, EventSponsorshipSectionComponent, CrmActionMenuDirective],
   templateUrl: './event-detail-page.component.html',
   styleUrl: './event-detail-page.component.css',
 })
@@ -55,7 +56,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly event = signal<EventRecord | null>(null);
   readonly activeTab = signal<DetailTab>('overview');
   readonly tabs: Array<{ id: DetailTab; label: string }> = [
-    { id: 'overview', label: 'Overview' }, { id: 'media', label: 'Media' },
+    { id: 'overview', label: 'Overview' }, { id: 'participants', label: 'Participants' }, { id: 'media', label: 'Media' },
     { id: 'publication', label: 'Publication' }, { id: 'agenda', label: 'Agenda' }, { id: 'speakers', label: 'Speakers' }, { id: 'sponsorships', label: 'Sponsorships' }, { id: 'activity', label: 'Activity history' },
   ];
   readonly media = signal<EventMedia[]>([]);
@@ -221,7 +222,7 @@ export class EventDetailPageComponent implements OnDestroy {
   }
   private initialTabFromRoute(): DetailTab {
     const requested = this.route.snapshot.queryParamMap?.get('tab');
-    return requested === 'media' || requested === 'publication' || requested === 'agenda' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
+    return requested === 'participants' || requested === 'media' || requested === 'publication' || requested === 'agenda' || requested === 'speakers' || requested === 'sponsorships' || requested === 'activity' ? requested : 'overview';
   }
   mediaPreviewUrl(item: EventMedia): string | null {
     if (item.source_type === 'UPLOAD') return this.service.mediaPreviewUrl(this.id, item.id);

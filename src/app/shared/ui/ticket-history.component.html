@@ -1,0 +1,14 @@
+<section class="ticket-history" aria-label="Ticket history">
+  <h4>Ticket history</h4>
+  @if (current(); as ticket) {
+    <p class="ticket-current">Current: <code>{{ ticket.public_id }}</code> · {{ ticket.effective_valid ? 'Effective' : 'Suspended' }}</p>
+    @if (!ticket.effective_valid && ticket.invalidity_reasons.length) { <p class="ticket-reasons">{{ ticket.invalidity_reasons.join('; ') }}</p> }
+  } @else { <p class="ticket-empty">No current ticket.</p> }
+  @if (history().length) {
+    <ul>
+      @for (ticket of history(); track ticket.public_id) {
+        <li><code>{{ ticket.public_id }}</code> · {{ ticket.status }} · issued {{ ticket.created_at | date:'medium' }}@if (ticket.replaced_at) { · replaced {{ ticket.replaced_at | date:'medium' }} }@if (ticket.revoked_at) { · invalidated {{ ticket.revoked_at | date:'medium' }} }</li>
+      }
+    </ul>
+  }
+</section>
