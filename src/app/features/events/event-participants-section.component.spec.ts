@@ -336,6 +336,9 @@ describe('EventParticipantsSectionComponent', () => {
     expect(text).toContain('Registration eligibility');
     expect(text).toContain('Require an email address');
     expect(text).toContain('Temporarily stop new registrations without affecting existing participants.');
+    expect(text).toContain('If left blank, registration opens when the event is published and otherwise eligible.');
+    expect(text).toContain('If left blank, registration closes when the event starts.');
+    expect(text).toContain('If left blank, participants may cancel until the event starts, subject to other cancellation restrictions.');
     expect(text).not.toContain('Opens — date');
     expect(text).not.toContain('Cancellation deadline — time');
   });
