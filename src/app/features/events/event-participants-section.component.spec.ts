@@ -44,6 +44,47 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('Unavailable');
   });
 
+  it('resets participant filters and pagination together', () => {
+    const component = fixture.componentInstance;
+    spyOn(component, 'load');
+    component.query.set('Helen');
+    component.lifecycleFilter.set('CONFIRMED');
+    component.sourceFilter.set('STAFF');
+    component.ticketFilter.set('VALID');
+    component.page.set(3);
+    component.resetParticipantFilters();
+    expect(component.query()).toBe('');
+    expect(component.lifecycleFilter()).toBe('');
+    expect(component.sourceFilter()).toBe('');
+    expect(component.ticketFilter()).toBe('');
+    expect(component.page()).toBe(1);
+    expect(component.load).toHaveBeenCalled();
+  });
+
+  it('uses the shared initials fallback for participant avatars', () => {
+    expect(fixture.componentInstance.personInitials({ first_name: 'Helen', last_name: 'Amoako' })).toBe('HA');
+    expect(fixture.componentInstance.personInitials({ first_name: '', last_name: '' })).toBe('?');
+  });
+
+  it('shows the historical participation note only when the result contains historical records', () => {
+    const native = { registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE' } as any;
+    const historical = { registration_lifecycle: null, registration_method: null } as any;
+    expect(fixture.componentInstance.hasHistoricalParticipation({ results: [native] } as any)).toBe(false);
+    expect(fixture.componentInstance.hasHistoricalParticipation({ results: [historical] } as any)).toBe(true);
+  });
+
+  it('resets the participant page when the page size changes and calculates total pages', () => {
+    const component = fixture.componentInstance;
+    spyOn(component, 'load');
+    component.page.set(3);
+    component.response.set({ count: 51, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } });
+    component.updatePageSize('50');
+    expect(component.pageSize()).toBe(50);
+    expect(component.page()).toBe(1);
+    expect(component.totalPages()).toBe(2);
+    expect(component.load).toHaveBeenCalled();
+  });
+
   it('explains historical Event registration availability without technical language', () => {
     fixture.componentRef.setInput('event', { id: 7, public_id: 'evt-7', name: 'Past Event', short_description: '', description_html: '', start_at: '2020-01-01T10:00:00Z', end_at: null, timezone: 'UTC', format: 'ONLINE', visibility: 'PUBLIC', status: 'COMPLETED', publication_status: 'PUBLISHED', is_archived: false, venue: null, tag_names: [] });
     fixture.componentInstance.config.set(null);

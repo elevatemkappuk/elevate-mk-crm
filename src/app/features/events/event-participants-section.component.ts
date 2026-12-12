@@ -44,7 +44,12 @@ export class EventParticipantsSectionComponent {
   readonly error = signal<string | null>(null);
   readonly response = signal<EventParticipantsResponse | null>(null);
   readonly query = signal('');
+  readonly lifecycleFilter = signal('');
+  readonly sourceFilter = signal('');
+  readonly ticketFilter = signal('');
   readonly page = signal(1);
+  readonly pageSize = signal(25);
+  readonly pageSizes = [10, 25, 50];
   readonly busyId = signal<number | null>(null);
   readonly config = signal<EventRegistrationConfig | null>(null);
   readonly configLoading = signal(true);
@@ -227,7 +232,7 @@ export class EventParticipantsSectionComponent {
     this.service.addStaffParticipant(this.resolvedEventId(), { person_id: person.id, justification }).subscribe({ next: () => { this.toast.success('Participant registered'); this.addBusy.set(false); this.selectedPerson.set(null); this.personQuery.set(''); this.addJustification.set(''); this.addJustificationControl.reset(''); this.addDrawerOpen.set(false); this.load(); }, error: error => { const parsed = parseApiValidationError(error, 'We couldn\'t register this participant. Please try again. If the problem continues, contact support.'); const message = parsed.summary ?? parsed.message; this.addError.set(message); this.toast.error('Registration unsuccessful', message); this.addBusy.set(false); } });
   }
   setAddJustification(value: string): void { this.addJustification.set(value); this.addJustificationControl.setValue(value, { emitEvent: false }); if (this.addJustificationControl.touched) this.addJustificationControl.updateValueAndValidity({ emitEvent: false }); }
-  personInitials(person: PersonDirectoryItem): string { return `${person.first_name?.[0] ?? ''}${person.last_name?.[0] ?? ''}`.toUpperCase() || '?'; }
+  personInitials(person: Pick<PersonDirectoryItem, 'first_name' | 'last_name'>): string { return `${person.first_name?.[0] ?? ''}${person.last_name?.[0] ?? ''}`.toUpperCase() || '?'; }
   personEmailLabel(person: PersonDirectoryItem): string { return person.privacy?.contact_restricted ? 'Email details restricted' : person.primary_email || 'No email address'; }
   personClassificationLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active Member' : person.relationship === 'FORMER_MEMBER' ? 'Former Member' : 'Contact'; }
   personMembershipLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active membership' : person.relationship === 'FORMER_MEMBER' ? 'Membership ended' : 'No active membership'; }
@@ -279,12 +284,19 @@ export class EventParticipantsSectionComponent {
   resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }
   load(): void {
     this.loading.set(true); this.error.set(null);
-    this.service.participants(this.resolvedEventId(), { q: this.query(), page: this.page(), page_size: 25 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.participants(this.resolvedEventId(), { q: this.query(), page: this.page(), page_size: this.pageSize(), lifecycle: this.lifecycleFilter(), registration_method: this.sourceFilter(), ticket_status: this.ticketFilter() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => { this.response.set(value); this.loading.set(false); },
       error: () => { this.error.set('Participants could not be loaded.'); this.loading.set(false); },
     });
   }
   search(value: string): void { this.query.set(value); this.page.set(1); this.load(); }
+  updateParticipantFilter(field: 'lifecycleFilter' | 'sourceFilter' | 'ticketFilter', value: string): void { this[field].set(value); this.page.set(1); this.load(); }
+  resetParticipantFilters(): void { this.query.set(''); this.lifecycleFilter.set(''); this.sourceFilter.set(''); this.ticketFilter.set(''); this.page.set(1); this.load(); }
+  updatePageSize(value: string): void { this.pageSize.set(Number(value) || 25); this.page.set(1); this.load(); }
+  totalPages(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.pageSize())); }
+  hasHistoricalParticipation(data: EventParticipantsResponse): boolean { return data.results.some(item => !this.isNativeParticipation(item)); }
+  participantFilterCount(): number { return [this.query(), this.lifecycleFilter(), this.sourceFilter(), this.ticketFilter()].filter(Boolean).length; }
+  hasParticipantFilters(): boolean { return this.participantFilterCount() > 0; }
   previousPage(): void { if (this.page() > 1) { this.page.update(value => value - 1); this.load(); } }
   nextPage(): void { const data = this.response(); if (data?.next) { this.page.update(value => value + 1); this.load(); } }
   canManage(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_MANAGE'); }
