@@ -22,7 +22,7 @@ export interface ConfirmationMessageParts {
 
 export interface ConfirmationCompactContext {
   readonly primary: string;
-  readonly secondary: string;
+  readonly secondary?: string;
   readonly detail: string;
   readonly status: string;
   readonly statusTone: StatusBadgeTone;
@@ -48,18 +48,19 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
           role="dialog"
           aria-modal="true"
           [attr.aria-labelledby]="titleId"
-          [attr.aria-describedby]="(context() ? messageId + ' ' + contextId : messageId) + (error() ? ' ' + errorId : '')"
+          [attr.aria-describedby]="(context() || contextItems().length || compactContextValue() ? messageId + ' ' + contextId : messageId) + (secondaryMessage() ? ' ' + secondaryMessageId : '') + (error() ? ' ' + errorId : '')"
           (click)="$event.stopPropagation()"
           (keydown.escape)="cancel()"
           (keydown)="trapTab($event)"
         >
           @if (resolvedIconPath(); as path) { <div class="dialog-heading-icon" [class.dialog-heading-icon--gold]="title() === 'Request Administrator access?'" [class.dialog-heading-icon--circle]="title() === 'Request Administrator access?'" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path [attr.d]="path" /></svg></div> }
           <h2 [id]="titleId">{{ resolvedTitle() }}</h2>
-          <div class="dialog__content">
-            @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId">@if (summary.avatarUrl || summary.avatarInitials) { <span class="context-summary__avatar">@if (summary.avatarUrl) { <img [src]="summary.avatarUrl" [alt]="summary.primary" /> } @else { <span aria-hidden="true">{{ summary.avatarInitials }}</span> }</span> }<div class="context-summary__copy"><strong>{{ summary.primary }}</strong><span>{{ summary.secondary }}</span>@if (summary.detail) { <small>{{ summary.detail }}</small> }@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }@if (summary.metrics?.length) { <div class="context-summary__metrics">@for (metric of summary.metrics; track metric.label) { <div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></div> }</div> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
+          <div class="dialog__content" [class.dialog__content--context-first]="contextFirst()">
+            @if (compactContextValue(); as summary) { <div class="context-summary context-summary--compact" [id]="contextId">@if (summary.avatarUrl || summary.avatarInitials) { <span class="context-summary__avatar">@if (summary.avatarUrl) { <img [src]="summary.avatarUrl" [alt]="summary.primary" /> } @else { <span aria-hidden="true">{{ summary.avatarInitials }}</span> }</span> }<div class="context-summary__copy"><strong>{{ summary.primary }}</strong>@if (summary.secondary) { <span>{{ summary.secondary }}</span> }@if (summary.detail) { <small>{{ summary.detail }}</small> }@if (summary.accessibleDetail) { <span class="visually-hidden">{{ summary.accessibleDetail }}</span> }@if (summary.metrics?.length) { <div class="context-summary__metrics">@for (metric of summary.metrics; track metric.label) { <div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong></div> }</div> }</div><app-status-badge [label]="summary.status" [tone]="summary.statusTone" /></div> }
             @else if (contextItems().length) { <div class="context-summary context-summary--stacked" [id]="contextId">@for (item of contextItems(); track item.label) { <div class="context-summary__item"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div> }</div> }
             @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
             <p [id]="messageId">@if (messageParts(); as parts) { {{ parts.before }}<strong>{{ parts.emphasis }}</strong>{{ parts.after }} } @else { {{ resolvedMessage() }} }</p>
+            @if (secondaryMessage(); as secondary) { <p class="dialog__secondary-message" [id]="secondaryMessageId">{{ secondary }}</p> }
             @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
             @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
             @if (choiceOptions().length) { <div class="reason-field"><label class="crm-label" [for]="choiceId">{{ choiceLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><app-crm-select [id]="choiceId" [value]="choiceValue()" [options]="choiceOptions()" placeholder="Choose a status" [disabled]="busy()" (valueChanged)="choiceChanged.emit($event)" /></div> }
@@ -67,7 +68,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
               <div class="reason-field"><label class="crm-label" [for]="reasonId">{{ reasonLabel() === 'Reason' && title() === 'Deactivate staff access?' ? 'Reason for deactivation' : reasonLabel() === 'Reason' && title() === 'Request Administrator access?' ? 'Reason for promotion' : reasonLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><textarea class="crm-control" [id]="reasonId" rows="3" [placeholder]="reasonPlaceholder() === 'Enter a reason' && title() === 'Deactivate staff access?' ? 'Explain why staff access is being removed.' : reasonPlaceholder() === 'Enter a reason' && title() === 'Request Administrator access?' ? 'Explain why Administrator access is required.' : reasonPlaceholder()" [value]="reason()" (input)="reasonChanged.emit($any($event.target).value)" required></textarea></div>
             }
             @if (dateLabel(); as label) {
-              <div class="reason-field"><label class="crm-label">{{ label }} @if (dateRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><app-crm-date-picker [ariaLabel]="label" [formControl]="dateControl" /><small class="field-help">{{ dateHelp() }}</small></div>
+              <div class="reason-field"><label class="crm-label">{{ label }} @if (dateRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><app-crm-date-picker [ariaLabel]="label" [formControl]="dateControl" />@if (dateError(); as message) { <p class="field-error" role="alert">{{ message }}</p> } @else { <small class="field-help">{{ dateHelp() }}</small> }</div>
             }
             @if (timeLabel(); as label) {
               <div class="reason-field"><label class="crm-label" [for]="timeId">{{ label }} @if (timeRequired()) { <span aria-hidden="true">*</span><span class="visually-hidden">required</span> }</label><input class="crm-control" [id]="timeId" type="time" step="60" [value]="timeValue()" [required]="timeRequired()" [disabled]="busy()" (input)="timeChanged.emit($any($event.target).value)" /><small class="field-help">{{ timeHelp() }}</small></div>
@@ -88,11 +89,13 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .dialog { width: min(100%, var(--crm-width-dialog)); max-height: calc(100dvh - var(--crm-space-8)); overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: var(--crm-space-4); padding: var(--crm-space-6); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); box-shadow: var(--crm-shadow-dialog); }
     .dialog__content { min-height: 0; overflow-y: auto; display: grid; gap: var(--crm-space-4); padding: 0 var(--crm-space-1) var(--crm-space-1) 0; }
     .dialog__content > p:first-of-type { order: -1; }
+    .dialog__content--context-first > p:first-of-type { order: initial; }
     .dialog__footer { padding-top: var(--crm-space-4); border-top: 1px solid var(--crm-border); background: var(--crm-surface); }
     .dialog:focus-visible { outline: 2px solid var(--crm-focus-ring); outline-offset: 3px; }
     h2, p { margin: 0; overflow-wrap: anywhere; }
     h2 { color: var(--crm-text-strong); font-size: var(--crm-font-lg); line-height: var(--crm-leading-heading); }
     p { color: var(--crm-text-secondary); line-height: var(--crm-leading); white-space: pre-line; }
+    .dialog__secondary-message { color: var(--crm-text-muted); }
     p strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-bold); }
     .dialog-heading-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--crm-radius-md); background: var(--crm-warning-surface); color: var(--crm-warning); }
     .dialog-heading-icon--gold { background: var(--crm-warning-surface); color: var(--crm-shell-accent-hover); }
@@ -100,10 +103,10 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .dialog-heading-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .context-summary { padding: var(--crm-space-3); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
     .context-summary--stacked { display: grid; gap: var(--crm-space-3); }
-    .context-summary--compact { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-4); }
+    .context-summary--compact { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--crm-space-3); }
     .context-summary__avatar { flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--crm-shell-accent); color: var(--crm-text-strong); font-weight: var(--crm-weight-semibold); }
     .context-summary__avatar img { width: 100%; height: 100%; object-fit: contain; background: var(--crm-surface); }
-    .context-summary__copy { min-width: 0; display: grid; gap: var(--crm-space-1); }
+    .context-summary__copy { flex: 1 1 auto; min-width: 0; display: grid; gap: var(--crm-space-1); }
     .context-summary__copy strong { color: var(--crm-text-strong); font-weight: var(--crm-weight-semibold); overflow-wrap: anywhere; }
     .context-summary__copy span { color: var(--crm-text-secondary); overflow-wrap: anywhere; }
     .context-summary__copy small { color: var(--crm-text-muted); line-height: var(--crm-leading); overflow-wrap: anywhere; }
@@ -111,7 +114,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .context-summary__metrics div { display: grid; gap: var(--crm-space-1); min-width: 0; }
     .context-summary__metrics span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
     .context-summary__metrics strong { color: var(--crm-text-strong); overflow-wrap: anywhere; }
-    .context-summary--compact app-status-badge { flex: 0 0 auto; }
+    .context-summary--compact app-status-badge { flex: 0 0 auto; margin-left: auto; }
     .context-summary__item + .context-summary__item { padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
     .context-summary__item { display: grid; gap: var(--crm-space-1); }
     .context-summary__item span { color: var(--crm-text-muted); font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); }
@@ -119,6 +122,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .reason-field { display: grid; gap: var(--crm-space-2); }
     app-crm-date-picker { display: block; }
     .field-help { color: var(--crm-text-muted); line-height: var(--crm-leading); }
+    .field-error { margin: 0; color: var(--crm-error); font-size: var(--crm-font-sm); line-height: var(--crm-leading); }
     .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
     .confirmation-error-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
     textarea { min-height: 4.5rem; box-sizing: border-box; resize: vertical; }
@@ -139,6 +143,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   private bodyScrollLocked = false;
   readonly titleId = `confirmation-dialog-title-${nextDialogId++}`;
   readonly messageId = `${this.titleId}-message`;
+  readonly secondaryMessageId = `${this.titleId}-secondary-message`;
   readonly errorId = `${this.titleId}-error`;
   readonly reasonId = `${this.titleId}-reason`;
   readonly choiceId = `${this.titleId}-choice`;
@@ -147,6 +152,8 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly preset = input<'standard' | 'unsaved-changes'>('standard');
   readonly title = input.required<string>();
   readonly message = input.required<string>();
+  readonly secondaryMessage = input<string | null>(null);
+  readonly contextFirst = input(false);
   readonly messageParts = input<ConfirmationMessageParts | null>(null);
   readonly iconPath = input<string | null>(null);
   readonly actionIconPath = input<string | null>(null);
@@ -173,6 +180,7 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly dateValue = input('');
   readonly dateLabel = input<string | null>(null);
   readonly dateHelp = input('');
+  readonly dateError = input<string | null>(null);
   readonly dateRequired = input(false);
   readonly timeValue = input('');
   readonly timeLabel = input<string | null>(null);

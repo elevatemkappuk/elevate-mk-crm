@@ -493,44 +493,13 @@
         <section [hidden]="selectedTab() !== 'membership'" aria-label="Membership">
           <app-crm-section-card title="Membership">
             @if (membershipDetails().length) {
+              <p class="membership-summary"><app-status-badge [label]="membership()?.status === 'ACTIVE' ? 'Active Member' : 'Former Member'" [tone]="membership()?.status === 'ACTIVE' ? 'info' : 'warning'" /></p>
               <app-detail-list [items]="membershipDetails()" />
 
               @if (canEndMembership()) {
                 <div class="membership-actions">
                   <h4>Membership actions</h4>
-                  @if (showEndMembershipForm()) {
-                    <form class="membership-form end-membership-form" [formGroup]="endMembershipForm" (ngSubmit)="submitEndMembership()">
-                      <label>
-                        <span>End date</span>
-                        <input id="end-membership-date" type="date" formControlName="ended_at" [attr.min]="membership()?.joined_at ?? null" aria-describedby="end-membership-date-error" />
-                      </label>
-
-                      <p class="form-note">This person will become a Former Member.</p>
-
-                      <app-field-error [control]="endMembershipForm.controls.ended_at" errorId="end-membership-date-error" message="End date is required." />
-
-                      @if (showEndMembershipBeforeJoinedError()) {
-                        <p class="form-error">
-                          End date cannot be before the membership join date.
-                        </p>
-                      }
-
-                      @if (endMembershipErrorMessage()) {
-                        <p class="form-error">{{ endMembershipErrorMessage() }}</p>
-                      }
-
-                      <div class="form-actions">
-                        <button type="submit" [disabled]="endMembershipSubmitting()">
-                          {{ endMembershipSubmitting() ? 'Ending membership...' : 'End Membership' }}
-                        </button>
-                        <button type="button" class="button-secondary" [disabled]="endMembershipSubmitting()" (click)="cancelEndMembership()">
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
-                  } @else {
-                    <button type="button" class="button-secondary destructive" (click)="openEndMembershipForm()">End Membership</button>
-                  }
+                  <button type="button" class="crm-button crm-button--destructive-outline" [disabled]="endMembershipSubmitting()" (click)="openEndMembershipForm()">End Membership</button>
                 </div>
               }
             } @else {
@@ -568,8 +537,33 @@
             }
           </app-crm-section-card>
         </section>
+        @if (showEndMembershipForm()) {
+          <app-confirmation-dialog
+            [open]="true"
+            title="End membership?"
+            [compactContext]="membershipDialogContext()"
+            [contextFirst]="true"
+            message="This Person will become a Former Member."
+            secondaryMessage="Existing Event registrations and membership history will be preserved."
+            dateLabel="Membership end date"
+            [dateValue]="endMembershipDate()"
+            [dateRequired]="true"
+            dateHelp="The end date cannot be before the membership join date."
+            [dateError]="endMembershipDateError()"
+            [valid]="endMembershipDialogValid()"
+            confirmLabel="End Membership"
+            cancelLabel="Cancel"
+            actionVariant="destructive"
+            [showActionIcon]="false"
+            [busy]="endMembershipSubmitting()"
+            busyLabel="Ending membership..."
+            [error]="endMembershipErrorMessage()"
+            (dateChanged)="endMembershipDateChanged($event)"
+            (confirmed)="submitEndMembership()"
+            (cancelled)="cancelEndMembership()" />
+        }
         <section [hidden]="selectedTab() !== 'events'" aria-label="Events">
-          <app-person-events-section [personId]="person()!.id" [personName]="(person()!.first_name + ' ' + person()!.last_name).trim()" />
+          <app-person-events-section [personId]="person()!.id" [personName]="(person()!.first_name + ' ' + person()!.last_name).trim()" [refreshToken]="personEventsRefreshToken()" />
         </section>
         @if (canAccessInternalNotes()) {
           <section [hidden]="selectedTab() !== 'notes'" aria-label="Notes">

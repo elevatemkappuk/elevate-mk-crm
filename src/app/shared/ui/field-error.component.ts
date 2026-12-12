@@ -24,10 +24,12 @@ export class FieldErrorComponent implements OnInit {
   }
 
   errorMessage(): string | null {
+    const control = this.control();
     const visible = this.visibleMessage();
-    if (visible === null) return null;
-    const apiMessage = this.control().getError('api');
-    return apiMessage ? String(apiMessage) : this.message() ?? visible;
+    const errors = control.errors;
+    if (visible === null || !control.touched || !errors || Object.keys(errors).length === 0) return null;
+    const apiMessage = control.getError('api');
+    return apiMessage ? String(apiMessage) : this.message() ?? this.defaultMessage();
   }
 
   private refresh(control: AbstractControl): void {
@@ -45,6 +47,7 @@ export class FieldErrorComponent implements OnInit {
     if (errors['required']) return 'This field is required.';
     if (errors['maxlength']) return `Enter no more than ${errors['maxlength'].requiredLength} characters.`;
     if (errors['api']) return String(errors['api']);
+    if (errors['settings']) return String(errors['settings']);
     return 'Review this field.';
   }
 }

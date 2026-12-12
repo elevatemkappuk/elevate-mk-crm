@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EventsService } from '../../core/events/events.service';
@@ -16,13 +16,20 @@ import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shar
 type PersonParticipationAction = 'cancel' | 'override-cancel' | 'reconfirm' | 'replace-ticket' | 'rejoin';
 
 @Component({ selector: 'app-person-events-section', imports: [CommonModule, RouterLink, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, ConfirmationDialogComponent], templateUrl: './person-events-section.component.html', styleUrl: './person-events-section.component.css' })
-export class PersonEventsSectionComponent implements OnInit {
+export class PersonEventsSectionComponent {
   readonly personId = input.required<number>();
   readonly personName = input<string | null>(null);
+  readonly refreshToken = input(0);
   private readonly events = inject(EventsService); private readonly destroyRef = inject(DestroyRef); private readonly toast = inject(ToastService);
   readonly access = inject(StaffAccessService); readonly loading = signal(true); readonly error = signal<string | null>(null); readonly rows = signal<EventParticipationRecord[]>([]); readonly busyId = signal<number | null>(null); readonly ticketHistoryRow = signal<EventParticipationRecord | null>(null); readonly operationDialog = signal<{ row: EventParticipationRecord; action: PersonParticipationAction } | null>(null); readonly dialogReason = signal(''); readonly dialogError = signal<string | null>(null); readonly dialogBusy = signal(false);
-  ngOnInit(): void { this.load(); }
-  load(): void { this.loading.set(true); this.events.personParticipations(this.personId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.rows.set(value.results); this.loading.set(false); }, error: () => { this.error.set('Event participation history could not be loaded.'); this.loading.set(false); } }); }
+  constructor() {
+    effect(() => {
+      const personId = this.personId();
+      this.refreshToken();
+      this.load(personId);
+    });
+  }
+  load(personId = this.personId()): void { this.loading.set(true); this.error.set(null); this.events.personParticipations(personId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: value => { this.rows.set(value.results); this.loading.set(false); }, error: () => { this.error.set('Event participation history could not be loaded.'); this.loading.set(false); } }); }
   canOverride(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_OVERRIDE'); }
   canResend(): boolean { return this.access.hasCapability('EVENTS_TICKET_RESEND'); }
   canReplace(): boolean { return this.access.hasCapability('EVENTS_TICKET_REPLACE'); }

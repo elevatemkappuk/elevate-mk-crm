@@ -47,6 +47,7 @@ import { PersonProfileHeaderComponent } from './person-profile-header.component'
 import { redactOverviewAfterAccessLoss } from '../../core/people/person-privacy';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { PersonEventsSectionComponent } from './person-events-section.component';
+import { ConfirmationCompactContext, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 
 type ProfessionalProfileFormMode = 'create' | 'edit' | null;
 type SkillRemovalState = number | null;
@@ -84,6 +85,7 @@ interface AssignSkillFormValue {
     PersonWritePageComponent,
     FieldErrorComponent,
     PersonEventsSectionComponent,
+    ConfirmationDialogComponent,
   ],
   templateUrl: './person-detail-page.component.html',
   styleUrl: './person-detail-page.component.scss',
@@ -129,6 +131,7 @@ export class PersonDetailPageComponent {
   readonly makeMemberSubmitting = signal(false);
   readonly makeMemberErrorMessage = signal<string | null>(null);
   readonly showEndMembershipForm = signal(false);
+  readonly endMembershipDate = signal(getLocalTodayDateInputValue());
   readonly endMembershipSubmitting = signal(false);
   readonly endMembershipErrorMessage = signal<string | null>(null);
   readonly showClassificationCorrection = signal(false);
@@ -136,6 +139,7 @@ export class PersonDetailPageComponent {
   readonly classificationCorrectionErrorMessage = signal<string | null>(null);
   readonly personLifecycleSubmitting = signal(false);
   readonly personLifecycleErrorMessage = signal<string | null>(null);
+  readonly personEventsRefreshToken = signal(0);
   readonly industries = signal<Industry[]>([]);
   readonly industriesLoaded = signal(false);
   readonly industriesLoading = signal(false);
@@ -399,7 +403,6 @@ export class PersonDetailPageComponent {
     }
 
     const items: DetailListItem[] = [
-      { label: 'Status', value: membership.status === 'ACTIVE' ? 'Active' : 'Former' },
       { label: 'Joined', value: formatBusinessDate(membership.joined_at) },
     ];
 
@@ -632,18 +635,47 @@ export class PersonDetailPageComponent {
     this.endMembershipErrorMessage.set(null);
     this.showMakeMemberForm.set(false);
     this.makeMemberErrorMessage.set(null);
-    this.endMembershipForm.reset({
-      ended_at: getLocalTodayDateInputValue(),
-    });
+    const date = getLocalTodayDateInputValue();
+    this.endMembershipDate.set(date);
+    this.endMembershipForm.reset({ ended_at: date });
   }
 
   cancelEndMembership(): void {
     this.showEndMembershipForm.set(false);
     this.endMembershipErrorMessage.set(null);
     this.endMembershipSubmitting.set(false);
-    this.endMembershipForm.reset({
-      ended_at: getLocalTodayDateInputValue(),
-    });
+    const date = getLocalTodayDateInputValue();
+    this.endMembershipDate.set(date);
+    this.endMembershipForm.reset({ ended_at: date });
+  }
+
+  membershipDialogContext(): ConfirmationCompactContext {
+    const person = this.person();
+    return {
+      primary: person ? `${person.first_name} ${person.last_name}`.trim() : 'Person',
+      secondary: '',
+      detail: person?.primary_email?.trim() || 'Email not provided',
+      status: 'Active member',
+      statusTone: 'info',
+      avatarInitials: ((person?.first_name?.[0] ?? '') + (person?.last_name?.[0] ?? '')).toUpperCase(),
+    };
+  }
+
+  endMembershipDateChanged(value: string): void {
+    this.endMembershipDate.set(value);
+    this.endMembershipForm.controls.ended_at.setValue(value);
+    clearApiValidationErrors(this.endMembershipForm.controls.ended_at);
+  }
+
+  endMembershipDateError(): string | null {
+    const value = this.endMembershipForm.controls.ended_at.value.trim();
+    if (!value) return 'End date is required.';
+    const membership = this.membership();
+    return membership && value < membership.joined_at ? 'End date cannot be before the membership join date.' : null;
+  }
+
+  endMembershipDialogValid(): boolean {
+    return this.endMembershipDateError() === null;
   }
 
   openClassificationCorrection(): void {
@@ -717,7 +749,7 @@ export class PersonDetailPageComponent {
     this.personLifecycleSubmitting.set(true);
     this.personLifecycleErrorMessage.set(null);
     this.peopleService.archivePerson(person.id).pipe(switchMap(() => this.peopleService.getPersonOverview(person.id)), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (overview) => { this.overview.set(overview); this.personLifecycleSubmitting.set(false); },
+      next: (overview) => { this.overview.set(overview); this.personEventsRefreshToken.update(value => value + 1); this.personLifecycleSubmitting.set(false); },
       error: (error: HttpErrorResponse) => { this.handlePersonLifecycleError(error, person.id); },
     });
   }
@@ -728,7 +760,7 @@ export class PersonDetailPageComponent {
     this.personLifecycleSubmitting.set(true);
     this.personLifecycleErrorMessage.set(null);
     this.peopleService.restorePerson(person.id).pipe(switchMap(() => this.peopleService.getPersonOverview(person.id)), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (overview) => { this.overview.set(overview); this.personLifecycleSubmitting.set(false); },
+      next: (overview) => { this.overview.set(overview); this.personEventsRefreshToken.update(value => value + 1); this.personLifecycleSubmitting.set(false); },
       error: (error: HttpErrorResponse) => { this.handlePersonLifecycleError(error, person.id); },
     });
   }
@@ -1108,6 +1140,7 @@ export class PersonDetailPageComponent {
       .subscribe({
         next: (overview) => {
           this.overview.set(overview);
+          this.personEventsRefreshToken.update(value => value + 1);
           this.showMakeMemberForm.set(false);
         },
         error: (error: HttpErrorResponse) => {
@@ -1153,6 +1186,7 @@ export class PersonDetailPageComponent {
       .subscribe({
         next: (overview) => {
           this.overview.set(overview);
+          this.personEventsRefreshToken.update(value => value + 1);
           this.showEndMembershipForm.set(false);
         },
         error: (error: HttpErrorResponse) => {

@@ -251,19 +251,41 @@ describe('Person profile workspace', () => {
     expect(host.querySelector('dialog .form-error')?.textContent).toContain('LinkedIn URL: Enter a valid URL.');
   });
 
-  it('shows Archive directly beside Edit and preserves archive confirmation', async () => {
+  it('shows Archive directly beside Edit and uses the shared archive confirmation dialog', async () => {
     const host = await render();
     const actions = host.querySelector('app-person-lifecycle-actions')!;
     expect(actions.querySelector('summary')).toBeNull();
     expect(host.querySelector('.profile-actions .edit-person')).not.toBeNull();
+    expect(actions.querySelector('.archive-button.crm-button--destructive-outline')).not.toBeNull();
+    expect(actions.querySelector('.archive-button .crm-button__icon')).not.toBeNull();
     (actions.querySelector('.archive-button') as HTMLElement).click(); await settle();
     expect(service.archivePerson).not.toHaveBeenCalled();
+    expect(host.querySelector('app-confirmation-dialog h2')?.textContent).toContain('Archive person?');
+    expect(host.querySelector('app-confirmation-dialog')?.textContent).toContain('Community Person');
+    expect(host.querySelector('app-confirmation-dialog')?.textContent).toContain('prevent new Event registrations and suspend existing tickets');
+    expect(host.querySelector('app-confirmation-dialog')?.textContent).toContain('Existing registrations, reserved places and CRM history will be preserved. This action is reversible.');
+    expect(host.querySelector('app-confirmation-dialog .crm-button--destructive-outline svg')).toBeNull();
     service.getPersonOverview.mockReturnValue(of({ ...overview, person: { ...overview.person, archived_at: '2026-09-01T12:00:00Z' } }));
-    (actions.querySelector('.confirmation button') as HTMLElement).click(); await settle();
+    (host.querySelector('app-confirmation-dialog .crm-button--destructive-outline') as HTMLElement).click(); await settle();
     expect(service.archivePerson).toHaveBeenCalledExactlyOnceWith(11);
     expect(host.querySelector('.edit-person')).toBeNull();
     expect(actions.textContent).toContain('Restore person');
-    (actions.querySelector('button') as HTMLElement).click(); await settle();
+    expect(actions.querySelector('.restore.crm-button--primary')).not.toBeNull();
+    (actions.querySelector('.restore') as HTMLElement).click(); await settle();
+    expect(host.querySelector('app-confirmation-dialog h2')?.textContent).toContain('Restore person?');
+    expect(host.querySelector('app-confirmation-dialog')?.textContent).toContain('Existing ticket restrictions will not be removed automatically.');
+    service.getPersonOverview.mockReturnValue(of({ ...overview, person: { ...overview.person, archived_at: null } }));
+    (host.querySelector('app-confirmation-dialog .crm-button--primary') as HTMLElement).click(); await settle();
     expect(service.restorePerson).toHaveBeenCalledExactlyOnceWith(11);
+  });
+
+  it('cancels archive confirmation without changing the profile', async () => {
+    const host = await render();
+    const actions = host.querySelector('app-person-lifecycle-actions')!;
+    (actions.querySelector('.archive-button') as HTMLElement).click(); await settle();
+    (host.querySelector('app-confirmation-dialog .crm-button--neutral') as HTMLElement).click(); await settle();
+    expect(service.archivePerson).not.toHaveBeenCalled();
+    expect(host.querySelector('app-confirmation-dialog')).toBeNull();
+    expect(host.querySelector('.profile-actions .edit-person')).not.toBeNull();
   });
 });

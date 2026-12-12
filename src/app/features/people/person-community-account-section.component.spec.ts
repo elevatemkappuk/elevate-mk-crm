@@ -36,6 +36,7 @@ describe('PersonCommunityAccountSectionComponent', () => {
     expect(host.textContent).toContain('member@example.com');
     expect(host.textContent).toContain('Account created');
     expect(host.textContent).toContain('Last sign in');
+    expect((host.textContent.match(/Community access status/g) ?? []).length).toBe(1);
     expect(host.querySelector('[data-tone="success"]')).not.toBeNull();
   });
 

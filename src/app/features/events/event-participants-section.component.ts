@@ -85,10 +85,23 @@ export class EventParticipantsSectionComponent {
   readonly cancellationTime = signal('');
   readonly capacityMode = signal<'UNLIMITED' | 'LIMITED'>('UNLIMITED');
   readonly capacityValue = signal<number | null>(null);
+  readonly occupiedCapacity = computed(() => this.response()?.summary.occupied_capacity ?? null);
+  readonly minimumPermittedCapacity = computed(() => Math.max(1, this.occupiedCapacity() ?? 0));
+  readonly capacityValidationMessage = computed(() => {
+    const capacity = this.capacityValue();
+    const occupied = this.occupiedCapacity();
+    if (this.capacityMode() !== 'LIMITED' || capacity === null || occupied === null || capacity >= occupied) return null;
+    const placeLabel = occupied === 1 ? 'place' : 'places';
+    return `Capacity cannot be lower than the ${occupied} currently occupied ${placeLabel}.`;
+  });
   readonly eligibilityDraft = signal<Record<string, boolean>>({});
   readonly pausedDraft = signal(false);
   readonly settingsDraftDirty = signal(false);
   readonly settingsDraftError = signal<string | null>(null);
+  readonly visibleSettingsDraftError = computed(() => {
+    const message = this.settingsDraftError();
+    return message?.startsWith('Capacity cannot be lower than') ? null : message;
+  });
   readonly advancedOverridesOpen = signal(false);
   readonly participationDialog = signal<{ item: EventParticipationRecord; action: ParticipationDialogAction } | null>(null);
   readonly overrideDialog = signal<{ field: OverrideDialogField; currentValue: string | boolean | null } | null>(null);
@@ -110,6 +123,10 @@ export class EventParticipantsSectionComponent {
         this.load();
         this.loadConfig();
       }
+    });
+    effect(() => {
+      this.syncCapacityValidationError();
+      if (this.capacityValidationMessage()) this.settingsDraftDirty.set(false);
     });
     this.openingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.openingDate); this.markSettingsDraftDirty(); });
     this.closingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.closingDate); this.markSettingsDraftDirty(); });
@@ -210,10 +227,11 @@ export class EventParticipantsSectionComponent {
   }
   closeAddDrawer(): void { if (!this.addBusy()) this.addDrawerOpen.set(false); }
   openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
-  closeSettingsDrawer(): void { if (!this.configSaving() && !this.overrideSaving() && !this.settingsDraftDirty()) this.settingsDrawerOpen.set(false); }
+  closeSettingsDrawer(): void { if (!this.configSaving() && !this.overrideSaving() && !this.settingsDraftDirty() && !this.capacityValidationMessage()) this.settingsDrawerOpen.set(false); }
   setSettingTime(field: 'opening' | 'closing' | 'cancellation', value: string): void { if (this.eventCancelled()) return; this[field + 'Time' as 'openingTime' | 'closingTime' | 'cancellationTime'].set(value); const control = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl; control.setValue(value, { emitEvent: false }); this.clearSettingsFieldError(control); this.markSettingsDraftDirty(); }
-  setCapacityMode(value: 'UNLIMITED' | 'LIMITED'): void { if (this.eventCancelled()) return; this.capacityMode.set(value); this.markSettingsDraftDirty(); }
-  setCapacityValue(value: string): void { if (this.eventCancelled()) return; const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.clearSettingsFieldError(this.capacityControl); this.markSettingsDraftDirty(); }
+  setCapacityMode(value: 'UNLIMITED' | 'LIMITED'): void { if (this.eventCancelled()) return; this.capacityMode.set(value); this.settingsDraftError.set(null); this.syncCapacityValidationError(); this.markSettingsDraftDirty(); }
+  setCapacityValue(value: string): void { if (this.eventCancelled()) return; const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.settingsDraftError.set(null); this.clearSettingsFieldError(this.capacityControl); this.syncCapacityValidationError(); this.markSettingsDraftDirty(); }
+  hasValidFiniteCapacity(): boolean { const capacity = this.capacityValue(); return capacity !== null && Number.isInteger(capacity) && capacity >= 1 && !this.capacityValidationMessage(); }
   setEligibility(key: string, value: boolean): void { if (this.eventCancelled()) return; this.eligibilityDraft.update(policy => ({ ...policy, [key]: value })); this.markSettingsDraftDirty(); }
   setPaused(value: boolean): void { if (this.eventCancelled()) return; this.pausedDraft.set(value); this.markSettingsDraftDirty(); }
   saveSettings(): void {
@@ -231,10 +249,16 @@ export class EventParticipantsSectionComponent {
     const incomplete = combinations.find(([, date, time]) => (!!date && !time) || (!date && !!time));
     if (incomplete) { const controls = incomplete[0] === 'opening' ? [this.openingDate, this.openingTimeControl] : incomplete[0] === 'closing' ? [this.closingDate, this.closingTimeControl] : [this.cancellationDate, this.cancellationTimeControl]; const message = `Choose both a date and time for the ${incomplete[0]} setting, or clear both fields.`; controls.forEach(control => this.setSettingsFieldError(control, message)); return message; }
     if (this.capacityMode() === 'LIMITED' && (!Number.isInteger(this.capacityValue()) || (this.capacityValue() ?? 0) < 1)) { const message = 'Enter a capacity of at least 1, or choose Unlimited.'; this.setSettingsFieldError(this.capacityControl, message); return message; }
+    if (this.capacityValidationMessage()) { this.setSettingsFieldError(this.capacityControl, this.capacityValidationMessage()!); return this.capacityValidationMessage(); }
     if (opening && closing && new Date(closing).getTime() < new Date(opening).getTime()) { const message = 'The closing date and time must be after the opening date and time.'; this.setSettingsFieldError(this.openingDate, message); this.setSettingsFieldError(this.closingDate, message); return message; }
     return null;
   }
   private clearSettingsValidationErrors(): void { [this.openingDate, this.closingDate, this.cancellationDate, this.openingTimeControl, this.closingTimeControl, this.cancellationTimeControl, this.capacityControl].forEach(control => this.clearSettingsFieldError(control)); }
+  private syncCapacityValidationError(): void {
+    const message = this.capacityValidationMessage();
+    if (message) this.setSettingsFieldError(this.capacityControl, message);
+    else this.clearSettingsFieldError(this.capacityControl);
+  }
   private setSettingsFieldError(control: FormControl, message: string): void { control.setErrors({ settings: message }); control.markAsTouched(); }
   private clearSettingsFieldError(control: FormControl): void { if (control.errors?.['settings'] || control.errors?.['api']) control.setErrors(null); }
   private applySettingsApiErrors(fields: Record<string, string>): void {
@@ -246,7 +270,7 @@ export class EventParticipantsSectionComponent {
     };
     Object.entries(fields).forEach(([field, message]) => (mappings[field] ?? []).forEach(control => this.setSettingsFieldError(control, message)));
   }
-  private markSettingsDraftDirty(): void { if (!this.settingsDraftInitialising) this.settingsDraftDirty.set(true); }
+  private markSettingsDraftDirty(): void { if (!this.settingsDraftInitialising) this.settingsDraftDirty.set(!this.capacityValidationMessage()); }
   private loadSettingsDraft(settings: EventRegistrationConfig): void {
     this.settingsDraftInitialising = true;
     this.openingDate.setValue(this.settingDatePart(settings.registration_open_at), { emitEvent: false });
@@ -309,6 +333,15 @@ export class EventParticipantsSectionComponent {
   personEmailLabel(person: PersonDirectoryItem): string { return person.privacy?.contact_restricted ? 'Email details restricted' : person.primary_email || 'No email address'; }
   personClassificationLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active Member' : person.relationship === 'FORMER_MEMBER' ? 'Former Member' : 'Contact'; }
   personMembershipLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active membership' : person.relationship === 'FORMER_MEMBER' ? 'Membership ended' : 'No active membership'; }
+  personAccountLabel(person: PersonDirectoryItem): string {
+    return person.community_account_status === 'ACTIVE' ? 'Community access' : person.community_account_status === 'SETUP_PENDING' ? 'Community setup pending' : person.community_account_status === 'ACCESS_UNAVAILABLE' ? 'Community access restricted' : 'No Community access';
+  }
+  personRegistrationRestrictionLines(person: PersonDirectoryItem): string[] {
+    if (person.registration_eligibility?.lifecycle === 'CONFIRMED') return ['Already registered for this Event.'];
+    if (person.registration_eligibility?.lifecycle === 'PENDING_RECONFIRMATION') return ['Pending reconfirmation.', 'Manage the existing registration from the Participants list.'];
+    const reason = this.personEligibilityReason(person);
+    return reason ? [reason] : [];
+  }
   personEligibilityReasons(person: PersonDirectoryItem): string[] {
     const policy = this.config()?.eligibility_policy ?? {};
     const reasons: string[] = [];
@@ -318,8 +351,16 @@ export class EventParticipantsSectionComponent {
     return reasons;
   }
   personEligibilityReason(person: PersonDirectoryItem): string | null {
+    if (person.registration_eligibility?.allowed === false) {
+      return person.registration_eligibility.message;
+    }
     const reasons = this.personEligibilityReasons(person);
     return reasons.length ? `Cannot register: ${reasons.map(reason => reason.charAt(0).toLowerCase() + reason.slice(1, -1)).join(' and ')}.` : null;
+  }
+  personEligibilityHeading(person: PersonDirectoryItem): string {
+    if (person.registration_eligibility?.lifecycle === 'CONFIRMED') return 'Already registered';
+    if (person.registration_eligibility?.lifecycle === 'PENDING_RECONFIRMATION') return 'Reconfirmation required';
+    return 'Not eligible for registration';
   }
   canSelectPerson(person: PersonDirectoryItem): boolean { return !this.personEligibilityReason(person); }
   rejoin(item: EventParticipationRecord): void { if (this.canRejoin(item)) this.beginParticipationAction(item, 'rejoin'); }

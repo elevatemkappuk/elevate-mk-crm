@@ -71,6 +71,45 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.eventFullyBooked()).toBe(false);
   });
 
+  it('rejects a capacity below authoritative occupied capacity before saving', () => {
+    const component = fixture.componentInstance;
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 2, occupied_capacity: 3, capacity: 3, remaining_capacity: 0, pending_reconfirmations: 1 } });
+    component.capacityMode.set('LIMITED');
+    component.setCapacityValue('2');
+
+    expect(component.capacityValidationMessage()).toBe('Capacity cannot be lower than the 3 currently occupied places.');
+    expect(component.capacityControl.errors?.['settings']).toBe('Capacity cannot be lower than the 3 currently occupied places.');
+    expect(component.settingsDraftDirty()).toBe(false);
+  });
+
+  it('allows capacity equal to occupied capacity and unlimited capacity', () => {
+    const component = fixture.componentInstance;
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 2, occupied_capacity: 3, capacity: 3, remaining_capacity: 0, pending_reconfirmations: 1 } });
+    component.capacityMode.set('LIMITED');
+    component.setCapacityValue('3');
+    expect(component.capacityValidationMessage()).toBeNull();
+    component.setCapacityMode('UNLIMITED');
+    expect(component.capacityValidationMessage()).toBeNull();
+  });
+
+  it('clears stale capacity form errors when capacity becomes valid or Unlimited', () => {
+    const component = fixture.componentInstance;
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 2, occupied_capacity: 3, capacity: 3, remaining_capacity: 0, pending_reconfirmations: 1 } });
+    component.capacityMode.set('LIMITED');
+    component.settingsDraftError.set('Capacity cannot be lower than the 3 currently occupied places.');
+    component.setCapacityValue('5');
+    expect(component.capacityValidationMessage()).toBeNull();
+    expect(component.settingsDraftError()).toBeNull();
+    expect(component.settingsDraftDirty()).toBeTrue();
+    component.setCapacityValue('2');
+    expect(component.capacityValidationMessage()).toContain('3 currently occupied places');
+    expect(component.settingsDraftDirty()).toBeFalse();
+    component.setCapacityMode('UNLIMITED');
+    expect(component.capacityValidationMessage()).toBeNull();
+    expect(component.settingsDraftError()).toBeNull();
+    expect(component.settingsDraftDirty()).toBeTrue();
+  });
+
   it('hides lifecycle actions for cancelled Events', () => {
     const component = fixture.componentInstance;
     fixture.componentRef.setInput('event', { status: 'CANCELLED' } as any);
@@ -359,6 +398,36 @@ describe('EventParticipantsSectionComponent', () => {
 
     expect(component.personEligibilityReasons(person)).toEqual(['Active membership required.', 'Community access required.']);
     expect(component.personEligibilityReason(person)).toContain('requires active membership and community access');
+  });
+
+  it('uses the authoritative confirmed-registration projection to block duplicate selection', () => {
+    const person = { id: 29, first_name: 'Kwame', last_name: 'Agyeman', primary_email: 'kwame@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE', registration_eligibility: { allowed: false, lifecycle: 'CONFIRMED', message: 'Already registered. This person already has a confirmed registration for this Event.' } } as any;
+
+    expect(component.personEligibilityReason(person)).toBe('Already registered. This person already has a confirmed registration for this Event.');
+    expect(component.canSelectPerson(person)).toBe(false);
+    component.selectedPerson.set(person);
+    expect(component.personEligibilityHeading(person)).toBe('Already registered');
+  });
+
+  it('guides pending participants to reconfirmation instead of duplicate registration', () => {
+    const person = { id: 29, first_name: 'Pending', last_name: 'Participant', primary_email: 'pending@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE', registration_eligibility: { allowed: false, lifecycle: 'PENDING_RECONFIRMATION', message: 'This person has a pending reconfirmation. Use the existing reconfirmation workflow.' } } as any;
+
+    expect(component.personEligibilityReason(person)).toBe('This person has a pending reconfirmation. Use the existing reconfirmation workflow.');
+    expect(component.canSelectPerson(person)).toBe(false);
+    expect(component.personEligibilityHeading(person)).toBe('Reconfirmation required');
+  });
+
+  it('uses concise registration restriction messages in search results', () => {
+    const confirmed = { registration_eligibility: { allowed: false, lifecycle: 'CONFIRMED', message: 'Already registered. This person already has a confirmed registration for this Event.' } } as any;
+    const pending = { registration_eligibility: { allowed: false, lifecycle: 'PENDING_RECONFIRMATION', message: 'This person has a pending reconfirmation. Use the existing reconfirmation workflow.' } } as any;
+
+    expect(component.personRegistrationRestrictionLines(confirmed)).toEqual(['Already registered for this Event.']);
+    expect(component.personRegistrationRestrictionLines(pending)).toEqual(['Pending reconfirmation.', 'Manage the existing registration from the Participants list.']);
+  });
+
+  it('keeps classification and Community account information distinct', () => {
+    expect(component.personAccountLabel({ community_account_status: 'ACTIVE' } as any)).toBe('Community access');
+    expect(component.personAccountLabel({ community_account_status: 'NOT_SET_UP' } as any)).toBe('No Community access');
   });
 
   it('clears the selected Person without changing the Event registration context', () => {
