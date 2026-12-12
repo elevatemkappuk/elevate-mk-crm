@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { EventsService } from '../../core/events/events.service';
+import { PeopleService } from '../../core/people/people.service';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
 
 describe('EventParticipantsSectionComponent', () => {
@@ -351,6 +352,42 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.canSelectPerson(person)).toBe(false);
   });
 
+  it('presents individual eligibility restrictions for the selected Person', () => {
+    const component = fixture.componentInstance;
+    component.config.set({ eligibility_policy: { require_active_membership: true, require_community_access: true }, registration_method: 'NATIVE' } as any);
+    const person = { id: 4, first_name: 'No', last_name: 'Access', primary_email: 'no@example.test', relationship: 'CONTACT', community_account_status: 'NOT_SET_UP' } as any;
+
+    expect(component.personEligibilityReasons(person)).toEqual(['Active membership required.', 'Community access required.']);
+    expect(component.personEligibilityReason(person)).toContain('requires active membership and community access');
+  });
+
+  it('clears the selected Person without changing the Event registration context', () => {
+    const component = fixture.componentInstance;
+    component.personQuery.set('Helen');
+    component.selectedPerson.set({ id: 4, first_name: 'Helen', last_name: 'Amoako' } as any);
+    spyOn(component, 'searchPeople');
+
+    component.clearSelectedPerson();
+
+    expect(component.selectedPerson()).toBeNull();
+    expect(component.searchPeople).toHaveBeenCalledWith('Helen');
+  });
+
+  it('resets transient search state when the Add Participant drawer opens', () => {
+    const component = fixture.componentInstance;
+    component.personQuery.set('Helen');
+    component.personResults.set([{ id: 4, first_name: 'Helen', last_name: 'Amoah' } as any]);
+    component.personSearchCompletedState.set(true);
+    component.selectedPerson.set({ id: 4, first_name: 'Helen', last_name: 'Amoah' } as any);
+
+    component.openAddDrawer();
+
+    expect(component.personQuery()).toBe('');
+    expect(component.personResults()).toEqual([]);
+    expect(component.personSearchCompleted()).toBe(false);
+    expect(component.selectedPerson()).toBeNull();
+  });
+
   it('keeps a newly created Contact selected without registering it automatically', () => {
     const person = { id: 9, first_name: 'New', last_name: 'Contact', primary_email: 'new@example.test', mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '' } as any;
     fixture.componentInstance.contactCreated(person);
@@ -368,6 +405,18 @@ describe('EventParticipantsSectionComponent', () => {
     expect(search).toHaveBeenCalledWith(7, 'new@example.test');
     expect(fixture.componentInstance.selectedPerson()?.id).toBe(9);
     expect(fixture.componentInstance.addBusy()).toBe(false);
+  });
+
+  it('selects an existing Person from the contextual duplicate flow and refreshes eligibility', () => {
+    const person = { id: 4, first_name: 'Existing', last_name: 'Person', primary_email: 'existing@example.test', mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '' } as any;
+    spyOn(TestBed.inject(PeopleService), 'getPerson').and.returnValue(of(person));
+    const search = spyOn(TestBed.inject(EventsService), 'searchRegistrationPeople').and.returnValue(of({ count: 1, next: null, previous: null, results: [{ ...person, relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null }] } as any));
+
+    fixture.componentInstance.existingPersonSelected(4);
+
+    expect(search).toHaveBeenCalledWith(7, 'existing@example.test');
+    expect(fixture.componentInstance.selectedPerson()?.id).toBe(4);
+    expect(fixture.componentInstance.contactDrawerOpen()).toBe(false);
   });
 
   it('does not treat restricted email information as a missing email', () => {

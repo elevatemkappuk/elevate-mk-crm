@@ -15,7 +15,7 @@
         } @else if (!drawer()) { <div class="intro"><p>{{ intro() }}</p></div> }
         @if (errorMessage()) { <p class="error" aria-live="assertive">{{ errorMessage() }}</p> }
         @if (duplicateConflict()) {
-          <app-person-duplicate-conflict [conflict]="duplicateConflict()!" [message]="duplicateMessage()" (createSeparatePerson)="openIdentityOverrideConfirmation()" />
+          <app-person-duplicate-conflict [conflict]="duplicateConflict()!" [message]="duplicateMessage()" [action]="existingPersonAction()" (existingPersonSelected)="existingPersonSelected.emit($event)" (createSeparatePerson)="openIdentityOverrideConfirmation()" />
         }
         <app-person-form
           [initialPerson]="person()"

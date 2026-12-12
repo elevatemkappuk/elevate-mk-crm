@@ -10,7 +10,7 @@ import { PersonListItem } from '../../core/people/people.types';
     <app-crm-drawer [title]="personMode() === 'contact' ? 'Create Contact' : 'Add person'" [description]="personMode() === 'contact' ? 'Create a Contact without creating a Membership.' : 'Create a new CRM person.'"
       [busy]="writer()?.submitting() ?? false" [dirty]="writer()?.hasUnsavedEdits() ?? false"
       [closeBlocked]="writer()?.identityOverrideConfirmationOpen() ?? false" (closed)="closed.emit()">
-      <app-person-write-page [drawer]="true" [initialMode]="personMode()" [lockMode]="lockMode()" [suppressCreationNavigation]="preserveContext()" (cancelled)="requestClose()" (saved)="saved.emit($event); closed.emit()" />
+      <app-person-write-page [drawer]="true" [initialMode]="personMode()" [lockMode]="lockMode()" [suppressCreationNavigation]="preserveContext()" [existingPersonAction]="preserveContext() ? 'select' : 'view'" (cancelled)="requestClose()" (saved)="saved.emit($event); closed.emit()" (existingPersonSelected)="selectExistingPerson($event)" />
       <div drawerFooter class="crm-actions"><button class="crm-form-button crm-form-button--secondary" type="button" [disabled]="writer()?.submitting()" (click)="requestClose()">Cancel</button><button class="crm-form-button crm-form-button--primary" type="submit" form="person-editor-drawer" [disabled]="!writer()?.canSubmit()" [attr.aria-busy]="writer()?.submitting()">{{ writer()?.submitting() ? 'Saving...' : personMode() === 'contact' ? 'Create Contact' : 'Add person' }}</button></div>
     </app-crm-drawer>
   `,
@@ -23,6 +23,8 @@ export class AddPersonDrawerComponent {
   readonly sheet = viewChild(CrmDrawerComponent);
   readonly closed = output<void>();
   readonly saved = output<PersonListItem>();
+  readonly existingPersonSelected = output<number>();
   readonly discardOpen = computed(() => this.sheet()?.discardOpen() ?? false);
   requestClose(): void { this.sheet()?.requestClose(); }
+  selectExistingPerson(personId: number): void { this.existingPersonSelected.emit(personId); this.closed.emit(); }
 }

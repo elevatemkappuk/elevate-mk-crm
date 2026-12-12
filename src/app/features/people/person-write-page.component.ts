@@ -37,9 +37,11 @@ export class PersonWritePageComponent {
   readonly initialMode = input<WriteMode | null>(null);
   readonly lockMode = input(false);
   readonly suppressCreationNavigation = input(false);
+  readonly existingPersonAction = input<'view' | 'select'>('view');
   readonly existingPerson = input<PersonListItem | null>(null);
   readonly cancelled = output<void>();
   readonly saved = output<PersonListItem>();
+  readonly existingPersonSelected = output<number>();
   readonly personForm = viewChild(PersonFormComponent);
   readonly mode = signal<WriteMode>(this.initialMode() ?? ((this.route.snapshot.data['mode'] as WriteMode) || 'member'));
   readonly person = signal<PersonListItem | null>(null);

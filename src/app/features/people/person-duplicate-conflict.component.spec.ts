@@ -31,4 +31,16 @@ describe('PersonDuplicateConflictComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Amina Zulu');
     expect(fixture.nativeElement.textContent).not.toContain('amina@example.com');
   });
+
+  it('uses a selection action when the caller is restoring an existing Person context', async () => {
+    await TestBed.configureTestingModule({ imports: [PersonDuplicateConflictComponent], providers: [provideRouter([])] }).compileComponents();
+    const fixture: ComponentFixture<PersonDuplicateConflictComponent> = TestBed.createComponent(PersonDuplicateConflictComponent);
+    fixture.componentRef.setInput('action', 'select');
+    fixture.componentRef.setInput('conflict', { detail: 'duplicate', code: 'IDENTITY_COLLISION', severity: 'BLOCKING', match_reasons: ['EMAIL'], collision: { collision: 'EMAIL_COLLISION', person_ids: [4] }, candidates: [
+      { id: 4, first_name: 'Amina', last_name: 'Zulu', primary_email: 'amina@example.com', mobile: '991', archived_at: null },
+    ] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Select existing person');
+    expect(fixture.nativeElement.querySelector('a')).toBeNull();
+  });
 });

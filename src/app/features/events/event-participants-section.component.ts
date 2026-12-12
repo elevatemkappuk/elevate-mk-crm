@@ -15,7 +15,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AddPersonDrawerComponent } from '../people/add-person-drawer.component';
 import { TicketHistoryComponent } from '../../shared/ui/ticket-history.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
-import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -26,7 +25,7 @@ const DEFAULT_PARTICIPANT_PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
@@ -62,7 +61,7 @@ export class EventParticipantsSectionComponent {
   readonly personSearchLoading = signal(false);
   readonly personSearchError = signal<string | null>(null);
   private readonly personSearchCompletedState = signal(false);
-  readonly personSearchCompleted = computed(() => this.personSearchCompletedState() && !this.selectedPerson());
+  readonly personSearchCompleted = computed(() => this.personSearchCompletedState() && this.personQuery().trim().length >= 2 && !this.selectedPerson());
   readonly selectedPerson = signal<PersonDirectoryItem | null>(null);
   readonly addJustification = signal('');
   readonly addJustificationControl = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(4000)] });
@@ -72,7 +71,6 @@ export class EventParticipantsSectionComponent {
   readonly overrideError = signal<string | null>(null);
   readonly addDrawerOpen = signal(false);
   readonly contactDrawerOpen = signal(false);
-  readonly contactCreatedNotice = signal<string | null>(null);
   readonly settingsDrawerOpen = signal(false);
   readonly ticketHistoryItem = signal<EventParticipationRecord | null>(null);
   readonly openingDate = new FormControl('', { nonNullable: true });
@@ -101,6 +99,7 @@ export class EventParticipantsSectionComponent {
   readonly dialogError = signal<string | null>(null);
   private settingsDraftInitialising = false;
   private lastEventRefreshKey: string | null = null;
+  private personSearchRequestId = 0;
 
   constructor() {
     effect(() => {
@@ -134,12 +133,63 @@ export class EventParticipantsSectionComponent {
     if (field === 'is_paused') { this.dialogDate.set(''); this.dialogTime.set(''); }
     else { const current = typeof value === 'string' ? value : ''; const parts = this.settingParts(current || null); this.dialogDate.set(parts.date); this.dialogTime.set(parts.time); }
   }
-  searchPeople(value: string): void { this.personQuery.set(value); this.selectedPerson.set(null); this.addError.set(null); this.personSearchError.set(null); this.personSearchCompletedState.set(false); if (value.trim().length < 2) { this.personResults.set([]); this.personSearchLoading.set(false); return; } this.personSearchLoading.set(true); this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({ next: response => { this.personResults.set(response.results); this.personSearchCompletedState.set(true); this.personSearchLoading.set(false); }, error: () => { this.personResults.set([]); this.personSearchCompletedState.set(true); this.personSearchLoading.set(false); this.personSearchError.set('People could not be searched right now. Please try again.'); } }); }
+  searchPeople(value: string): void {
+    const requestId = ++this.personSearchRequestId;
+    this.personQuery.set(value);
+    this.selectedPerson.set(null);
+    this.addError.set(null);
+    this.personSearchError.set(null);
+    this.personSearchCompletedState.set(false);
+    if (value.trim().length < 2) {
+      this.personResults.set([]);
+      this.personSearchLoading.set(false);
+      return;
+    }
+    this.personSearchLoading.set(true);
+    this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({
+      next: response => {
+        if (requestId !== this.personSearchRequestId) return;
+        this.personResults.set(response.results);
+        this.personSearchCompletedState.set(true);
+        this.personSearchLoading.set(false);
+      },
+      error: () => {
+        if (requestId !== this.personSearchRequestId) return;
+        this.personResults.set([]);
+        this.personSearchCompletedState.set(true);
+        this.personSearchLoading.set(false);
+        this.personSearchError.set('People could not be searched right now. Please try again.');
+      },
+    });
+  }
 
-  selectPerson(person: PersonDirectoryItem): void { this.selectedPerson.set(person); this.personResults.set([]); this.personSearchCompletedState.set(false); this.personSearchError.set(null); }
-  openAddDrawer(): void { this.addError.set(null); this.contactCreatedNotice.set(null); this.addDrawerOpen.set(true); }
+  selectPerson(person: PersonDirectoryItem): void { this.selectedPerson.set(person); this.personResults.set([]); this.personSearchCompletedState.set(false); this.personSearchError.set(null); this.addError.set(null); }
+  clearSelectedPerson(): void { this.selectedPerson.set(null); this.addJustification.set(''); this.addJustificationControl.reset(''); this.addError.set(null); const query = this.personQuery().trim(); if (query.length >= 2) this.searchPeople(query); else { this.personResults.set([]); this.personSearchCompletedState.set(false); } }
+  openAddDrawer(): void {
+    this.personSearchRequestId++;
+    this.addError.set(null);
+    this.personQuery.set('');
+    this.personResults.set([]);
+    this.personSearchLoading.set(false);
+    this.personSearchError.set(null);
+    this.personSearchCompletedState.set(false);
+    this.selectedPerson.set(null);
+    this.addJustification.set('');
+    this.addJustificationControl.reset('');
+    this.addDrawerOpen.set(true);
+  }
   openContactDrawer(): void { if (this.addBusy()) return; this.addError.set(null); this.contactDrawerOpen.set(true); }
   contactCreated(person: PersonListItem): void {
+    this.selectPersonForRegistration(person);
+    this.toast.success('Contact created', 'Review the eligibility requirements before registering this person.');
+  }
+  existingPersonSelected(personId: number): void {
+    this.people.getPerson(personId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: person => this.selectPersonForRegistration(person),
+      error: () => this.addError.set('The existing Person could not be selected right now. Please try again.'),
+    });
+  }
+  private selectPersonForRegistration(person: PersonListItem): void {
     const selected: PersonDirectoryItem = {
       ...person,
       job_title: null,
@@ -149,9 +199,7 @@ export class EventParticipantsSectionComponent {
     this.selectedPerson.set(selected);
     this.personResults.set([]);
     this.personQuery.set(`${person.first_name} ${person.last_name}`.trim());
-    this.contactCreatedNotice.set('Contact created. Review the eligibility requirements before registering this person.');
     this.contactDrawerOpen.set(false);
-    this.toast.success('Contact created', 'Review the eligibility requirements before registering this person.');
     const lookup = person.primary_email || `${person.first_name} ${person.last_name}`.trim();
     this.service.searchRegistrationPeople(this.resolvedEventId(), lookup).subscribe({
       next: response => {
@@ -261,13 +309,17 @@ export class EventParticipantsSectionComponent {
   personEmailLabel(person: PersonDirectoryItem): string { return person.privacy?.contact_restricted ? 'Email details restricted' : person.primary_email || 'No email address'; }
   personClassificationLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active Member' : person.relationship === 'FORMER_MEMBER' ? 'Former Member' : 'Contact'; }
   personMembershipLabel(person: PersonDirectoryItem): string { return person.relationship === 'ACTIVE_MEMBER' ? 'Active membership' : person.relationship === 'FORMER_MEMBER' ? 'Membership ended' : 'No active membership'; }
-  personEligibilityReason(person: PersonDirectoryItem): string | null {
+  personEligibilityReasons(person: PersonDirectoryItem): string[] {
     const policy = this.config()?.eligibility_policy ?? {};
     const reasons: string[] = [];
-    if (policy['require_active_membership'] && person.relationship !== 'ACTIVE_MEMBER') reasons.push('requires active membership');
-    if (policy['require_community_access'] && person.community_account_status !== 'ACTIVE') reasons.push('requires Community access');
-    if ((policy['require_usable_email'] || (person.relationship === 'CONTACT' && person.community_account_status !== 'ACTIVE')) && !person.primary_email && !person.privacy?.contact_restricted) reasons.push('requires a usable email address');
-    return reasons.length ? `Cannot register: ${reasons.join(' and ')}.` : null;
+    if (policy['require_active_membership'] && person.relationship !== 'ACTIVE_MEMBER') reasons.push('Active membership required.');
+    if (policy['require_community_access'] && person.community_account_status !== 'ACTIVE') reasons.push('Community access required.');
+    if ((policy['require_usable_email'] || (person.relationship === 'CONTACT' && person.community_account_status !== 'ACTIVE')) && !person.primary_email && !person.privacy?.contact_restricted) reasons.push('A usable email address is required.');
+    return reasons;
+  }
+  personEligibilityReason(person: PersonDirectoryItem): string | null {
+    const reasons = this.personEligibilityReasons(person);
+    return reasons.length ? `Cannot register: ${reasons.map(reason => reason.charAt(0).toLowerCase() + reason.slice(1, -1)).join(' and ')}.` : null;
   }
   canSelectPerson(person: PersonDirectoryItem): boolean { return !this.personEligibilityReason(person); }
   rejoin(item: EventParticipationRecord): void { if (this.canRejoin(item)) this.beginParticipationAction(item, 'rejoin'); }
