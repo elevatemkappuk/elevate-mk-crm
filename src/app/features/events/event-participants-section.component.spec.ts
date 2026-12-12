@@ -52,6 +52,17 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.eventFullyBooked()).toBe(false);
   });
 
+  it('distinguishes an invalidated historical ticket from a participant with no ticket', () => {
+    const component = fixture.componentInstance;
+    const previouslyTicketed = { ticket: null, ticket_history: [{ public_id: 'ticket-old' }] } as any;
+    const neverTicketed = { ticket: null, ticket_history: [] } as any;
+
+    expect(component.ticketLabel(previouslyTicketed)).toBe('Invalidated');
+    expect(component.ticketTone(previouslyTicketed)).toBe('error');
+    expect(component.ticketLabel(neverTicketed)).toBe('No ticket');
+    expect(component.ticketTone(neverTicketed)).toBe('muted');
+  });
+
   it('resets participant filters and pagination together', () => {
     const component = fixture.componentInstance;
     spyOn(component, 'load');

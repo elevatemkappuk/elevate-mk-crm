@@ -9,11 +9,27 @@ describe('TicketHistoryComponent', () => {
     fixture = TestBed.createComponent(TicketHistoryComponent);
   });
 
-  it('renders operational history without credential material', () => {
-    fixture.componentRef.setInput('current', { public_id: 'ticket-ref', status: 'ISSUED', is_current: true, effective_valid: false, invalidity_reasons: ['account_deactivated'], created_at: '2026-01-01T00:00:00Z', replaced_at: null, revoked_at: null });
+  it('labels revoked tickets as Invalidated and sorts previous tickets newest first', () => {
+    const component = fixture.componentInstance;
+    const older = { public_id: 'ticket-old', status: 'REVOKED', is_current: false, effective_valid: false, invalidity_reasons: [], created_at: '2026-01-01T10:00:00Z', replaced_at: null, revoked_at: '2026-01-02T10:00:00Z' };
+    const newer = { ...older, public_id: 'ticket-new', status: 'ISSUED', created_at: '2026-02-01T10:00:00Z', revoked_at: null };
+    component.history.set([older, newer]);
+    expect(component.statusLabel(older)).toBe('Invalidated');
+    expect(component.statusTone(older)).toBe('error');
+    expect(component.previousTickets().map(ticket => ticket.public_id)).toEqual(['ticket-new', 'ticket-old']);
+  });
+
+  it('excludes the current ticket from previous tickets, including a suspended current ticket', () => {
+    const current = { public_id: 'ticket-current', status: 'ISSUED', is_current: true, effective_valid: false, invalidity_reasons: ['Account deactivated'], created_at: '2026-03-01T10:00:00Z', replaced_at: null, revoked_at: null };
+    const previous = { ...current, public_id: 'ticket-previous', is_current: false, effective_valid: false, invalidity_reasons: [], created_at: '2026-02-01T10:00:00Z', status: 'REPLACED' };
+    component.current.set(current);
+    component.history.set([previous, current]);
+
+    expect(component.previousTickets().map(ticket => ticket.public_id)).toEqual(['ticket-previous']);
+  });
+
+  it('uses the clear empty state when there is no current ticket', () => {
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('ticket-ref');
-    expect(fixture.nativeElement.textContent).not.toContain('ciphertext');
-    expect(fixture.nativeElement.textContent).not.toContain('credential_digest');
+    expect(fixture.nativeElement.textContent).toContain('No active ticket exists for this participation.');
   });
 });

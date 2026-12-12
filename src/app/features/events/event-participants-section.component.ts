@@ -366,8 +366,8 @@ export class EventParticipantsSectionComponent {
   registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
   reconfirmationLabel(value: string | null): string { return value ? value : '—'; }
   ticketReferenceLabel(value: string): string { return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value; }
-  ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket ? 'Suspended' : 'No ticket'; }
-  ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket ? 'warning' : 'muted'; }
+  ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at ? 'Invalidated' : item.ticket ? 'Suspended' : item.ticket_history?.length ? 'Invalidated' : 'No ticket'; }
+  ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || (!item.ticket && !!item.ticket_history?.length) ? 'error' : item.ticket ? 'warning' : 'muted'; }
   isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
   canCancel(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle !== 'CANCELLED'; }
   canRejoin(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }

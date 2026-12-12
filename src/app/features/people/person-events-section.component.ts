@@ -44,6 +44,6 @@ export class PersonEventsSectionComponent implements OnInit {
   canReconfirm(row: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'PENDING_RECONFIRMATION'; }
   canRejoin(row: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'CANCELLED'; }
   canViewTicketHistory(row: EventParticipationRecord): boolean { return !!row.ticket || !!row.ticket_history?.length; }
-  ticketLabel(row: EventParticipationRecord): string { return row.ticket?.effective_valid ? 'Valid' : row.ticket ? 'Suspended' : 'None'; }
-  ticketTone(row: EventParticipationRecord): StatusBadgeTone { return row.ticket?.effective_valid ? 'success' : row.ticket ? 'warning' : 'muted'; }
+  ticketLabel(row: EventParticipationRecord): string { return row.ticket?.effective_valid ? 'Valid' : row.ticket?.status === 'REVOKED' || row.ticket?.revoked_at ? 'Invalidated' : row.ticket ? 'Suspended' : row.ticket_history?.length ? 'Invalidated' : 'No ticket'; }
+  ticketTone(row: EventParticipationRecord): StatusBadgeTone { return row.ticket?.effective_valid ? 'success' : row.ticket?.status === 'REVOKED' || row.ticket?.revoked_at || (!row.ticket && !!row.ticket_history?.length) ? 'error' : row.ticket ? 'warning' : 'muted'; }
 }
