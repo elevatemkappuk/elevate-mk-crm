@@ -40,8 +40,6 @@
 .participant-table-wrap .crm-table td:first-child small { margin-top: .2rem; }
 .registered-on { display: grid; gap: .15rem; white-space: nowrap; }
 .participant-name-link { display: block; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
-.ticket-reference { display: grid; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
-.ticket-reference:disabled { cursor: default; }
 .participant-row-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: .5rem; }
 .participant-row-actions .icon-button { width: 2.25rem; height: 2.25rem; display: inline-grid; place-items: center; border: 1px solid var(--crm-border); border-radius: var(--crm-radius-sm); background: var(--crm-surface); color: var(--crm-text-secondary); }
 .participant-row-actions .icon-button.icon-button--primary { color: var(--crm-action); }

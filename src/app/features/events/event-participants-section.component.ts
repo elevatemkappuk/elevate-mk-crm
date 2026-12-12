@@ -304,7 +304,13 @@ export class EventParticipantsSectionComponent {
   search(value: string): void { this.query.set(value); this.page.set(1); this.load(); }
   updateParticipantFilter(field: 'lifecycleFilter' | 'sourceFilter' | 'ticketFilter', value: string): void { this[field].set(value); this.page.set(1); this.load(); }
   resetParticipantFilters(): void { this.query.set(''); this.lifecycleFilter.set(''); this.sourceFilter.set(''); this.ticketFilter.set(''); this.page.set(1); this.load(); }
-  updatePageSize(value: string): void { this.pageSize.set(Number(value) || DEFAULT_PARTICIPANT_PAGE_SIZE); this.page.set(1); this.load(); }
+  updatePageSize(value: string): void {
+    const size = Number(value);
+    if (!this.pageSizes.includes(size)) return;
+    this.pageSize.set(size);
+    this.page.set(1);
+    this.load();
+  }
   totalPages(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.pageSize())); }
   hasHistoricalParticipation(data: EventParticipantsResponse): boolean { return data.results.some(item => !this.isNativeParticipation(item)); }
   participantFilterCount(): number { return [this.query(), this.lifecycleFilter(), this.sourceFilter(), this.ticketFilter()].filter(Boolean).length; }
@@ -313,6 +319,8 @@ export class EventParticipantsSectionComponent {
   nextPage(): void { const data = this.response(); if (data?.next) { this.page.update(value => value + 1); this.load(); } }
   canManage(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_MANAGE') && !this.eventCancelled(); }
   eventCancelled(): boolean { return this.event()?.status === 'CANCELLED'; }
+  settingsReadOnly(): boolean { return this.eventCancelled() || !this.access.hasCapability('EVENTS_EDIT'); }
+  registrationSettingsDescription(): string { return this.settingsReadOnly() ? 'View capacity and registration settings.' : 'Configure capacity and when registration is available.'; }
   canOverride(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_OVERRIDE') && !this.eventCancelled(); }
   nativeRegistrationConfigured(): boolean { return this.config()?.registration_method === 'NATIVE'; }
   nativeRegistrationUnavailableReason(): string {

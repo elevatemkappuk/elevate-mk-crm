@@ -188,6 +188,30 @@ describe('EventParticipantsSectionComponent', () => {
     expect(participants).toHaveBeenCalledWith(7, jasmine.objectContaining({ page: 1, page_size: 25 }));
   });
 
+  it('keeps the rendered page-size selector synchronized with the initial request size', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } } as any);
+    fixture.detectChanges();
+
+    const pageSizeSelect = fixture.nativeElement.querySelector('.participant-page-size select') as HTMLSelectElement;
+    expect(pageSizeSelect).toBeTruthy();
+    expect(pageSizeSelect.value).toBe('25');
+    expect((pageSizeSelect.querySelector('option[value="25"]') as HTMLOptionElement).selected).toBe(true);
+  });
+
+  it('ignores unsupported page-size values instead of falling back to a different option', () => {
+    const component = fixture.componentInstance;
+    component.pageSize.set(50);
+    spyOn(component, 'load');
+
+    component.updatePageSize('10');
+    expect(component.pageSize()).toBe(10);
+    component.updatePageSize('999');
+    expect(component.pageSize()).toBe(10);
+    expect(component.load).toHaveBeenCalledTimes(1);
+  });
+
   it('preserves a selected page size when filters trigger a reload', () => {
     const component = fixture.componentInstance;
     spyOn(component, 'load');
@@ -197,6 +221,21 @@ describe('EventParticipantsSectionComponent', () => {
 
     expect(component.pageSize()).toBe(50);
     expect(component.load).toHaveBeenCalled();
+  });
+
+  it('preserves a selected page size when an Event lifecycle refresh is triggered', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.pageSize.set(50);
+    fixture.componentRef.setInput('event', { id: 29, status: 'SCHEDULED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
+    component.load();
+    const load = spyOn(component, 'load');
+
+    fixture.componentRef.setInput('event', { id: 29, status: 'CANCELLED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(50);
+    expect(load).toHaveBeenCalled();
   });
 
   it('explains historical Event registration availability without technical language', () => {
@@ -307,6 +346,27 @@ describe('EventParticipantsSectionComponent', () => {
     fixture.componentInstance.setPaused(true);
     expect(fixture.componentInstance.pausedDraft()).toBe(true);
     expect(fixture.componentInstance.settingsDraftDirty()).toBe(true);
+  });
+
+  it('makes cancelled Event registration settings read-only and replaces the footer action with Close', () => {
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('event', { id: 7, status: 'CANCELLED', is_archived: false } as any);
+    component.configLoading.set(false);
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 1 } as any);
+    component.settingsDrawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(component.settingsReadOnly()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Registration settings are read-only because this event has been cancelled. Reinstate the event to make changes.');
+    expect(fixture.nativeElement.textContent).toContain('Close');
+    expect(fixture.nativeElement.textContent).not.toContain('Save Changes');
+  });
+
+  it('uses context-sensitive Registration Settings drawer descriptions', () => {
+    const component = fixture.componentInstance;
+    expect(component.registrationSettingsDescription()).toBe('Configure capacity and when registration is available.');
+    fixture.componentRef.setInput('event', { id: 7, status: 'CANCELLED' } as any);
+    expect(component.registrationSettingsDescription()).toBe('View capacity and registration settings.');
   });
 
   it('closes and refreshes after the registration update is confirmed', () => {

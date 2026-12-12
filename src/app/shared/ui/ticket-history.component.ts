@@ -51,10 +51,10 @@ export class TicketHistoryComponent {
   }
 
   restrictionDescriptions(ticket: EventTicketReference): string[] {
-    return ticket.invalidity_reasons.map(reason => this.restrictionDescription(reason));
+    return ticket.invalidity_reasons.map(reason => this.restrictionDescription(reason, ticket));
   }
 
-  restrictionDescription(reason: string): string {
+  restrictionDescription(reason: string, ticket?: EventTicketReference): string {
     const descriptions: Record<string, string> = {
       TICKET_NOT_CURRENT: 'This ticket is no longer current.',
       REGISTRATION_NOT_CONFIRMED: this.registrationLifecycle() === 'PENDING_RECONFIRMATION'
@@ -66,6 +66,10 @@ export class TicketHistoryComponent {
       PERSON_ARCHIVED: 'The Person record is archived.',
       ACCOUNT_INACTIVE: 'The associated account is inactive.',
     };
+    if (reason === 'TICKET_NOT_CURRENT') {
+      if (ticket?.status === 'REPLACED' || ticket?.replaced_at) return 'This ticket was replaced.';
+      if (ticket?.status === 'REVOKED' && this.registrationLifecycle() === 'CANCELLED') return 'The registration was cancelled.';
+    }
     return descriptions[reason] ?? 'This ticket is temporarily unavailable.';
   }
 
