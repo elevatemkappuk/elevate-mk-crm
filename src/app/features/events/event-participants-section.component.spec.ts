@@ -27,6 +27,18 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.lifecycleLabel(null)).toBe('Historical');
   });
 
+  it('uses readable participant table labels and a standard em dash', () => {
+    expect(fixture.componentInstance.registrationSourceLabel('STAFF')).toBe('Staff');
+    expect(fixture.componentInstance.registrationSourceLabel(null)).toBe('Historical');
+    expect(fixture.componentInstance.reconfirmationLabel(null)).toBe('—');
+  });
+
+  it('shortens ticket references in the table while retaining the source value', () => {
+    const reference = 'ticket_1234567890abcdef';
+    expect(fixture.componentInstance.ticketReferenceLabel(reference)).toBe('ticket_1…cdef');
+    expect(reference).toBe('ticket_1234567890abcdef');
+  });
+
   it('does not present unavailable native registration as unlimited capacity', () => {
     fixture.componentInstance.config.set(null);
     expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('Unavailable');
@@ -156,5 +168,22 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.settingsDraftDirty()).toBe(false);
     expect(component.load).toHaveBeenCalled();
     expect(component.loadConfig).toHaveBeenCalled();
+  });
+
+  it('builds contextual participation confirmation dialogs with explicit consequences', () => {
+    const component = fixture.componentInstance;
+    const item = { id: 41, event_id: 7, person: { first_name: 'Helen', last_name: 'Amoako' }, registration_lifecycle: 'REGISTERED', registration_method: 'NATIVE', ticket: { effective_valid: true } } as any;
+    component.participationDialog.set({ item, action: 'cancel' });
+    expect(component.participationDialogContext()[0].value).toBe('Helen Amoako');
+    expect(component.participationDialogTitle()).toBe('Cancel registration?');
+    expect(component.participationDialogMessage()).toContain('permanently invalidates');
+    expect(component.participationDialogConfirmLabel()).toBe('Cancel registration');
+    expect(component.participationDialogReasonLabel()).toBe('Reason for cancellation');
+    expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for cancelling this registration.');
+    expect(component.participationDialogCancelLabel()).toBe('Keep registration');
+    component.participationDialog.set({ item, action: 'replace-ticket' });
+    expect(component.participationDialogMessage()).toContain('reserved place will remain unchanged');
+    expect(component.participationDialogReasonLabel()).toBe('Reason for replacement');
+    expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for replacing this ticket.');
   });
 });

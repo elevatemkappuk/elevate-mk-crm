@@ -15,13 +15,15 @@
 .participant-toolbar .search-field .crm-control { padding-left: 2.75rem; padding-right: 2.75rem; }
 .participant-toolbar .search-field__icon { position: absolute; top: 50%; left: var(--crm-space-3); width: 1.1rem; height: 1.1rem; transform: translateY(-50%); fill: none; stroke: var(--crm-text-muted); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; pointer-events: none; }
 .participant-toolbar .search-field__clear { position: absolute; top: 50%; right: var(--crm-space-2); transform: translateY(-50%); }
-.participant-table-wrap { overflow-x: auto; }
+.participant-table-wrap { overflow: visible; }
+.participant-table-wrap .crm-table { width: 100%; }
 .ticket-reference { display: grid; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .ticket-reference:disabled { cursor: default; }
+.participant-row-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--crm-space-1); }
 .actions-menu { position: relative; }
 .actions-menu summary { list-style: none; cursor: pointer; }
 .actions-menu summary::-webkit-details-marker { display: none; }
-.actions-menu__panel { position: absolute; z-index: 2; right: 0; min-width: 12rem; display: grid; gap: .2rem; padding: .4rem; border: 1px solid var(--crm-border, #d0d5dd); border-radius: .4rem; background: var(--crm-surface, #fff); box-shadow: var(--crm-shadow-dialog, 0 8px 24px #0002); }
+.actions-menu__panel { position: absolute; z-index: 20; right: 0; bottom: calc(100% + .5rem); min-width: 12rem; max-height: min(18rem, calc(100vh - 2rem)); display: grid; gap: .2rem; overflow: auto; padding: .4rem; border: 1px solid var(--crm-border, #d0d5dd); border-radius: .4rem; background: var(--crm-surface, #fff); box-shadow: var(--crm-shadow-dialog, 0 8px 24px #0002); }
 .actions-menu__panel button { border: 0; padding: .55rem .65rem; background: transparent; color: inherit; text-align: left; cursor: pointer; border-radius: .25rem; }
 .actions-menu__panel button:hover, .actions-menu__panel button:focus-visible { background: var(--crm-surface-muted, #f2f4f7); }
 .actions-menu__note { padding: .45rem .65rem; color: var(--crm-text-secondary, #667085); font-size: .8rem; }

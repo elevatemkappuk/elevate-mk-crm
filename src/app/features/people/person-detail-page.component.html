@@ -569,7 +569,7 @@
           </app-crm-section-card>
         </section>
         <section [hidden]="selectedTab() !== 'events'" aria-label="Events">
-          <app-person-events-section [personId]="person()!.id" />
+          <app-person-events-section [personId]="person()!.id" [personName]="(person()!.first_name + ' ' + person()!.last_name).trim()" />
         </section>
         @if (canAccessInternalNotes()) {
           <section [hidden]="selectedTab() !== 'notes'" aria-label="Notes">

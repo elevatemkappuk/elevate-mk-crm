@@ -18,10 +18,14 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { CrmActionMenuDirective } from '../../shared/ui/crm-action-menu.directive';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
+import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+
+type ParticipationDialogAction = 'cancel' | 'reconfirm' | 'replace-ticket' | 'rejoin';
+type OverrideDialogField = 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused';
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, ReactiveFormsModule, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent],
+  imports: [CommonModule, ReactiveFormsModule, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
@@ -77,6 +81,13 @@ export class EventParticipantsSectionComponent {
   readonly settingsDraftDirty = signal(false);
   readonly settingsDraftError = signal<string | null>(null);
   readonly advancedOverridesOpen = signal(false);
+  readonly participationDialog = signal<{ item: EventParticipationRecord; action: ParticipationDialogAction } | null>(null);
+  readonly overrideDialog = signal<{ field: OverrideDialogField; currentValue: string | boolean | null } | null>(null);
+  readonly dialogReason = signal('');
+  readonly dialogDate = signal('');
+  readonly dialogTime = signal('');
+  readonly dialogBusy = signal(false);
+  readonly dialogError = signal<string | null>(null);
   private settingsDraftInitialising = false;
 
   constructor() {
@@ -97,13 +108,11 @@ export class EventParticipantsSectionComponent {
   }
   initializeNativeRegistration(): void { if (this.canInitializeNativeRegistration()) this.saveConfig({}); }
   overrideRestriction(field: 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused', value: string | boolean | null): void {
-    if (!this.canOverride() || this.overrideSaving()) return;
-    const nextValue = field === 'is_paused' ? value : window.prompt(`New value for ${field.replaceAll('_', ' ')} (ISO date/time, or blank to clear):`, typeof value === 'string' ? value : '') ?? null;
-    if (field !== 'is_paused' && typeof nextValue === 'string' && nextValue.trim() === '') return;
-    const justification = window.prompt('Confirm the registration restriction override and enter a bounded justification:')?.trim();
-    if (!justification || justification.length > 4000 || !window.confirm(`Override ${field.replaceAll('_', ' ')} for this Event?`)) return;
-    this.overrideSaving.set(true); this.overrideError.set(null);
-    this.service.overrideRegistration(this.resolvedEventId(), { [field]: nextValue, expected_revision: this.config()?.revision, justification }).subscribe({ next: response => { this.config.set(response.config); this.loadSettingsDraft(response.config); this.overrideSaving.set(false); this.toast.success('Registration restriction override saved'); }, error: error => { this.overrideError.set(error?.error?.detail || 'The restriction override could not be saved. Refresh and retry.'); this.overrideSaving.set(false); } });
+    if (!this.canOverride() || this.overrideSaving() || this.dialogBusy()) return;
+    this.overrideDialog.set({ field, currentValue: value });
+    this.dialogReason.set(''); this.dialogError.set(null);
+    if (field === 'is_paused') { this.dialogDate.set(''); this.dialogTime.set(''); }
+    else { const current = typeof value === 'string' ? value : ''; const parsed = current ? new Date(current) : null; this.dialogDate.set(parsed && !Number.isNaN(parsed.getTime()) ? this.toDateInput(parsed) : ''); this.dialogTime.set(parsed && !Number.isNaN(parsed.getTime()) ? this.toTimeInput(parsed) : ''); }
   }
   searchPeople(value: string): void { this.personQuery.set(value); this.selectedPerson.set(null); this.addError.set(null); if (value.trim().length < 2) { this.personResults.set([]); return; } this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({ next: response => this.personResults.set(response.results), error: () => this.personResults.set([]) }); }
   openAddDrawer(): void { this.addError.set(null); this.contactCreatedNotice.set(null); this.addDrawerOpen.set(true); }
@@ -231,8 +240,42 @@ export class EventParticipantsSectionComponent {
     return reasons.length ? `Cannot register: ${reasons.join(' and ')}.` : null;
   }
   canSelectPerson(person: PersonDirectoryItem): boolean { return !this.personEligibilityReason(person); }
-  rejoin(item: EventParticipationRecord): void { const justification = window.prompt('Justification for rejoining this participant:')?.trim(); if (!justification || this.addBusy()) return; this.addBusy.set(true); this.service.addStaffParticipant(this.resolvedEventId(), { person_id: item.person.id, justification }).subscribe({ next: () => { this.toast.success('Participant rejoined'); this.addBusy.set(false); this.load(); }, error: error => { this.addError.set(error?.error?.detail || 'Participant could not rejoin.'); this.addBusy.set(false); } }); }
-  justifiedAction(item: EventParticipationRecord, action: string): void { const justification = window.prompt('Justification:')?.trim(); if (justification) { this.busyId.set(item.id); this.service.participationAction(item.id, action, { justification }).subscribe({ next: () => { this.toast.success('Participation updated'); this.busyId.set(null); this.load(); }, error: () => { this.toast.error('The action could not be completed.'); this.busyId.set(null); } }); } }
+  rejoin(item: EventParticipationRecord): void { if (this.canRejoin(item)) this.beginParticipationAction(item, 'rejoin'); }
+  justifiedAction(item: EventParticipationRecord, action: string): void { if (['cancel', 'reconfirm', 'replace-ticket', 'rejoin'].includes(action)) this.beginParticipationAction(item, action as ParticipationDialogAction); }
+  beginParticipationAction(item: EventParticipationRecord, action: ParticipationDialogAction): void { if (this.dialogBusy() || (action === 'cancel' && !this.canCancel(item)) || (action === 'rejoin' && !this.canRejoin(item)) || (action === 'replace-ticket' && (!this.access.hasCapability('EVENTS_TICKET_REPLACE') || !item.ticket?.effective_valid)) || (action === 'reconfirm' && (!this.canManage() || item.registration_lifecycle !== 'PENDING_RECONFIRMATION'))) return; this.participationDialog.set({ item, action }); this.dialogReason.set(''); this.dialogError.set(null); }
+  participationDialogContext(): readonly ConfirmationContextItem[] { const dialog = this.participationDialog(); if (!dialog) return []; return [{ label: 'Participant', value: `${dialog.item.person.first_name} ${dialog.item.person.last_name}` }, { label: 'Event', value: this.event()?.name || `Event ${dialog.item.event_id}` }, { label: 'Current status', value: this.lifecycleLabel(dialog.item.registration_lifecycle) }]; }
+  participationDialogTitle(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? 'Cancel registration?' : action === 'replace-ticket' ? 'Replace ticket?' : action === 'reconfirm' ? 'Reconfirm participation?' : 'Rejoin Event?'; }
+  participationDialogMessage(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? "The participant's ticket will no longer be valid, and their reserved place will be released. Their registration history will be retained." : action === 'replace-ticket' ? "The current ticket will no longer be valid, and a new ticket will be issued. The participant's registration and reserved place will remain unchanged." : action === 'reconfirm' ? 'This records staff-assisted reconfirmation for the current participation version.' : 'This creates a new native registration and secure ticket for the cancelled participation.'; }
+  participationDialogReasonLabel(): string { return this.participationDialog()?.action === 'cancel' ? 'Reason for cancellation' : this.participationDialog()?.action === 'replace-ticket' ? 'Reason for replacement' : 'Justification'; }
+  participationDialogReasonPlaceholder(): string { return this.participationDialog()?.action === 'cancel' ? 'Enter the reason for cancelling this registration.' : this.participationDialog()?.action === 'replace-ticket' ? 'Enter the reason for replacing this ticket.' : 'Explain why this participation action is required.'; }
+  participationDialogCancelLabel(): string { return this.participationDialog()?.action === 'cancel' ? 'Keep registration' : 'Cancel'; }
+  participationDialogConfirmLabel(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? 'Cancel registration' : action === 'replace-ticket' ? 'Replace ticket' : action === 'reconfirm' ? 'Reconfirm participation' : 'Rejoin Event'; }
+  participationDialogVariant(): 'primary' | 'destructive-outline' { return this.participationDialog()?.action === 'cancel' ? 'destructive-outline' : 'primary'; }
+  confirmParticipationDialog(): void {
+    const dialog = this.participationDialog(); const reason = this.dialogReason().trim();
+    if (!dialog || this.dialogBusy() || !reason) return;
+    if (reason.length > 4000) { this.dialogError.set('Keep the justification to 4,000 characters or fewer.'); return; }
+    this.dialogBusy.set(true); this.dialogError.set(null);
+    const request = dialog.action === 'rejoin' ? this.service.addStaffParticipant(this.resolvedEventId(), { person_id: dialog.item.person.id, justification: reason }) : this.service.participationAction(dialog.item.id, dialog.action, { justification: reason });
+    request.subscribe({ next: () => { this.dialogBusy.set(false); this.participationDialog.set(null); this.dialogReason.set(''); this.toast.success(dialog.action === 'cancel' ? 'Participation cancelled' : dialog.action === 'replace-ticket' ? 'Ticket replaced' : dialog.action === 'rejoin' ? 'Participant rejoined' : 'Participation reconfirmed'); this.load(); }, error: error => { const parsed = parseApiValidationError(error); this.dialogError.set(parsed.summary ?? parsed.message); this.dialogBusy.set(false); } });
+  }
+  cancelParticipationDialog(): void { if (!this.dialogBusy()) { this.participationDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
+  confirmOverrideDialog(): void {
+    const dialog = this.overrideDialog(); const reason = this.dialogReason().trim();
+    if (!dialog || this.dialogBusy() || !reason) return;
+    if (reason.length > 4000) { this.dialogError.set('Keep the justification to 4,000 characters or fewer.'); return; }
+    let nextValue: string | boolean | null = dialog.currentValue;
+    if (dialog.field !== 'is_paused') { if (!this.dialogDate() || !this.dialogTime()) { this.dialogError.set('Enter both a date and time for the override.'); return; } nextValue = `${this.dialogDate()}T${this.dialogTime()}:00`; }
+    this.dialogBusy.set(true); this.overrideSaving.set(true); this.dialogError.set(null);
+    this.service.overrideRegistration(this.resolvedEventId(), { [dialog.field]: nextValue, expected_revision: this.config()?.revision, justification: reason }).subscribe({ next: response => { this.config.set(response.config); this.loadSettingsDraft(response.config); this.dialogBusy.set(false); this.overrideSaving.set(false); this.overrideDialog.set(null); this.dialogReason.set(''); this.toast.success('Registration restriction override saved'); }, error: error => { const parsed = parseApiValidationError(error); this.dialogError.set(parsed.summary ?? parsed.message); this.dialogBusy.set(false); this.overrideSaving.set(false); } });
+  }
+  cancelOverrideDialog(): void { if (!this.dialogBusy()) { this.overrideDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
+  overrideDialogTitle(): string { const field = this.overrideDialog()?.field; return `Override ${field?.replaceAll('_', ' ') || 'registration restriction'}?`; }
+  overrideDialogMessage(): string { const field = this.overrideDialog()?.field; return `This explicitly overrides the Event ${field?.replaceAll('_', ' ') || 'registration restriction'} and records the decision in audit history.`; }
+  overrideDialogContext(): readonly ConfirmationContextItem[] { return [{ label: 'Event', value: this.event()?.name || `Event ${this.resolvedEventId()}` }, { label: 'Current value', value: String(this.overrideDialog()?.currentValue ?? 'Not set') }]; }
+  overrideDialogNeedsDate(): boolean { return !!this.overrideDialog() && this.overrideDialog()!.field !== 'is_paused'; }
+  private toDateInput(value: Date): string { return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
+  private toTimeInput(value: Date): string { return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`; }
   resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }
   load(): void {
     this.loading.set(true); this.error.set(null);
@@ -299,13 +342,14 @@ export class EventParticipantsSectionComponent {
   canAddParticipant(): boolean { return this.canManage() && this.nativeRegistrationAvailable(); }
   remainingPlaces(summary: EventParticipantsResponse['summary']): number | string { return summary.capacity === null ? (this.nativeRegistrationConfigured() ? 'Unlimited' : 'Unavailable') : (summary.remaining_capacity ?? 0); }
   cancel(item: EventParticipationRecord): void {
-    if (!this.canOverride() || this.busyId() !== null) return;
-    const justification = window.prompt('Justification for cancelling this participation:')?.trim();
-    if (!justification) return;
-    this.busyId.set(item.id);
-    this.service.participationAction(item.id, 'cancel', { justification }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.toast.success('Participation cancelled'); this.busyId.set(null); this.load(); }, error: () => { this.toast.error('Participation could not be cancelled.'); this.busyId.set(null); } });
+    if (this.canCancel(item)) this.beginParticipationAction(item, 'cancel');
   }
   lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  reconfirmationLabel(value: string | null): string { return value ? value : '—'; }
+  ticketReferenceLabel(value: string): string { return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value; }
+  ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket ? 'Suspended' : 'No ticket'; }
+  ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket ? 'warning' : 'muted'; }
   isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
   canCancel(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle !== 'CANCELLED'; }
   canRejoin(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
