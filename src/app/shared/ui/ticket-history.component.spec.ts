@@ -11,7 +11,7 @@ describe('TicketHistoryComponent', () => {
 
   it('labels revoked tickets as Invalidated and sorts previous tickets newest first', () => {
     const component = fixture.componentInstance;
-    const older = { public_id: 'ticket-old', status: 'REVOKED', is_current: false, effective_valid: false, invalidity_reasons: [], created_at: '2026-01-01T10:00:00Z', replaced_at: null, revoked_at: '2026-01-02T10:00:00Z' };
+    const older = { public_id: 'ticket-old', status: 'REVOKED', is_current: false, effective_valid: false, invalidity_reasons: [], recorded_reason: 'registration_cancelled', created_at: '2026-01-01T10:00:00Z', replaced_at: null, revoked_at: '2026-01-02T10:00:00Z' };
     const newer = { ...older, public_id: 'ticket-new', status: 'ISSUED', created_at: '2026-02-01T10:00:00Z', revoked_at: null };
     component.history.set([older, newer]);
     expect(component.statusLabel(older)).toBe('Invalidated');
@@ -30,7 +30,7 @@ describe('TicketHistoryComponent', () => {
 
   it('labels permanently replaced tickets as Replaced rather than Suspended', () => {
     const component = fixture.componentInstance;
-    const replaced = { public_id: 'ticket-replaced', status: 'REPLACED', is_current: false, effective_valid: false, invalidity_reasons: ['TICKET_NOT_CURRENT'], created_at: '2026-01-01T10:00:00Z', replaced_at: '2026-02-01T10:00:00Z', revoked_at: null };
+    const replaced = { public_id: 'ticket-replaced', status: 'REPLACED', is_current: false, effective_valid: false, invalidity_reasons: [], recorded_reason: 'ticket_replaced', created_at: '2026-01-01T10:00:00Z', replaced_at: '2026-02-01T10:00:00Z', revoked_at: null };
 
     expect(component.statusLabel(replaced)).toBe('Replaced');
     expect(component.statusTone(replaced)).toBe('archived');
@@ -39,8 +39,8 @@ describe('TicketHistoryComponent', () => {
   it('explains recorded replacement, cancellation and expiry reasons without guessing unknown revocations', () => {
     const component = fixture.componentInstance;
     const replaced = { public_id: 'ticket-replaced', status: 'REPLACED', is_current: false, effective_valid: false, invalidity_reasons: ['TICKET_NOT_CURRENT'], created_at: '2026-01-01T10:00:00Z', replaced_at: '2026-02-01T10:00:00Z', revoked_at: null };
-    const cancelled = { public_id: 'ticket-cancelled', status: 'REVOKED', is_current: false, effective_valid: false, invalidity_reasons: ['TICKET_NOT_CURRENT'], created_at: '2026-01-01T10:00:00Z', replaced_at: null, revoked_at: '2026-02-01T10:00:00Z' };
-    const expired = { ...cancelled, public_id: 'ticket-expired', invalidity_reasons: ['RECONFIRMATION_EXPIRED'] };
+    const cancelled = { public_id: 'ticket-cancelled', status: 'REVOKED', is_current: false, effective_valid: false, invalidity_reasons: [], recorded_reason: 'registration_cancelled', created_at: '2026-01-01T10:00:00Z', replaced_at: null, revoked_at: '2026-02-01T10:00:00Z' };
+    const expired = { ...cancelled, public_id: 'ticket-expired', recorded_reason: 'reconfirmation_expired' };
     component.registrationLifecycle.set('CANCELLED');
 
     expect(component.restrictionDescriptions(replaced)).toEqual(['This ticket was replaced.']);
@@ -67,8 +67,15 @@ describe('TicketHistoryComponent', () => {
     expect(component.restrictionDescription('EVENT_INVALID')).not.toContain('EVENT_INVALID');
   });
 
-  it('uses the clear empty state when there is no current ticket', () => {
+  it('explains when historical tickets remain but no current ticket exists', () => {
+    const component = fixture.componentInstance;
+    component.history.set([{ public_id: 'ticket-old', status: 'REVOKED', is_current: false, effective_valid: false, invalidity_reasons: [], created_at: '2026-01-01T10:00:00Z', replaced_at: null, revoked_at: '2026-01-02T10:00:00Z' }]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No active ticket exists for this participation.');
+    expect(fixture.nativeElement.textContent).toContain('No current ticket. Previously issued tickets are listed below.');
+  });
+
+  it('uses the never-issued empty state when there is no ticket history', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No ticket has been issued for this participation.');
   });
 });

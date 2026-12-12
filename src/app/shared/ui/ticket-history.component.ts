@@ -27,8 +27,8 @@ export class TicketHistoryComponent {
   }
 
   statusLabel(ticket: EventTicketReference): string {
-    if (ticket.effective_status === 'REVOKED' || ticket.status === 'REVOKED' || !!ticket.revoked_at || ticket.invalidity_reasons.includes('RECONFIRMATION_EXPIRED')) return 'Invalidated';
     if (ticket.status === 'REPLACED' || !!ticket.replaced_at) return 'Replaced';
+    if (ticket.effective_status === 'REVOKED' || ticket.status === 'REVOKED' || !!ticket.revoked_at || ticket.invalidity_reasons.includes('RECONFIRMATION_EXPIRED')) return 'Invalidated';
     if (ticket.effective_valid) return 'Valid';
     return 'Suspended';
   }
@@ -51,7 +51,22 @@ export class TicketHistoryComponent {
   }
 
   restrictionDescriptions(ticket: EventTicketReference): string[] {
+    if (!ticket.is_current) {
+      if (ticket.recorded_reason) return [this.recordedReasonDescription(ticket.recorded_reason, ticket)];
+      if (ticket.status === 'REPLACED' || ticket.replaced_at) return ['This ticket was replaced.'];
+      return [];
+    }
     return ticket.invalidity_reasons.map(reason => this.restrictionDescription(reason, ticket));
+  }
+
+  recordedReasonDescription(reason: string, ticket: EventTicketReference): string {
+    const descriptions: Record<string, string> = {
+      registration_cancelled: 'The registration was cancelled.',
+      reconfirmation_expired: 'The reconfirmation deadline passed.',
+      administrative_override: 'This ticket was invalidated by an authorized staff action.',
+      ticket_replaced: 'This ticket was replaced.',
+    };
+    return descriptions[reason] ?? (ticket.status === 'REVOKED' ? 'This ticket was invalidated.' : 'This ticket is no longer current.');
   }
 
   restrictionDescription(reason: string, ticket?: EventTicketReference): string {
