@@ -393,6 +393,7 @@ export class EventParticipantsSectionComponent {
   ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket?.effective_status === 'REVOKED' || item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || item.ticket?.invalidity_reasons?.includes('RECONFIRMATION_EXPIRED') || (!item.ticket && !!item.ticket_history?.length) ? 'error' : item.ticket ? 'warning' : 'muted'; }
   isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
   canCancel(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && !['CANCELLED', 'EXPIRED'].includes(item.registration_lifecycle || ''); }
-  canReconfirm(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canManage() && this.isNativeParticipation(item) && item.registration_lifecycle === 'PENDING_RECONFIRMATION'; }
+  canReconfirm(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canManage() && this.isNativeParticipation(item) && item.registration_lifecycle === 'PENDING_RECONFIRMATION' && item.action_eligibility?.staff_reconfirmation?.allowed === true; }
+  reconfirmationAvailabilityMessage(item: EventParticipationRecord): string | null { return item.registration_lifecycle === 'PENDING_RECONFIRMATION' && !this.canReconfirm(item) ? item.action_eligibility?.staff_reconfirmation?.message || null : null; }
   canRejoin(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
 }

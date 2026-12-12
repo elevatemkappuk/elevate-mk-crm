@@ -41,11 +41,13 @@ export class PersonEventsSectionComponent implements OnInit {
   cancelOperation(): void { if (!this.dialogBusy()) { this.operationDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
   label(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
   registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  canViewEventDetails(): boolean { return this.access.hasCapability('EVENTS_READ'); }
   registrationStatusTone(row: EventParticipationRecord): StatusBadgeTone { return row.registration_lifecycle === 'CONFIRMED' ? 'success' : row.registration_lifecycle === 'PENDING_RECONFIRMATION' ? 'warning' : this.isNativeParticipation(row) ? 'default' : 'muted'; }
   isNativeParticipation(row: EventParticipationRecord): boolean { return row.registration_lifecycle !== null && row.registration_method !== null; }
   eventCancelled(row: EventParticipationRecord): boolean { return row.event?.status === 'CANCELLED'; }
   canCancel(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && !['CANCELLED', 'EXPIRED'].includes(row.registration_lifecycle || ''); }
-  canReconfirm(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'PENDING_RECONFIRMATION'; }
+  canReconfirm(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'PENDING_RECONFIRMATION' && row.action_eligibility?.staff_reconfirmation?.allowed === true; }
+  reconfirmationAvailabilityMessage(row: EventParticipationRecord): string | null { return row.registration_lifecycle === 'PENDING_RECONFIRMATION' && !this.canReconfirm(row) ? row.action_eligibility?.staff_reconfirmation?.message || null : null; }
   canRejoin(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'CANCELLED'; }
   canViewTicketHistory(row: EventParticipationRecord): boolean { return !!row.ticket || !!row.ticket_history?.length; }
   ticketLabel(row: EventParticipationRecord): string { return row.ticket?.effective_valid ? 'Valid' : row.ticket?.effective_status === 'REVOKED' || row.ticket?.status === 'REVOKED' || row.ticket?.revoked_at || row.ticket?.invalidity_reasons?.includes('RECONFIRMATION_EXPIRED') ? 'Invalidated' : row.ticket ? 'Suspended' : row.ticket_history?.length ? 'Invalidated' : 'No ticket'; }

@@ -87,6 +87,14 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.canReconfirm(expired)).toBe(false);
   });
 
+  it('uses backend staff-reconfirmation eligibility for Community participants', () => {
+    const component = fixture.componentInstance;
+    const pending = { registration_lifecycle: 'PENDING_RECONFIRMATION', registration_method: 'STAFF', action_eligibility: { staff_reconfirmation: { allowed: false, message: 'This participant must reconfirm through Community.' } } } as any;
+    expect(component.canReconfirm(pending)).toBe(false);
+    expect(component.reconfirmationAvailabilityMessage(pending)).toBe('This participant must reconfirm through Community.');
+    expect(component.canReconfirm({ ...pending, action_eligibility: { staff_reconfirmation: { allowed: true, message: null } } })).toBe(true);
+  });
+
   it('refreshes participant data when the parent Event lifecycle changes', () => {
     const component = fixture.componentInstance;
     component.active.set(true);
