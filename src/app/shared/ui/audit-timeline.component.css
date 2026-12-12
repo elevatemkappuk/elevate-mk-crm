@@ -16,6 +16,9 @@
 .audit-event--selectable { cursor: pointer; border-radius: var(--crm-radius-md); padding: var(--crm-space-2); margin: calc(var(--crm-space-2) * -1); }
 .audit-event--selectable:hover, .audit-event--selectable:focus-visible { background: var(--crm-surface-subtle); outline: none; }
 .audit-event__title { color: var(--crm-text-strong); }
+.crm-link, .crm-link:visited { color: var(--crm-action); font-weight: var(--crm-weight-medium); text-decoration: none; }
+.crm-link:hover { color: var(--crm-action-hover, var(--crm-action)); text-decoration: underline; text-underline-offset: .15em; }
+.crm-link:focus-visible { color: var(--crm-action); text-decoration: underline; text-underline-offset: .15em; outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; border-radius: var(--crm-radius-sm); }
 .audit-event__meta { display: flex; flex-wrap: wrap; gap: var(--crm-space-2) var(--crm-space-3); }
 .audit-event__meta-label { margin-right: var(--crm-space-1); color: var(--crm-text-secondary); font-weight: var(--crm-weight-medium); }
 .audit-event small, .audit-pagination p, .audit-changes dd { color: var(--crm-text-muted); }

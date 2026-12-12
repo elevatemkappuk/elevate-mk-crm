@@ -67,6 +67,25 @@ describe('Events activity presentation', () => {
     }), 'event');
     expect(result.reason).toBe('Reconfirmation expiry');
     expect(result.changes).toContainEqual({ label: 'Ticket reference', to: 'Ticket 123' });
-    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '2030 02 04T10:00:00Z' });
+    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '4 Feb 2030, 10:00' });
+  });
+
+  it('projects an authorized cancellation deadline override with its effective deadline', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_REGISTRATION_OVERRIDE', entity_type: 'EventParticipation', category: 'ADMINISTRATIVE_OVERRIDES',
+      operation_title: 'Administrative override', overridden_restriction: 'CANCELLATION_DEADLINE',
+      effective_cancellation_deadline: '2030-02-04T10:00:00Z', override_justification: 'Approved correction',
+    }), 'event');
+    expect(result.title).toBe('Cancellation deadline overridden');
+    expect(result.changes).toContainEqual({ label: 'Overridden restriction', to: 'Cancellation deadline' });
+    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '04 Feb 2030, 10:00' });
+  });
+
+  it('keeps historical overrides generic when authoritative deadline metadata is unavailable', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_REGISTRATION_OVERRIDE', entity_type: 'EventParticipation', category: 'ADMINISTRATIVE_OVERRIDES',
+      operation_title: 'Administrative override', overridden_restriction: 'CANCELLATION_DEADLINE',
+    }), 'event');
+    expect(result.title).toBe('Administrative override');
   });
 });

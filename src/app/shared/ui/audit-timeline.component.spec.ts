@@ -10,7 +10,7 @@ import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.com
 class HostComponent {
   events: AuditTimelineEvent[] = [
     { id: 1, event_type: 'PERSON_CREATED', title: 'Person created', occurred_at: '2026-08-31T10:00:00Z', actor: 'System', tone: 'success' },
-    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', target: 'Target Person', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
+    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', target: 'Target Person', target_url: '/people/2', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
   ];
 }
 
@@ -34,6 +34,9 @@ describe('AuditTimelineComponent', () => {
     expect(element.textContent).toContain('Updated profile');
     expect(element.textContent).toContain('Unknown');
     expect(element.textContent).toContain('Active');
+    const targetLink = element.querySelector('a.crm-link') as HTMLAnchorElement;
+    expect(targetLink).not.toBeNull();
+    expect(targetLink.getAttribute('href')).toBe('/people/2');
   });
 
   it('presents groups and events newest first even when the input is not ordered', () => {

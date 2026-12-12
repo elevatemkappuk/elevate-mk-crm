@@ -39,10 +39,13 @@ export function eventActivityTimeline(entry: EventActivity, parent: ParentKind):
   const lifecycleBefore = structuredValue(entry.previous_values, 'previous_lifecycle');
   const lifecycleAfter = structuredValue(entry.resulting_values, 'new_lifecycle');
   const participant = entry.participant;
+  const isCancellationDeadlineOverride = entry.action === 'EVENT_REGISTRATION_OVERRIDE'
+    && entry.overridden_restriction === 'CANCELLATION_DEADLINE'
+    && !!entry.effective_cancellation_deadline;
   return {
     id: entry.id,
     event_type: entry.action,
-    title: entry.operation_title || title,
+    title: isCancellationDeadlineOverride ? 'Cancellation deadline overridden' : entry.operation_title || title,
     occurred_at: entry.occurred_at,
     actor: entry.actor_name || 'System',
     ...(participant ? { target: participant.name, target_label: 'Participant', target_url: `/people/${participant.id}` } : {}),
@@ -74,6 +77,9 @@ function projectStructuredChanges(entry: EventActivity): AuditTimelineChange[] {
     if (from !== undefined || to !== undefined) changes.push({ label: labels[key], ...(from !== undefined ? { from: formatStructuredValue(from) } : {}), ...(to !== undefined ? { to: formatStructuredValue(to) } : {}) });
   }
   if (entry.overridden_restriction) changes.push({ label: 'Overridden restriction', to: humanize(entry.overridden_restriction) });
+  if (entry.effective_cancellation_deadline) {
+    changes.push({ label: 'Effective cancellation deadline', to: formatStructuredValue(entry.effective_cancellation_deadline) });
+  }
   if (entry.capacity_reservations_released !== null && entry.capacity_reservations_released !== undefined) changes.push({ label: 'Capacity reservations released', to: String(entry.capacity_reservations_released) });
   return changes;
 }

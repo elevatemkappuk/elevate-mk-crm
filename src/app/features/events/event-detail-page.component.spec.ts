@@ -328,6 +328,15 @@ describe('EventDetailPageComponent', () => {
     expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 50, q: undefined, category: undefined });
   });
 
+  it('keeps the activity page indicator derived from the selected page size', () => {
+    const page = fixture.componentInstance;
+    page.activityCount.set(32);
+    expect(page.activityPageSize()).toBe(25);
+    expect(page.activityTotalPages()).toBe(2);
+    page.updateActivityPageSize('50');
+    expect(page.activityTotalPages()).toBe(1);
+  });
+
   it('only exposes the timeline error message after an activity request fails', () => {
     const page = fixture.componentInstance;
     expect(page.activityErrorMessage()).toBeNull();
