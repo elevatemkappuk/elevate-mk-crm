@@ -73,6 +73,15 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.hasHistoricalParticipation({ results: [historical] } as any)).toBe(true);
   });
 
+  it('renders readable separators in Person search results', () => {
+    const component = fixture.componentInstance;
+    component.addDrawerOpen.set(true);
+    component.personResults.set([{ id: 13, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('helen@example.test · Active Member · Active membership');
+    expect(fixture.nativeElement.textContent).not.toContain('Â·');
+  });
+
   it('resets the participant page when the page size changes and calculates total pages', () => {
     const component = fixture.componentInstance;
     spyOn(component, 'load');
