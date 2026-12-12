@@ -312,6 +312,7 @@ export class EventParticipantsSectionComponent {
     if (new Date(current.start_at).getTime() <= Date.now()) return 'Native registration is unavailable because this Event has already started.';
     if (!settings) return 'Native registration has not been initialized for this Event.';
     if (settings.registration_method !== 'NATIVE') return 'Native registration is unavailable for this Event.';
+    if (this.eventFullyBooked()) return 'This event is fully booked.';
     if (settings.is_paused) return 'Native registration is currently paused.';
     if (!settings.registration_open_at || new Date(settings.registration_open_at).getTime() > Date.now()) return 'Native registration has not opened.';
     if (settings.registration_close_at && new Date(settings.registration_close_at).getTime() <= Date.now()) return 'Native registration has closed.';
@@ -325,6 +326,7 @@ export class EventParticipantsSectionComponent {
       if (reason.includes('not opened')) return 'Not open';
       if (reason.includes('closed')) return 'Closed';
       if (reason.includes('paused')) return 'Paused';
+      if (reason.includes('fully booked')) return 'Fully booked';
       if (reason.includes('initialized')) return 'Not initialized';
       return 'Unavailable';
     }
@@ -351,7 +353,11 @@ export class EventParticipantsSectionComponent {
     return this.access.hasCapability('EVENTS_EDIT') && !this.configLoading() && !this.config()
       && !!current && !current.is_archived && current.status === 'SCHEDULED' && new Date(current.start_at).getTime() > Date.now();
   }
-  canAddParticipant(): boolean { return this.canManage() && this.nativeRegistrationAvailable(); }
+  eventFullyBooked(): boolean {
+    const summary = this.response()?.summary;
+    return !!summary && summary.capacity !== null && (summary.remaining_capacity ?? 0) <= 0;
+  }
+  canAddParticipant(): boolean { return this.canManage() && this.nativeRegistrationAvailable() && !this.eventFullyBooked(); }
   remainingPlaces(summary: EventParticipantsResponse['summary']): number | string { return summary.capacity === null ? (this.nativeRegistrationConfigured() ? 'Unlimited' : 'Unavailable') : (summary.remaining_capacity ?? 0); }
   cancel(item: EventParticipationRecord): void {
     if (this.canCancel(item)) this.beginParticipationAction(item, 'cancel');

@@ -44,6 +44,14 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('Unavailable');
   });
 
+  it('disables participant addition when the backend summary reports no remaining capacity', () => {
+    const component = fixture.componentInstance;
+    component.response.set({ count: 1, next: null, previous: null, results: [], summary: { total_going: 1, occupied_capacity: 1, capacity: 1, remaining_capacity: 0, pending_reconfirmations: 0 } });
+    expect(component.eventFullyBooked()).toBe(true);
+    component.response.update(value => value ? { ...value, summary: { ...value.summary, remaining_capacity: 1 } } : value);
+    expect(component.eventFullyBooked()).toBe(false);
+  });
+
   it('resets participant filters and pagination together', () => {
     const component = fixture.componentInstance;
     spyOn(component, 'load');
@@ -143,12 +151,12 @@ describe('EventParticipantsSectionComponent', () => {
   it('renders operation registration errors as an accessible alert with a clear heading', () => {
     fixture.componentInstance.active.set(true);
     fixture.componentInstance.addDrawerOpen.set(true);
-    fixture.componentInstance.addError.set('The Event is currently at capacity.');
+    fixture.componentInstance.addError.set('This event is fully booked.');
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('.crm-error--operation[role="alert"]');
     expect(alert?.querySelector('h3')?.textContent).toContain('Registration unsuccessful');
-    expect(alert?.querySelector('p')?.textContent).toContain('The Event is currently at capacity.');
+    expect(alert?.querySelector('p')?.textContent).toContain('This event is fully booked.');
     expect(alert?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
