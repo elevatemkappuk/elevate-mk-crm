@@ -27,7 +27,7 @@ export class TicketHistoryComponent {
   }
 
   statusLabel(ticket: EventTicketReference): string {
-    if (ticket.status === 'REVOKED' || !!ticket.revoked_at) return 'Invalidated';
+    if (ticket.effective_status === 'REVOKED' || ticket.status === 'REVOKED' || !!ticket.revoked_at || ticket.invalidity_reasons.includes('RECONFIRMATION_EXPIRED')) return 'Invalidated';
     if (ticket.status === 'REPLACED' || !!ticket.replaced_at) return 'Replaced';
     if (ticket.effective_valid) return 'Valid';
     return 'Suspended';
