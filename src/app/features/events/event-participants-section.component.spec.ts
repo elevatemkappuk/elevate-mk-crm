@@ -44,6 +44,18 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('Unavailable');
   });
 
+  it('keeps registered-on data separate from reconfirmation presentation', () => {
+    const item = { registered_at: '2026-12-01T18:30:00Z', reconfirmation_deadline: '2026-12-03T18:30:00Z', registration_lifecycle: 'PENDING_RECONFIRMATION', registration_method: 'STAFF' } as any;
+    expect(item.registered_at).not.toBe(item.reconfirmation_deadline);
+    expect(fixture.componentInstance.registrationSourceLabel(item.registration_method)).toBe('Staff');
+    expect(fixture.componentInstance.lifecycleLabel(item.registration_lifecycle)).toBe('Pending Reconfirmation');
+  });
+
+  it('uses the positive badge tone for confirmed registration status', () => {
+    const confirmed = { registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE' } as any;
+    expect(fixture.componentInstance.participantRegistrationStatusTone(confirmed)).toBe('success');
+  });
+
   it('disables participant addition when the backend summary reports no remaining capacity', () => {
     const component = fixture.componentInstance;
     component.response.set({ count: 1, next: null, previous: null, results: [], summary: { total_going: 1, occupied_capacity: 1, capacity: 1, remaining_capacity: 0, pending_reconfirmations: 0 } });

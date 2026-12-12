@@ -11,7 +11,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
 import { ToastService } from '../../shared/ui/toast.service';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AddPersonDrawerComponent } from '../people/add-person-drawer.component';
 import { TicketHistoryComponent } from '../../shared/ui/ticket-history.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
@@ -25,7 +25,7 @@ type OverrideDialogField = 'registration_open_at' | 'registration_close_at' | 'c
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, ReactiveFormsModule, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmActionMenuDirective, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
@@ -364,6 +364,8 @@ export class EventParticipantsSectionComponent {
   }
   lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
   registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  canViewPersonLink(): boolean { return this.access.hasCapability('PERSON_CONTACT_READ') || this.access.hasCapability('PERSON_DEMOGRAPHIC_READ'); }
+  participantRegistrationStatusTone(item: EventParticipationRecord): StatusBadgeTone { return item.registration_lifecycle === 'CONFIRMED' ? 'success' : this.isNativeParticipation(item) ? 'default' : 'muted'; }
   reconfirmationLabel(value: string | null): string { return value ? value : '—'; }
   ticketReferenceLabel(value: string): string { return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value; }
   ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at ? 'Invalidated' : item.ticket ? 'Suspended' : item.ticket_history?.length ? 'Invalidated' : 'No ticket'; }

@@ -11,3 +11,4 @@
 .person-events-actions .icon-button:hover:not(:disabled), .person-events-actions .icon-button:focus-visible { background: var(--crm-surface-subtle); outline: 2px solid var(--crm-focus-ring); outline-offset: 1px; }
 .person-events-actions .icon-button svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .crm-table small { display: block; color: var(--crm-muted-text, #667085); }
+.registered-on { display: grid; gap: .15rem; white-space: nowrap; }

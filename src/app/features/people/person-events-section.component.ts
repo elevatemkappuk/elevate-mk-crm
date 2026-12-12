@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EventsService } from '../../core/events/events.service';
 import { EventParticipationRecord } from '../../core/events/events.types';
@@ -14,7 +15,7 @@ import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shar
 
 type PersonParticipationAction = 'cancel' | 'reconfirm' | 'replace-ticket' | 'rejoin';
 
-@Component({ selector: 'app-person-events-section', imports: [CommonModule, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, ConfirmationDialogComponent], templateUrl: './person-events-section.component.html', styleUrl: './person-events-section.component.css' })
+@Component({ selector: 'app-person-events-section', imports: [CommonModule, RouterLink, CrmSectionCardComponent, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, ConfirmationDialogComponent], templateUrl: './person-events-section.component.html', styleUrl: './person-events-section.component.css' })
 export class PersonEventsSectionComponent implements OnInit {
   readonly personId = input.required<number>();
   readonly personName = input<string | null>(null);
@@ -39,6 +40,8 @@ export class PersonEventsSectionComponent implements OnInit {
   confirmOperation(): void { const operation = this.operationDialog(); const reason = this.dialogReason().trim(); if (!operation || this.dialogBusy() || !reason) return; if (reason.length > 4000) { this.dialogError.set('Keep the justification to 4,000 characters or fewer.'); return; } this.dialogBusy.set(true); this.dialogError.set(null); if (operation.action === 'rejoin') { this.events.addStaffParticipant(operation.row.event_id, { person_id: this.personId(), justification: reason }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.toast.success('Participant rejoined'); this.dialogBusy.set(false); this.cancelOperation(); this.load(); }, error: error => { this.dialogBusy.set(false); this.dialogError.set(error?.error?.detail || 'The participation action could not be completed.'); } }); return; } this.action(operation.row, operation.action, reason); }
   cancelOperation(): void { if (!this.dialogBusy()) { this.operationDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
   label(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  registrationStatusTone(row: EventParticipationRecord): StatusBadgeTone { return row.registration_lifecycle === 'CONFIRMED' ? 'success' : this.isNativeParticipation(row) ? 'default' : 'muted'; }
   isNativeParticipation(row: EventParticipationRecord): boolean { return row.registration_lifecycle !== null && row.registration_method !== null; }
   canCancel(row: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle !== 'CANCELLED'; }
   canReconfirm(row: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'PENDING_RECONFIRMATION'; }

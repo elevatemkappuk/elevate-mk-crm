@@ -38,6 +38,8 @@
 .participant-identity > span:last-child { min-width: 0; }
 .participant-identity strong { display: block; }
 .participant-table-wrap .crm-table td:first-child small { margin-top: .2rem; }
+.registered-on { display: grid; gap: .15rem; white-space: nowrap; }
+.participant-name-link { display: block; color: var(--crm-text-strong); font-weight: var(--crm-weight-medium); }
 .ticket-reference { display: grid; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .ticket-reference:disabled { cursor: default; }
 .participant-row-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: .5rem; }

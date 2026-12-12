@@ -23,13 +23,15 @@ export class TicketHistoryComponent {
 
   statusLabel(ticket: EventTicketReference): string {
     if (ticket.status === 'REVOKED' || !!ticket.revoked_at) return 'Invalidated';
+    if (ticket.status === 'REPLACED' || !!ticket.replaced_at) return 'Replaced';
     if (ticket.effective_valid) return 'Valid';
     return 'Suspended';
   }
 
   statusTone(ticket: EventTicketReference): StatusBadgeTone {
-    if (this.statusLabel(ticket) === 'Invalidated') return 'error';
-    if (this.statusLabel(ticket) === 'Valid') return 'success';
+    const label = this.statusLabel(ticket);
+    if (label === 'Invalidated' || label === 'Replaced') return 'error';
+    if (label === 'Valid') return 'success';
     return 'warning';
   }
 

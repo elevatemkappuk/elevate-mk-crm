@@ -28,6 +28,14 @@ describe('TicketHistoryComponent', () => {
     expect(component.previousTickets().map(ticket => ticket.public_id)).toEqual(['ticket-previous']);
   });
 
+  it('labels permanently replaced tickets as Replaced rather than Suspended', () => {
+    const component = fixture.componentInstance;
+    const replaced = { public_id: 'ticket-replaced', status: 'REPLACED', is_current: false, effective_valid: false, invalidity_reasons: ['TICKET_NOT_CURRENT'], created_at: '2026-01-01T10:00:00Z', replaced_at: '2026-02-01T10:00:00Z', revoked_at: null };
+
+    expect(component.statusLabel(replaced)).toBe('Replaced');
+    expect(component.statusTone(replaced)).toBe('error');
+  });
+
   it('uses the clear empty state when there is no current ticket', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No active ticket exists for this participation.');
