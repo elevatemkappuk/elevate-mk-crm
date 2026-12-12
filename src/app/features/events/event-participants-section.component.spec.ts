@@ -214,6 +214,35 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Â·');
   });
 
+  it('shows a distinct zero-result state after a successful Person search', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    spyOn(service, 'searchRegistrationPeople').and.returnValue(of({ results: [] } as any));
+
+    component.searchPeople('Nobody');
+    fixture.detectChanges();
+
+    expect(component.personSearchLoading()).toBe(false);
+    expect(component.personSearchError()).toBeNull();
+    expect(component.personSearchCompleted()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('No matching people found');
+    expect(fixture.nativeElement.textContent).toContain('Try another name or email address, or create a new Contact.');
+    expect(fixture.nativeElement.textContent).toContain('Create Contact');
+  });
+
+  it('keeps the zero-result state separate from a search failure', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    spyOn(service, 'searchRegistrationPeople').and.returnValue(throwError(() => new Error('search failed')));
+
+    component.searchPeople('Nobody');
+    fixture.detectChanges();
+
+    expect(component.personSearchCompleted()).toBe(true);
+    expect(component.personSearchError()).toBe('People could not be searched right now. Please try again.');
+    expect(fixture.nativeElement.textContent).not.toContain('No matching people found');
+  });
+
   it('resets the participant page when the page size changes and calculates total pages', () => {
     const component = fixture.componentInstance;
     spyOn(component, 'load');
@@ -327,6 +356,18 @@ describe('EventParticipantsSectionComponent', () => {
     fixture.componentInstance.contactCreated(person);
     expect(fixture.componentInstance.selectedPerson()?.id).toBe(9);
     expect(fixture.componentInstance.contactDrawerOpen()).toBe(false);
+  });
+
+  it('refreshes the created Contact projection without registering or navigating away', () => {
+    const person = { id: 9, first_name: 'New', last_name: 'Contact', primary_email: 'new@example.test', mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '' } as any;
+    const service = TestBed.inject(EventsService);
+    const search = spyOn(service, 'searchRegistrationPeople').and.returnValue(of({ count: 1, next: null, previous: null, results: [{ ...person, relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null }] } as any));
+
+    fixture.componentInstance.contactCreated(person);
+
+    expect(search).toHaveBeenCalledWith(7, 'new@example.test');
+    expect(fixture.componentInstance.selectedPerson()?.id).toBe(9);
+    expect(fixture.componentInstance.addBusy()).toBe(false);
   });
 
   it('does not treat restricted email information as a missing email', () => {

@@ -20,6 +20,7 @@
         <app-person-form
           [initialPerson]="person()"
           [member]="mode() === 'member'"
+          [contactEmailRequired]="mode() === 'contact'"
           [submitLabel]="submitLabel()"
           [pending]="submitting()"
           [emailError]="emailFieldError()"

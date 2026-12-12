@@ -36,6 +36,7 @@ export class PersonWritePageComponent {
   readonly drawer = input(false);
   readonly initialMode = input<WriteMode | null>(null);
   readonly lockMode = input(false);
+  readonly suppressCreationNavigation = input(false);
   readonly existingPerson = input<PersonListItem | null>(null);
   readonly cancelled = output<void>();
   readonly saved = output<PersonListItem>();
@@ -54,7 +55,7 @@ export class PersonWritePageComponent {
   readonly canManagePeople = computed(() => canManagePeople(this.auth.currentUser()));
   readonly contactFieldsEditable = computed(() => this.canManagePeople() && !!this.staffAccess?.hasCapability('PERSON_CONTACT_READ'));
   readonly demographicFieldsEditable = computed(() => this.canManagePeople() && !!this.staffAccess?.hasCapability('PERSON_DEMOGRAPHIC_READ'));
-  readonly submitLabel = computed(() => this.mode() === 'edit' ? 'Save changes' : this.drawer() ? 'Add person' : this.mode() === 'contact' ? 'Create Contact' : 'Create Member');
+  readonly submitLabel = computed(() => this.mode() === 'edit' ? 'Save changes' : this.mode() === 'contact' ? 'Create Contact' : this.drawer() ? 'Add person' : 'Create Member');
   readonly intro = computed(() => this.mode() === 'member' ? 'Create a new Person and active Membership in one step.' : this.mode() === 'contact' ? 'Create a new CRM Person without a Membership.' : 'Update the Person-owned details for this CRM record.');
   canSubmit(): boolean { return !this.submitting() && this.canManagePeople() && !!this.personForm() && this.personForm()!.canSubmit(); }
   readonly duplicateMessage = computed(() => {
@@ -71,6 +72,12 @@ export class PersonWritePageComponent {
   });
 
   constructor() {
+    effect(() => {
+      const initialMode = this.initialMode();
+      if (initialMode && this.mode() !== 'edit' && this.mode() !== initialMode) {
+        this.mode.set(initialMode);
+      }
+    });
     effect(() => {
       const staffAccess = this.staffAccess;
       if (!staffAccess?.isReady()) return;
@@ -98,7 +105,10 @@ export class PersonWritePageComponent {
   }
 }
   submit(submission: PersonFormSubmission): void {
-    if (this.submitting() || !this.canManagePeople()) { return; }
+    if (this.submitting() || !this.canManagePeople() || !this.canSubmit()) {
+      this.personForm()?.form.markAllAsTouched();
+      return;
+    }
     this.emailFieldError.set(null);
     this.mobileFieldError.set(null);
     this.pendingSubmission.set(submission);
@@ -202,7 +212,7 @@ export class PersonWritePageComponent {
           ...(identityOverride && 'allow_duplicate_mobile' in identityOverride ? identityOverride : {}),
         } satisfies UpdatePersonRequest);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (person) => { this.submitting.set(false); this.saved.emit(person); const returnEventId = Number(this.route.snapshot.queryParamMap.get('return_event_id')); const returnTab = this.route.snapshot.queryParamMap.get('return_tab'); if (this.mode() === 'contact' && returnEventId > 0 && returnTab === 'participants') { void this.router.navigate(['/events', returnEventId], { queryParams: { tab: returnTab, person_id: person.id } }); } else if (!this.drawer() || this.mode() !== 'edit') void this.router.navigate(['/people', person.id]); },
+      next: (person) => { this.submitting.set(false); this.saved.emit(person); const returnEventId = Number(this.route.snapshot.queryParamMap.get('return_event_id')); const returnTab = this.route.snapshot.queryParamMap.get('return_tab'); if (!this.suppressCreationNavigation() && this.mode() === 'contact' && returnEventId > 0 && returnTab === 'participants') { void this.router.navigate(['/events', returnEventId], { queryParams: { tab: returnTab, person_id: person.id } }); } else if ((!this.drawer() || this.mode() !== 'edit') && !this.suppressCreationNavigation()) void this.router.navigate(['/people', person.id]); },
       error: (error: HttpErrorResponse) => { this.submitting.set(false); this.handleError(error); },
     });
   }

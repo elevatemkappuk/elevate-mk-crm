@@ -59,6 +59,10 @@ export class EventParticipantsSectionComponent {
   readonly configError = signal<string | null>(null);
   readonly personQuery = signal('');
   readonly personResults = signal<PersonDirectoryItem[]>([]);
+  readonly personSearchLoading = signal(false);
+  readonly personSearchError = signal<string | null>(null);
+  private readonly personSearchCompletedState = signal(false);
+  readonly personSearchCompleted = computed(() => this.personSearchCompletedState() && !this.selectedPerson());
   readonly selectedPerson = signal<PersonDirectoryItem | null>(null);
   readonly addJustification = signal('');
   readonly addJustificationControl = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(4000)] });
@@ -130,7 +134,9 @@ export class EventParticipantsSectionComponent {
     if (field === 'is_paused') { this.dialogDate.set(''); this.dialogTime.set(''); }
     else { const current = typeof value === 'string' ? value : ''; const parts = this.settingParts(current || null); this.dialogDate.set(parts.date); this.dialogTime.set(parts.time); }
   }
-  searchPeople(value: string): void { this.personQuery.set(value); this.selectedPerson.set(null); this.addError.set(null); if (value.trim().length < 2) { this.personResults.set([]); return; } this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({ next: response => this.personResults.set(response.results), error: () => this.personResults.set([]) }); }
+  searchPeople(value: string): void { this.personQuery.set(value); this.selectedPerson.set(null); this.addError.set(null); this.personSearchError.set(null); this.personSearchCompletedState.set(false); if (value.trim().length < 2) { this.personResults.set([]); this.personSearchLoading.set(false); return; } this.personSearchLoading.set(true); this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({ next: response => { this.personResults.set(response.results); this.personSearchCompletedState.set(true); this.personSearchLoading.set(false); }, error: () => { this.personResults.set([]); this.personSearchCompletedState.set(true); this.personSearchLoading.set(false); this.personSearchError.set('People could not be searched right now. Please try again.'); } }); }
+
+  selectPerson(person: PersonDirectoryItem): void { this.selectedPerson.set(person); this.personResults.set([]); this.personSearchCompletedState.set(false); this.personSearchError.set(null); }
   openAddDrawer(): void { this.addError.set(null); this.contactCreatedNotice.set(null); this.addDrawerOpen.set(true); }
   openContactDrawer(): void { if (this.addBusy()) return; this.addError.set(null); this.contactDrawerOpen.set(true); }
   contactCreated(person: PersonListItem): void {
@@ -145,6 +151,14 @@ export class EventParticipantsSectionComponent {
     this.personQuery.set(`${person.first_name} ${person.last_name}`.trim());
     this.contactCreatedNotice.set('Contact created. Review the eligibility requirements before registering this person.');
     this.contactDrawerOpen.set(false);
+    this.toast.success('Contact created', 'Review the eligibility requirements before registering this person.');
+    const lookup = person.primary_email || `${person.first_name} ${person.last_name}`.trim();
+    this.service.searchRegistrationPeople(this.resolvedEventId(), lookup).subscribe({
+      next: response => {
+        const refreshed = response.results.find(candidate => candidate.id === person.id);
+        if (refreshed) this.selectedPerson.set(refreshed);
+      },
+    });
   }
   closeAddDrawer(): void { if (!this.addBusy()) this.addDrawerOpen.set(false); }
   openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
@@ -440,7 +454,7 @@ export class EventParticipantsSectionComponent {
   remainingPlaces(summary: EventParticipantsResponse['summary']): number | string { return summary.capacity === null ? (this.nativeRegistrationConfigured() ? 'Unlimited' : 'Unavailable') : (summary.remaining_capacity ?? 0); }
   cancel(item: EventParticipationRecord): void {
     if (item.action_eligibility?.cancellation?.ordinary_allowed) this.beginParticipationAction(item, 'cancel');
-    else if (this.canCancelOverride(item)) this.beginParticipationAction(item, 'override-cancel');
+    else return;
   }
   lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
   registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
@@ -451,7 +465,7 @@ export class EventParticipantsSectionComponent {
   ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket?.effective_status === 'REVOKED' || item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || item.ticket?.invalidity_reasons?.includes('RECONFIRMATION_EXPIRED') ? 'Invalidated' : item.ticket ? 'Suspended' : item.ticket_history?.length ? 'Invalidated' : 'No ticket'; }
   ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket?.effective_status === 'REVOKED' || item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || item.ticket?.invalidity_reasons?.includes('RECONFIRMATION_EXPIRED') || (!item.ticket && !!item.ticket_history?.length) ? 'error' : item.ticket ? 'warning' : 'muted'; }
   isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
-  canCancel(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.isNativeParticipation(item) && ((this.canManage() && item.action_eligibility?.cancellation?.ordinary_allowed === true) || this.canCancelOverride(item)); }
+  canCancel(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.isNativeParticipation(item) && this.canManage() && item.action_eligibility?.cancellation?.ordinary_allowed === true; }
   canCancelOverride(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.action_eligibility?.cancellation?.override_available === true; }
   canReconfirm(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canManage() && this.isNativeParticipation(item) && item.registration_lifecycle === 'PENDING_RECONFIRMATION' && item.action_eligibility?.staff_reconfirmation?.allowed === true; }
   participationAvailabilityMessages(item: EventParticipationRecord): string[] { const messages: string[] = []; if (item.registration_lifecycle === 'PENDING_RECONFIRMATION' && !this.canReconfirm(item)) { const message = item.action_eligibility?.staff_reconfirmation?.message; if (message) messages.push(message); } if (item.action_eligibility?.cancellation?.ordinary_allowed === false) { const message = item.action_eligibility.cancellation.message; if (message && !messages.includes(message)) messages.push(message); } return messages; }
