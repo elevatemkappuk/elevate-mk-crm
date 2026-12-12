@@ -22,6 +22,7 @@ import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shar
 
 type ParticipationDialogAction = 'cancel' | 'reconfirm' | 'replace-ticket' | 'rejoin';
 type OverrideDialogField = 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused';
+const DEFAULT_PARTICIPANT_PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-event-participants-section',
@@ -48,7 +49,7 @@ export class EventParticipantsSectionComponent {
   readonly sourceFilter = signal('');
   readonly ticketFilter = signal('');
   readonly page = signal(1);
-  readonly pageSize = signal(25);
+  readonly pageSize = signal(DEFAULT_PARTICIPANT_PAGE_SIZE);
   readonly pageSizes = [10, 25, 50];
   readonly busyId = signal<number | null>(null);
   readonly config = signal<EventRegistrationConfig | null>(null);
@@ -303,7 +304,7 @@ export class EventParticipantsSectionComponent {
   search(value: string): void { this.query.set(value); this.page.set(1); this.load(); }
   updateParticipantFilter(field: 'lifecycleFilter' | 'sourceFilter' | 'ticketFilter', value: string): void { this[field].set(value); this.page.set(1); this.load(); }
   resetParticipantFilters(): void { this.query.set(''); this.lifecycleFilter.set(''); this.sourceFilter.set(''); this.ticketFilter.set(''); this.page.set(1); this.load(); }
-  updatePageSize(value: string): void { this.pageSize.set(Number(value) || 25); this.page.set(1); this.load(); }
+  updatePageSize(value: string): void { this.pageSize.set(Number(value) || DEFAULT_PARTICIPANT_PAGE_SIZE); this.page.set(1); this.load(); }
   totalPages(): number { return Math.max(1, Math.ceil((this.response()?.count ?? 0) / this.pageSize())); }
   hasHistoricalParticipation(data: EventParticipantsResponse): boolean { return data.results.some(item => !this.isNativeParticipation(item)); }
   participantFilterCount(): number { return [this.query(), this.lifecycleFilter(), this.sourceFilter(), this.ticketFilter()].filter(Boolean).length; }
@@ -383,6 +384,7 @@ export class EventParticipantsSectionComponent {
   ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket?.effective_status === 'REVOKED' || item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || item.ticket?.invalidity_reasons?.includes('RECONFIRMATION_EXPIRED') ? 'Invalidated' : item.ticket ? 'Suspended' : item.ticket_history?.length ? 'Invalidated' : 'No ticket'; }
   ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket?.effective_status === 'REVOKED' || item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || item.ticket?.invalidity_reasons?.includes('RECONFIRMATION_EXPIRED') || (!item.ticket && !!item.ticket_history?.length) ? 'error' : item.ticket ? 'warning' : 'muted'; }
   isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
-  canCancel(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle !== 'CANCELLED'; }
+  canCancel(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && !['CANCELLED', 'EXPIRED'].includes(item.registration_lifecycle || ''); }
+  canReconfirm(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canManage() && this.isNativeParticipation(item) && item.registration_lifecycle === 'PENDING_RECONFIRMATION'; }
   canRejoin(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
 }

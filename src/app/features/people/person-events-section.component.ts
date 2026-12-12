@@ -44,7 +44,7 @@ export class PersonEventsSectionComponent implements OnInit {
   registrationStatusTone(row: EventParticipationRecord): StatusBadgeTone { return row.registration_lifecycle === 'CONFIRMED' ? 'success' : row.registration_lifecycle === 'PENDING_RECONFIRMATION' ? 'warning' : this.isNativeParticipation(row) ? 'default' : 'muted'; }
   isNativeParticipation(row: EventParticipationRecord): boolean { return row.registration_lifecycle !== null && row.registration_method !== null; }
   eventCancelled(row: EventParticipationRecord): boolean { return row.event?.status === 'CANCELLED'; }
-  canCancel(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle !== 'CANCELLED'; }
+  canCancel(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && !['CANCELLED', 'EXPIRED'].includes(row.registration_lifecycle || ''); }
   canReconfirm(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'PENDING_RECONFIRMATION'; }
   canRejoin(row: EventParticipationRecord): boolean { return !this.eventCancelled(row) && this.canOverride() && this.isNativeParticipation(row) && row.registration_lifecycle === 'CANCELLED'; }
   canViewTicketHistory(row: EventParticipationRecord): boolean { return !!row.ticket || !!row.ticket_history?.length; }

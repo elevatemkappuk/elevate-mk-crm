@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { EventsService } from '../../core/events/events.service';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
 
 describe('EventParticipantsSectionComponent', () => {
@@ -77,6 +78,13 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.canCancel(pending)).toBe(false);
     expect(component.canRejoin({ ...pending, registration_lifecycle: 'CANCELLED' })).toBe(false);
     expect(component.canOverride()).toBe(false);
+  });
+
+  it('hides cancellation and reconfirmation for expired registrations', () => {
+    const component = fixture.componentInstance;
+    const expired = { registration_lifecycle: 'EXPIRED', registration_method: 'NATIVE' } as any;
+    expect(component.canCancel(expired)).toBe(false);
+    expect(component.canReconfirm(expired)).toBe(false);
   });
 
   it('refreshes participant data when the parent Event lifecycle changes', () => {
@@ -165,6 +173,29 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.pageSize()).toBe(50);
     expect(component.page()).toBe(1);
     expect(component.totalPages()).toBe(2);
+    expect(component.load).toHaveBeenCalled();
+  });
+
+  it('defaults the Participants request and selector to 25 while preserving available options', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    const participants = spyOn(service, 'participants').and.returnValue(of({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } } as any));
+
+    expect(component.pageSize()).toBe(25);
+    expect(component.pageSizes).toEqual([10, 25, 50]);
+    component.load();
+
+    expect(participants).toHaveBeenCalledWith(7, jasmine.objectContaining({ page: 1, page_size: 25 }));
+  });
+
+  it('preserves a selected page size when filters trigger a reload', () => {
+    const component = fixture.componentInstance;
+    spyOn(component, 'load');
+    component.pageSize.set(50);
+
+    component.updateParticipantFilter('lifecycleFilter', 'CONFIRMED');
+
+    expect(component.pageSize()).toBe(50);
     expect(component.load).toHaveBeenCalled();
   });
 
