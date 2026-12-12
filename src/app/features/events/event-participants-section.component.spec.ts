@@ -265,6 +265,14 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.registrationStatusTone()).toBe('warning');
   });
 
+  it('opens registration after publication when the opening date is blank', () => {
+    fixture.componentRef.setInput('event', { id: 7, public_id: 'evt-7', name: 'Published Event', short_description: '', description_html: '', start_at: '2099-01-01T10:00:00Z', end_at: null, timezone: 'UTC', format: 'ONLINE', visibility: 'PUBLIC', status: 'SCHEDULED', publication_status: 'PUBLISHED', is_archived: false, venue: null, tag_names: [] });
+    fixture.componentInstance.configLoading.set(false);
+    fixture.componentInstance.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 1 } as any);
+    expect(fixture.componentInstance.nativeRegistrationAvailable()).toBe(true);
+    expect(fixture.componentInstance.registrationStatusLabel()).toBe('Open');
+  });
+
   it('blocks a Contact without email when the Event requires usable contact details', () => {
     fixture.componentInstance.config.set({ eligibility_policy: { require_usable_email: false }, registration_method: 'NATIVE' } as any);
     const person = { id: 4, first_name: 'No', last_name: 'Email', primary_email: null, mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '', relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null } as any;

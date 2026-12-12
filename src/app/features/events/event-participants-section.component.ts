@@ -300,7 +300,7 @@ export class EventParticipantsSectionComponent {
       error: () => { this.error.set('Participants could not be loaded.'); this.loading.set(false); },
     });
   }
-  private eventRefreshKey(): string { const currentEvent = this.event(); return `${currentEvent?.id ?? this.resolvedEventId()}|${currentEvent?.status ?? ''}|${currentEvent?.is_archived ?? ''}|${currentEvent?.start_at ?? ''}`; }
+  private eventRefreshKey(): string { const currentEvent = this.event(); return `${currentEvent?.id ?? this.resolvedEventId()}|${currentEvent?.status ?? ''}|${currentEvent?.publication_status ?? ''}|${currentEvent?.is_archived ?? ''}|${currentEvent?.start_at ?? ''}`; }
   search(value: string): void { this.query.set(value); this.page.set(1); this.load(); }
   updateParticipantFilter(field: 'lifecycleFilter' | 'sourceFilter' | 'ticketFilter', value: string): void { this[field].set(value); this.page.set(1); this.load(); }
   resetParticipantFilters(): void { this.query.set(''); this.lifecycleFilter.set(''); this.sourceFilter.set(''); this.ticketFilter.set(''); this.page.set(1); this.load(); }
@@ -335,7 +335,11 @@ export class EventParticipantsSectionComponent {
     if (settings.registration_method !== 'NATIVE') return 'Native registration is unavailable for this Event.';
     if (this.eventFullyBooked()) return 'This event is fully booked.';
     if (settings.is_paused) return 'Native registration is currently paused.';
-    if (!settings.registration_open_at || new Date(settings.registration_open_at).getTime() > Date.now()) return 'Native registration has not opened.';
+    if (settings.registration_open_at) {
+      if (new Date(settings.registration_open_at).getTime() > Date.now()) return 'Native registration has not opened.';
+    } else if (current.publication_status !== 'PUBLISHED') {
+      return 'Native registration has not opened.';
+    }
     if (settings.registration_close_at && new Date(settings.registration_close_at).getTime() <= Date.now()) return 'Native registration has closed.';
     return '';
   }
