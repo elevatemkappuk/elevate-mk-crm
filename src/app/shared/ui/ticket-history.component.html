@@ -1,27 +1,37 @@
 <section class="ticket-history" aria-label="Ticket history">
   <section class="ticket-history__section" aria-labelledby="current-ticket-heading">
-    <h3 id="current-ticket-heading">Current ticket</h3>
+    <div class="ticket-history__heading">
+      <div>
+        <h3 id="current-ticket-heading">Current ticket</h3>
+      </div>
+    </div>
     @if (current(); as ticket) {
-      <article class="ticket-card">
-        <div class="ticket-card__header"><app-status-badge [label]="statusLabel(ticket)" [tone]="statusTone(ticket)" /><span>{{ ticket.is_current ? 'Current' : 'Previous' }}</span></div>
-        <div class="ticket-reference-row"><div><span class="ticket-field-label">Ticket reference</span><code>{{ ticket.public_id }}</code></div><button class="icon-button icon-button--neutral" type="button" [attr.aria-label]="'Copy ticket reference ' + ticket.public_id" title="Copy ticket reference" (click)="copyReference(ticket)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 8h11v11H8zM5 16H4V4h12v1" /></svg></button></div>
+      <article class="ticket-card ticket-card--current">
+        <div class="ticket-card__header">
+          <div class="ticket-card__title"><span class="ticket-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><path d="M8 9h8M8 13h5" /></svg></span><strong>Ticket</strong></div>
+          <app-status-badge [label]="statusLabel(ticket)" [tone]="statusTone(ticket)" />
+        </div>
+        <div class="ticket-reference-row">
+          <div class="ticket-reference-field"><span class="ticket-field-label">Ticket reference</span><code>{{ ticket.public_id }}</code></div>
+          <button class="icon-button icon-button--neutral" type="button" [attr.aria-label]="'Copy ticket reference ' + ticket.public_id" title="Copy ticket reference" (click)="copyReference(ticket)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 8h11v11H8zM5 16H4V4h12v1" /></svg></button>
+        </div>
         <div class="ticket-card__fields"><div><span class="ticket-field-label">Issued</span><time [attr.datetime]="ticket.created_at">{{ ticket.created_at | date:'medium' }}</time></div>@if (ticket.replaced_at) { <div><span class="ticket-field-label">Replaced</span><time [attr.datetime]="ticket.replaced_at">{{ ticket.replaced_at | date:'medium' }}</time></div> }@if (ticket.revoked_at) { <div><span class="ticket-field-label">Invalidated</span><time [attr.datetime]="ticket.revoked_at">{{ ticket.revoked_at | date:'medium' }}</time></div> }</div>
         @if (!ticket.effective_valid && ticket.invalidity_reasons.length) { <p class="ticket-reasons" role="note">{{ ticket.invalidity_reasons.join('; ') }}</p> }
         @if (copiedReference() === ticket.public_id) { <p class="ticket-copy-status" role="status">Ticket reference copied.</p> }
       </article>
-    } @else { <p class="ticket-empty">No active ticket exists for this participation.</p> }
+    } @else { <p class="ticket-empty ticket-empty--card">No active ticket exists for this participation. A ticket has not been issued or the previous ticket is no longer current.</p> }
   </section>
-  <section class="ticket-history__section" aria-labelledby="previous-tickets-heading">
-    <h3 id="previous-tickets-heading">Previous tickets</h3>
+  <section class="ticket-history__section ticket-history__section--previous" aria-labelledby="previous-tickets-heading">
+    <div class="ticket-history__heading"><div><h3 id="previous-tickets-heading">Previous tickets</h3></div></div>
     @if (previousTickets().length) {
       <div class="ticket-card-list">@for (ticket of previousTickets(); track ticket.public_id) {
-        <article class="ticket-card">
-          <div class="ticket-card__header"><app-status-badge [label]="statusLabel(ticket)" [tone]="statusTone(ticket)" /><span>Previous ticket</span></div>
-          <div class="ticket-reference-row"><div><span class="ticket-field-label">Ticket reference</span><code>{{ ticket.public_id }}</code></div><button class="icon-button icon-button--neutral" type="button" [attr.aria-label]="'Copy ticket reference ' + ticket.public_id" title="Copy ticket reference" (click)="copyReference(ticket)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 8h11v11H8zM5 16H4V4h12v1" /></svg></button></div>
+        <article class="ticket-card ticket-card--previous">
+          <div class="ticket-card__header"><div class="ticket-card__title"><span class="ticket-icon ticket-icon--muted" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><path d="M8 9h8M8 13h5" /></svg></span><strong>Ticket</strong></div><app-status-badge [label]="statusLabel(ticket)" [tone]="statusTone(ticket)" /></div>
+          <div class="ticket-reference-row"><div class="ticket-reference-field"><span class="ticket-field-label">Reference</span><code>{{ ticket.public_id }}</code></div><button class="icon-button icon-button--neutral" type="button" [attr.aria-label]="'Copy ticket reference ' + ticket.public_id" title="Copy ticket reference" (click)="copyReference(ticket)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 8h11v11H8zM5 16H4V4h12v1" /></svg></button></div>
           <div class="ticket-card__fields"><div><span class="ticket-field-label">Issued</span><time [attr.datetime]="ticket.created_at">{{ ticket.created_at | date:'medium' }}</time></div>@if (ticket.replaced_at) { <div><span class="ticket-field-label">Replaced</span><time [attr.datetime]="ticket.replaced_at">{{ ticket.replaced_at | date:'medium' }}</time></div> }@if (ticket.revoked_at) { <div><span class="ticket-field-label">Invalidated</span><time [attr.datetime]="ticket.revoked_at">{{ ticket.revoked_at | date:'medium' }}</time></div> }</div>
+          @if (copiedReference() === ticket.public_id) { <p class="ticket-copy-status" role="status">Ticket reference copied.</p> }
         </article>
-      }
-      </div>
+      }</div>
     } @else { <p class="ticket-empty">No previous tickets.</p> }
   </section>
 </section>

@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { EventTicketReference } from '../../core/events/events.types';
 import { StatusBadgeComponent, StatusBadgeTone } from './status-badge.component';
+import { ToastService } from './toast.service';
 
 @Component({
   selector: 'app-ticket-history',
@@ -13,6 +14,7 @@ export class TicketHistoryComponent {
   readonly current = input<EventTicketReference | null>(null);
   readonly history = input<EventTicketReference[]>([]);
   readonly copiedReference = signal<string | null>(null);
+  private readonly toast = inject(ToastService);
 
   previousTickets(): EventTicketReference[] {
     const currentId = this.current()?.public_id;
@@ -30,13 +32,17 @@ export class TicketHistoryComponent {
 
   statusTone(ticket: EventTicketReference): StatusBadgeTone {
     const label = this.statusLabel(ticket);
-    if (label === 'Invalidated' || label === 'Replaced') return 'error';
+    if (label === 'Invalidated') return 'error';
+    if (label === 'Replaced') return 'archived';
     if (label === 'Valid') return 'success';
     return 'warning';
   }
 
   copyReference(ticket: EventTicketReference): void {
     if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(ticket.public_id).then(() => this.copiedReference.set(ticket.public_id)).catch(() => this.copiedReference.set(null));
+    navigator.clipboard.writeText(ticket.public_id).then(() => {
+      this.copiedReference.set(ticket.public_id);
+      this.toast.success('Ticket reference copied');
+    }).catch(() => this.copiedReference.set(null));
   }
 }

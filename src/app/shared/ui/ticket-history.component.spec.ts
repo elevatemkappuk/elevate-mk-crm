@@ -33,7 +33,7 @@ describe('TicketHistoryComponent', () => {
     const replaced = { public_id: 'ticket-replaced', status: 'REPLACED', is_current: false, effective_valid: false, invalidity_reasons: ['TICKET_NOT_CURRENT'], created_at: '2026-01-01T10:00:00Z', replaced_at: '2026-02-01T10:00:00Z', revoked_at: null };
 
     expect(component.statusLabel(replaced)).toBe('Replaced');
-    expect(component.statusTone(replaced)).toBe('error');
+    expect(component.statusTone(replaced)).toBe('archived');
   });
 
   it('uses the clear empty state when there is no current ticket', () => {

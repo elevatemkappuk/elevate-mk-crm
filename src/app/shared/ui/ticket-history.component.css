@@ -1,17 +1,25 @@
 .ticket-history { display: grid; gap: var(--crm-space-5); margin-top: .5rem; }
 .ticket-history__section { display: grid; gap: var(--crm-space-3); }
-.ticket-history h3 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-md); }
+.ticket-history__section--previous { padding-top: var(--crm-space-5); border-top: 1px solid var(--crm-border); }
+.ticket-history__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-3); }
+.ticket-history__heading h3 { margin: 0; color: var(--crm-text-strong); font-size: var(--crm-font-md); font-weight: var(--crm-weight-semibold); }
 .ticket-card-list { display: grid; gap: var(--crm-space-3); }
-.ticket-card { display: grid; gap: var(--crm-space-3); padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
-.ticket-card__header, .ticket-reference-row { display: flex; align-items: center; justify-content: space-between; gap: var(--crm-space-3); }
-.ticket-card__header > span { color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
-.ticket-reference-row > div { display: grid; gap: var(--crm-space-1); min-width: 0; }
-.ticket-reference-row code { overflow-wrap: anywhere; color: var(--crm-text-strong); font-family: var(--crm-font-mono, ui-monospace, monospace); }
+.ticket-card { display: grid; gap: var(--crm-space-3); min-width: 0; padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
+.ticket-card--current { background: var(--crm-surface-subtle); border-color: var(--crm-border-strong, var(--crm-border)); }
+.ticket-card--previous { padding: var(--crm-space-3) var(--crm-space-4); }
+.ticket-card__header, .ticket-reference-row { display: flex; align-items: center; justify-content: space-between; gap: var(--crm-space-3); min-width: 0; }
+.ticket-card__title { display: inline-flex; align-items: center; gap: var(--crm-space-2); min-width: 0; color: var(--crm-text-strong); }
+.ticket-icon { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: var(--crm-radius-sm); background: var(--crm-info-surface); color: var(--crm-info); }
+.ticket-icon--muted { background: var(--crm-surface-subtle); color: var(--crm-text-muted); }
+.ticket-icon svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.ticket-reference-field { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.ticket-reference-field code { overflow-wrap: anywhere; color: var(--crm-text-strong); font-family: var(--crm-font-mono, ui-monospace, monospace); }
 .ticket-field-label { display: block; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
-.ticket-card__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-3); }
+.ticket-card__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-3); padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
 .ticket-card__fields time { color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
 .ticket-reasons { margin: 0; color: var(--crm-error); font-size: var(--crm-font-sm); }
-.ticket-copy-status, .ticket-empty { margin: 0; color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
+.ticket-copy-status, .ticket-empty { margin: 0; color: var(--crm-text-secondary); font-size: var(--crm-font-sm); line-height: 1.45; }
 .ticket-copy-status { color: var(--crm-success); }
+.ticket-empty--card { padding: var(--crm-space-4); border: 1px dashed var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); }
 .ticket-card .icon-button { flex: 0 0 auto; }
 @media (max-width: 32rem) { .ticket-card__fields { grid-template-columns: 1fr; } }
