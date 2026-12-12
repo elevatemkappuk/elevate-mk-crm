@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { parseApiValidationError } from '../../core/http/api-validation';
@@ -94,13 +94,22 @@ export class EventParticipantsSectionComponent {
   readonly dialogBusy = signal(false);
   readonly dialogError = signal<string | null>(null);
   private settingsDraftInitialising = false;
+  private lastEventRefreshKey: string | null = null;
 
   constructor() {
+    effect(() => {
+      const currentEvent = this.event();
+      const refreshKey = currentEvent ? this.eventRefreshKey() : null;
+      if (currentEvent && this.active() && this.lastEventRefreshKey !== null && refreshKey !== this.lastEventRefreshKey) {
+        this.lastEventRefreshKey = refreshKey;
+        this.load();
+        this.loadConfig();
+      }
+    });
     this.openingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.openingDate); this.markSettingsDraftDirty(); });
     this.closingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.closingDate); this.markSettingsDraftDirty(); });
     this.cancellationDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.cancellationDate); this.markSettingsDraftDirty(); });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => { const active = params.get('tab') === 'participants'; this.active.set(active); const returnedPersonId = Number(params.get('person_id')); if (active && returnedPersonId > 0) { this.people.getPerson(returnedPersonId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: person => this.selectedPerson.set(person as unknown as PersonDirectoryItem) }); } if (active && !this.response()) { this.load(); this.loadConfig(); } });
-    if (this.active()) { this.load(); this.loadConfig(); }
   }
   loadConfig(): void {
     this.configLoading.set(true);
@@ -283,12 +292,14 @@ export class EventParticipantsSectionComponent {
   private toTimeInput(value: Date): string { return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`; }
   resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }
   load(): void {
+    this.lastEventRefreshKey = this.eventRefreshKey();
     this.loading.set(true); this.error.set(null);
     this.service.participants(this.resolvedEventId(), { q: this.query(), page: this.page(), page_size: this.pageSize(), lifecycle: this.lifecycleFilter(), registration_method: this.sourceFilter(), ticket_status: this.ticketFilter() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => { this.response.set(value); this.loading.set(false); },
       error: () => { this.error.set('Participants could not be loaded.'); this.loading.set(false); },
     });
   }
+  private eventRefreshKey(): string { const currentEvent = this.event(); return `${currentEvent?.id ?? this.resolvedEventId()}|${currentEvent?.status ?? ''}|${currentEvent?.is_archived ?? ''}|${currentEvent?.start_at ?? ''}`; }
   search(value: string): void { this.query.set(value); this.page.set(1); this.load(); }
   updateParticipantFilter(field: 'lifecycleFilter' | 'sourceFilter' | 'ticketFilter', value: string): void { this[field].set(value); this.page.set(1); this.load(); }
   resetParticipantFilters(): void { this.query.set(''); this.lifecycleFilter.set(''); this.sourceFilter.set(''); this.ticketFilter.set(''); this.page.set(1); this.load(); }

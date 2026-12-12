@@ -47,7 +47,7 @@ export class EventsService {
   delete(id: number, review?: { agenda_revision?: number; agenda_publication_status?: string; agenda_item_count?: number }, confirmationText = 'DELETE EVENT'): Observable<{ deleted: boolean; evidence_id: number }> {
     return this.http.delete<{ deleted: boolean; evidence_id: number }>(`${this.baseUrl}/${id}/delete/`, { body: { confirmation_text: confirmationText, ...(review?.agenda_revision !== undefined ? { expected_agenda_revision: review.agenda_revision } : {}), ...(review?.agenda_publication_status ? { expected_agenda_publication_status: review.agenda_publication_status } : {}), ...(review?.agenda_item_count !== undefined ? { expected_agenda_item_count: review.agenda_item_count } : {}) } });
   }
-  transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
+  transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'reinstate' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
     return this.http.post<EventRecord>(`${this.baseUrl}/${id}/${action}/`, reason ? { reason } : {});
   }
   complete(id: number, payload: { confirm_completion: true; justification: string; actual_end_at?: string | null }): Observable<EventRecord> {

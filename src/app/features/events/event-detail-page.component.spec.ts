@@ -100,6 +100,18 @@ describe('EventDetailPageComponent', () => {
     expect(page.hasAvailableActions()).toBe(false);
   });
 
+  it('exposes reinstatement only for an authorized future cancelled Event and requires a reason', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 29, name: 'Business Showcase', status: 'CANCELLED', is_archived: false, start_at: '2099-01-01T10:00:00Z' } as EventRecord);
+
+    expect(page.canReinstate()).toBe(true);
+    expect(page.hasAvailableActions()).toBe(true);
+    page.confirmAction.set('reinstate');
+    expect(page.requireReason()).toBe(true);
+    expect(page.actionTitle()).toBe('Reinstate event');
+    expect(page.actionMessage()).toContain('Existing eligible participants must reconfirm');
+  });
+
   it('exposes completion for an ended Event without an end time', () => {
     const page = fixture.componentInstance;
     page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, start_at: '2020-01-01T10:00:00Z', end_at: null } as EventRecord);

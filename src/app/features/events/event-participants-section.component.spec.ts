@@ -79,6 +79,34 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.canOverride()).toBe(false);
   });
 
+  it('refreshes participant data when the parent Event lifecycle changes', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 2, capacity: 2, remaining_capacity: 0, pending_reconfirmations: 2 } });
+    fixture.componentRef.setInput('event', { id: 29, status: 'SCHEDULED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
+    component.load();
+    spyOn(component, 'load');
+    spyOn(component, 'loadConfig');
+
+    fixture.componentRef.setInput('event', { id: 29, status: 'CANCELLED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
+    fixture.detectChanges();
+
+    expect(component.load).toHaveBeenCalled();
+    expect(component.loadConfig).toHaveBeenCalled();
+  });
+
+  it('does not reload when only the participant response object changes', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    fixture.componentRef.setInput('event', { id: 29, status: 'SCHEDULED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
+    component.load();
+    const load = spyOn(component, 'load');
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } });
+    fixture.detectChanges();
+
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('distinguishes an invalidated historical ticket from a participant with no ticket', () => {
     const component = fixture.componentInstance;
     const previouslyTicketed = { ticket: null, ticket_history: [{ public_id: 'ticket-old' }] } as any;
