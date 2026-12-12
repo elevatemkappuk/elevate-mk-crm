@@ -128,7 +128,7 @@ export class EventParticipantsSectionComponent {
     this.overrideDialog.set({ field, currentValue: value });
     this.dialogReason.set(''); this.dialogError.set(null);
     if (field === 'is_paused') { this.dialogDate.set(''); this.dialogTime.set(''); }
-    else { const current = typeof value === 'string' ? value : ''; const parsed = current ? new Date(current) : null; this.dialogDate.set(parsed && !Number.isNaN(parsed.getTime()) ? this.toDateInput(parsed) : ''); this.dialogTime.set(parsed && !Number.isNaN(parsed.getTime()) ? this.toTimeInput(parsed) : ''); }
+    else { const current = typeof value === 'string' ? value : ''; const parts = this.settingParts(current || null); this.dialogDate.set(parts.date); this.dialogTime.set(parts.time); }
   }
   searchPeople(value: string): void { this.personQuery.set(value); this.selectedPerson.set(null); this.addError.set(null); if (value.trim().length < 2) { this.personResults.set([]); return; } this.service.searchRegistrationPeople(this.resolvedEventId(), value).subscribe({ next: response => this.personResults.set(response.results), error: () => this.personResults.set([]) }); }
   openAddDrawer(): void { this.addError.set(null); this.contactCreatedNotice.set(null); this.addDrawerOpen.set(true); }
@@ -279,6 +279,8 @@ export class EventParticipantsSectionComponent {
   confirmOverrideDialog(): void {
     const dialog = this.overrideDialog(); const reason = this.dialogReason().trim();
     if (!dialog || this.dialogBusy() || !reason) return;
+    if (!this.overrideJustificationIsValid()) { this.dialogError.set('A reason must include at least one letter or number.'); return; }
+    if (this.overrideValueUnchanged()) { this.dialogError.set('Choose a different value before applying the override.'); return; }
     if (reason.length > 4000) { this.dialogError.set('Keep the justification to 4,000 characters or fewer.'); return; }
     let nextValue: string | boolean | null = dialog.currentValue;
     if (dialog.field !== 'is_paused') { if (!this.dialogDate() || !this.dialogTime()) { this.dialogError.set('Enter both a date and time for the override.'); return; } nextValue = `${this.dialogDate()}T${this.dialogTime()}:00`; }
@@ -286,12 +288,63 @@ export class EventParticipantsSectionComponent {
     this.service.overrideRegistration(this.resolvedEventId(), { [dialog.field]: nextValue, expected_revision: this.config()?.revision, justification: reason }).subscribe({ next: response => { this.config.set(response.config); this.loadSettingsDraft(response.config); this.activityChanged.emit(); this.dialogBusy.set(false); this.overrideSaving.set(false); this.overrideDialog.set(null); this.dialogReason.set(''); this.toast.success('Registration restriction override saved'); }, error: error => { const parsed = parseApiValidationError(error); this.dialogError.set(parsed.summary ?? parsed.message); this.dialogBusy.set(false); this.overrideSaving.set(false); } });
   }
   cancelOverrideDialog(): void { if (!this.dialogBusy()) { this.overrideDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
-  overrideDialogTitle(): string { const field = this.overrideDialog()?.field; return `Override ${field?.replaceAll('_', ' ') || 'registration restriction'}?`; }
-  overrideDialogMessage(): string { const field = this.overrideDialog()?.field; return `This explicitly overrides the Event ${field?.replaceAll('_', ' ') || 'registration restriction'} and records the decision in audit history.`; }
-  overrideDialogContext(): readonly ConfirmationContextItem[] { return [{ label: 'Event', value: this.event()?.name || `Event ${this.resolvedEventId()}` }, { label: 'Current value', value: String(this.overrideDialog()?.currentValue ?? 'Not set') }]; }
+  overrideDialogTitle(): string {
+    const titles: Record<OverrideDialogField, string> = {
+      registration_open_at: 'Override registration opening date?',
+      registration_close_at: 'Override registration closing date?',
+      cancellation_deadline: 'Override cancellation deadline?',
+      is_paused: 'Override registration pause?',
+    };
+    return titles[this.overrideDialog()?.field ?? 'is_paused'];
+  }
+  overrideDialogMessage(): string {
+    const messages: Record<OverrideDialogField, string> = {
+      registration_open_at: 'This changes when registration opens for the Event. The new date and time use the Event timezone and will be recorded in audit history.',
+      registration_close_at: 'This changes when registration closes for the Event. The new date and time use the Event timezone and will be recorded in audit history.',
+      cancellation_deadline: 'This changes when participants may cancel their registration. The new date and time use the Event timezone and will be recorded in audit history.',
+      is_paused: 'This changes whether new registration is paused for the Event and will be recorded in audit history.',
+    };
+    return messages[this.overrideDialog()?.field ?? 'is_paused'];
+  }
+  overrideDialogContext(): readonly ConfirmationContextItem[] {
+    const dialog = this.overrideDialog();
+    return [
+      { label: 'Event', value: this.event()?.name || `Event ${this.resolvedEventId()}` },
+      { label: 'Current value', value: this.overrideCurrentValue(dialog?.field ?? 'is_paused', dialog?.currentValue ?? null) },
+      { label: 'Event timezone', value: this.event()?.timezone || 'UTC' },
+    ];
+  }
   overrideDialogNeedsDate(): boolean { return !!this.overrideDialog() && this.overrideDialog()!.field !== 'is_paused'; }
-  private toDateInput(value: Date): string { return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
-  private toTimeInput(value: Date): string { return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`; }
+  overrideJustificationIsValid(): boolean { return Array.from(this.dialogReason().trim()).some(character => /[\p{L}\p{N}]/u.test(character)); }
+  setOverrideReason(value: string): void {
+    this.dialogReason.set(value);
+    const message = 'A reason must include at least one letter or number.';
+    if (value.trim() && !this.overrideJustificationIsValid()) this.dialogError.set(message);
+    else if (this.dialogError() === message) this.dialogError.set(null);
+  }
+  overrideValueUnchanged(): boolean {
+    const dialog = this.overrideDialog();
+    if (!dialog) return false;
+    if (dialog.field === 'is_paused') return dialog.currentValue === (this.config()?.is_paused ?? this.pausedDraft());
+    if (typeof dialog.currentValue !== 'string' || !dialog.currentValue || !this.dialogDate() || !this.dialogTime()) return false;
+    const current = this.settingParts(dialog.currentValue);
+    return current.date === this.dialogDate() && current.time === this.dialogTime();
+  }
+  private overrideCurrentValue(field: OverrideDialogField, value: string | boolean | null): string {
+    if (field === 'is_paused') {
+      const current = this.config()?.is_paused ?? value;
+      return current === true ? 'Registration paused' : 'Registration open';
+    }
+    if (typeof value === 'string' && value) return this.formatOverrideDateTime(value);
+    return field === 'registration_open_at'
+      ? 'Effective default: when the Event is published and otherwise eligible'
+      : 'Effective default: when the Event starts';
+  }
+  private formatOverrideDateTime(value: string): string {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return 'Value unavailable';
+    return new Intl.DateTimeFormat('en-GB', { timeZone: this.event()?.timezone || 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(parsed);
+  }
   resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.activityChanged.emit(); this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }
   load(): void {
     this.lastEventRefreshKey = this.eventRefreshKey();

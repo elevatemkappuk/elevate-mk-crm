@@ -430,6 +430,45 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.registrationSettingsDescription()).toBe('View capacity and registration settings.');
   });
 
+  it('uses human-readable configuration override titles and messages', () => {
+    const component = fixture.componentInstance;
+    component.overrideDialog.set({ field: 'registration_open_at', currentValue: null });
+
+    expect(component.overrideDialogTitle()).toBe('Override registration opening date?');
+    expect(component.overrideDialogMessage()).toContain('when registration opens');
+    expect(component.overrideDialogContext()).toEqual([
+      { label: 'Event', value: 'Event 7' },
+      { label: 'Current value', value: 'Effective default: when the Event is published and otherwise eligible' },
+      { label: 'Event timezone', value: 'UTC' },
+    ]);
+
+    component.overrideDialog.set({ field: 'is_paused', currentValue: true });
+    expect(component.overrideDialogTitle()).toBe('Override registration pause?');
+    expect(component.overrideDialogContext()[1].value).toBe('Registration paused');
+  });
+
+  it('formats configuration override values in the Event timezone without seconds', () => {
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('event', { id: 7, timezone: 'Europe/London' } as any);
+    component.overrideDialog.set({ field: 'cancellation_deadline', currentValue: '2026-12-12T12:00:45Z' });
+
+    expect(component.overrideDialogContext()[1].value).toBe('12 Dec 2026, 12:00 pm');
+  });
+
+  it('disables unchanged configuration overrides and rejects punctuation-only reasons', () => {
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('event', { id: 7, timezone: 'UTC' } as any);
+    component.overrideDialog.set({ field: 'registration_open_at', currentValue: '2026-12-12T12:00:00Z' });
+    component.dialogDate.set('2026-12-12');
+    component.dialogTime.set('12:00');
+    component.dialogReason.set('.');
+
+    expect(component.overrideValueUnchanged()).toBe(true);
+    expect(component.overrideJustificationIsValid()).toBe(false);
+    component.setOverrideReason('.');
+    expect(component.dialogError()).toBe('A reason must include at least one letter or number.');
+  });
+
   it('closes and refreshes after the registration update is confirmed', () => {
     const component = fixture.componentInstance;
     component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 4 });

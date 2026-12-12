@@ -39,13 +39,11 @@ export function eventActivityTimeline(entry: EventActivity, parent: ParentKind):
   const lifecycleBefore = structuredValue(entry.previous_values, 'previous_lifecycle');
   const lifecycleAfter = structuredValue(entry.resulting_values, 'new_lifecycle');
   const participant = entry.participant;
-  const isCancellationDeadlineOverride = entry.action === 'EVENT_REGISTRATION_OVERRIDE'
-    && entry.overridden_restriction === 'CANCELLATION_DEADLINE'
-    && !!entry.effective_cancellation_deadline;
+  const overrideTitle = entry.action === 'EVENT_REGISTRATION_OVERRIDE' ? registrationOverrideTitle(entry) : null;
   return {
     id: entry.id,
     event_type: entry.action,
-    title: isCancellationDeadlineOverride ? 'Cancellation deadline overridden' : entry.operation_title || title,
+    title: overrideTitle || entry.operation_title || title,
     occurred_at: entry.occurred_at,
     actor: entry.actor_name || 'System',
     ...(participant ? { target: participant.name, target_label: 'Participant', target_url: `/people/${participant.id}` } : {}),
@@ -56,6 +54,17 @@ export function eventActivityTimeline(entry: EventActivity, parent: ParentKind):
     tone: isMedia ? mediaTone(entry.operation) : isAgenda ? 'info' : eventTone(entry.action, entry.category),
     ...(lifecycleBefore || lifecycleAfter ? { status_before: lifecycleBefore, status_after: lifecycleAfter } : {}),
   };
+}
+
+function registrationOverrideTitle(entry: EventActivity): string | null {
+  const restriction = entry.overridden_restriction;
+  if (!restriction) return null;
+  return ({
+    REGISTRATION_OPEN_AT: 'Registration opening date overridden', registration_open_at: 'Registration opening date overridden',
+    REGISTRATION_CLOSE_AT: 'Registration closing date overridden', registration_close_at: 'Registration closing date overridden',
+    IS_PAUSED: 'Registration pause overridden', is_paused: 'Registration pause overridden',
+    CANCELLATION_DEADLINE: 'Cancellation deadline overridden', cancellation_deadline: 'Cancellation deadline overridden',
+  } as Record<string, string>)[restriction] ?? null;
 }
 
 function structuredValue(values: Record<string, unknown> | null | undefined, key: string): string | null {

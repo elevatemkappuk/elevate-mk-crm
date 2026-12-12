@@ -88,4 +88,10 @@ describe('Events activity presentation', () => {
     }), 'event');
     expect(result.title).toBe('Administrative override');
   });
+
+  it('uses operation-specific titles for authoritative configuration override metadata', () => {
+    expect(eventActivityTimeline(entry({ action: 'EVENT_REGISTRATION_OVERRIDE', overridden_restriction: 'REGISTRATION_OPEN_AT' }), 'event').title).toBe('Registration opening date overridden');
+    expect(eventActivityTimeline(entry({ action: 'EVENT_REGISTRATION_OVERRIDE', overridden_restriction: 'REGISTRATION_CLOSE_AT' }), 'event').title).toBe('Registration closing date overridden');
+    expect(eventActivityTimeline(entry({ action: 'EVENT_REGISTRATION_OVERRIDE', overridden_restriction: 'IS_PAUSED' }), 'event').title).toBe('Registration pause overridden');
+  });
 });
