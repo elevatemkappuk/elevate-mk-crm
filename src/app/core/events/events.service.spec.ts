@@ -51,6 +51,16 @@ describe('EventsService', () => {
     request.flush({ count: 0, next: null, previous: null, results: [], summary: { total_going: 3, occupied_capacity: 3, capacity: 10, remaining_capacity: 7, pending_reconfirmations: 1 } });
   });
 
+  it('uses the paginated Event activity contract with search and category filters', () => {
+    service.listActivity(7, { page: 2, page_size: 25, q: 'ticket', category: 'TICKET_OPERATIONS' }).subscribe();
+    const request = http.expectOne(request => request.url === `${apiBaseUrl}/events/7/activity/`);
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('page_size')).toBe('25');
+    expect(request.request.params.get('q')).toBe('ticket');
+    expect(request.request.params.get('category')).toBe('TICKET_OPERATIONS');
+    request.flush({ count: 1, next: null, previous: null, results: [] });
+  });
+
   it('posts rescheduling to the dedicated lifecycle endpoint with the staff reason', () => {
     service.reschedule(7, { start_at: '2027-01-10T10:00:00.000Z', end_at: '2027-01-10T12:00:00.000Z', timezone: 'Europe/London', reason: 'Replacement date confirmed' }).subscribe();
     const request = http.expectOne(`${apiBaseUrl}/events/7/reschedule/`);

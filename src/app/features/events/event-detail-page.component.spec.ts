@@ -285,10 +285,47 @@ describe('EventDetailPageComponent', () => {
     }]));
     page.selectTab('activity');
     expect(events.listActivity).toHaveBeenCalledTimes(1);
+    expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 25, q: undefined, category: undefined });
     expect(page.eventActivityTimeline()[0].title).toBe('Resource access level changed');
     expect(page.eventActivityTimeline()[0].target).toBe('Minutes · Document');
     page.selectTab('activity');
     expect(events.listActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads structured activity through the paginated API and preserves projected participant details', () => {
+    const page = fixture.componentInstance;
+    events.listActivity.mockReturnValue(of({ count: 1, next: null, previous: null, results: [{
+      id: 88, action: 'EVENT_REGISTRATION_OVERRIDE', category: 'ADMINISTRATIVE_OVERRIDES', operation_title: 'Administrative override',
+      occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace', changes: {}, participant: { id: 12, name: 'Helen Example' },
+      previous_values: { previous_lifecycle: 'PENDING_RECONFIRMATION' }, resulting_values: { new_lifecycle: 'CANCELLED' },
+      overridden_restriction: 'CANCELLATION_DEADLINE', capacity_reservations_released: 1, override_justification: 'Approved correction',
+    }] }));
+    page.selectTab('activity');
+    expect(page.activityCount()).toBe(1);
+    expect(page.eventActivityTimeline()[0]).toMatchObject({ title: 'Administrative override', target: 'Helen Example', reason: 'Approved correction', status_before: 'PENDING_RECONFIRMATION', status_after: 'CANCELLED' });
+    expect(page.eventActivityTimeline()[0].changes).toContainEqual({ label: 'Capacity reservations released', to: '1' });
+  });
+
+  it('resets activity pagination and sends backend search and category filters', () => {
+    const page = fixture.componentInstance;
+    page.selectTab('activity');
+    events.listActivity.mockClear();
+    page.updateActivitySearch('ticket');
+    expect(page.activityPage()).toBe(1);
+    expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 25, q: 'ticket', category: undefined });
+    page.updateActivityCategory('TICKET_OPERATIONS');
+    expect(events.listActivity).toHaveBeenLastCalledWith(5, { page: 1, page_size: 25, q: 'ticket', category: 'TICKET_OPERATIONS' });
+  });
+
+  it('preserves the selected activity page size and uses the standard options', () => {
+    const page = fixture.componentInstance;
+    expect(page.activityPageSize()).toBe(25);
+    expect(page.activityPageSizes).toEqual([10, 25, 50]);
+    page.selectTab('activity');
+    events.listActivity.mockClear();
+    page.updateActivityPageSize('50');
+    expect(page.activityPageSize()).toBe(50);
+    expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 50, q: undefined, category: undefined });
   });
 
   it('only exposes the timeline error message after an activity request fails', () => {

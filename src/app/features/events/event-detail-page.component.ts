@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventActivity, EventMedia, EventRecord, EventStatus, LocationFreshness, PublicationSchedule } from '../../core/events/events.types';
+import { EventActivity, EventActivityCategory, EventMedia, EventRecord, EventStatus, LocationFreshness, PublicationSchedule } from '../../core/events/events.types';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
 import { AuditTimelineEvent, AuditTimelineComponent } from '../../shared/ui/audit-timeline.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
@@ -65,6 +65,14 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly scheduleState = signal<'loading' | 'success' | 'error'>('loading');
   readonly scheduleError = signal<string | null>(null);
   readonly activity = signal<EventActivity[]>([]);
+  readonly activityCount = signal(0);
+  readonly activityPage = signal(1);
+  readonly activityPageSize = signal<10 | 25 | 50>(25);
+  readonly activityPageSizes: Array<10 | 25 | 50> = [10, 25, 50];
+  readonly activitySearch = signal('');
+  readonly activityCategory = signal<EventActivityCategory | ''>('');
+  readonly activityNext = signal<string | null>(null);
+  readonly activityPrevious = signal<string | null>(null);
   readonly activityState = signal<'loading' | 'success' | 'error'>('loading');
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -358,17 +366,31 @@ export class EventDetailPageComponent implements OnDestroy {
     const activityVersion = ++this.activityRequestVersion;
     this.activityInFlight = true;
     this.activityState.set('loading');
-    this.service.listActivity(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: activity => {
+    this.service.listActivity(this.id, { page: this.activityPage(), page_size: this.activityPageSize(), q: this.activitySearch().trim() || undefined, category: this.activityCategory() || undefined }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
         if (activityVersion !== this.activityRequestVersion) return;
         this.activityInFlight = false;
         if (version !== this.requestVersion || !this.canRead()) return;
-        this.activity.set(activity); this.activityState.set('success'); this.activityStale = false;
+        const page = Array.isArray(response) ? { count: response.length, next: null, previous: null, results: response } : response;
+        this.activity.set(page.results); this.activityCount.set(page.count); this.activityNext.set(page.next); this.activityPrevious.set(page.previous); this.activityState.set('success'); this.activityStale = false;
       },
       error: () => { if (version === this.requestVersion && activityVersion === this.activityRequestVersion) { this.activityInFlight = false; this.activityState.set('error'); } },
     });
   }
-  private markActivityStale(): void { this.activityStale = true; if (this.activeTab() === 'activity') this.loadActivity(); }
+  markActivityStale(): void { this.activityStale = true; this.activityRequestVersion++; this.activityInFlight = false; if (this.activeTab() === 'activity') this.loadActivity(); }
+  updateActivitySearch(value: string): void { if (this.activitySearch() === value) return; this.activitySearch.set(value); this.resetActivityPageAndLoad(); }
+  updateActivityCategory(value: string): void {
+    const category = value as EventActivityCategory | '';
+    if (category !== '' && !['EVENT_MANAGEMENT', 'REGISTRATION_SETTINGS', 'PARTICIPATION', 'TICKET_OPERATIONS', 'ADMINISTRATIVE_OVERRIDES'].includes(category)) return;
+    if (this.activityCategory() === category) return;
+    this.activityCategory.set(category); this.resetActivityPageAndLoad();
+  }
+  updateActivityPageSize(value: string): void { const size = Number(value) as 10 | 25 | 50; if (!this.activityPageSizes.includes(size)) return; this.activityPageSize.set(size); this.resetActivityPageAndLoad(); }
+  nextActivityPage(): void { if (this.activityNext() && !this.activityInFlight) { this.activityPage.update(page => page + 1); this.loadActivity(); } }
+  previousActivityPage(): void { if (this.activityPrevious() && !this.activityInFlight) { this.activityPage.update(page => Math.max(1, page - 1)); this.loadActivity(); } }
+  activityTotalPages(): number { return Math.max(1, Math.ceil(this.activityCount() / this.activityPageSize())); }
+  activityCategoryLabel(value: EventActivityCategory | ''): string { return ({ '': 'All activity', EVENT_MANAGEMENT: 'Event management', REGISTRATION_SETTINGS: 'Registration settings', PARTICIPATION: 'Participation', TICKET_OPERATIONS: 'Ticket operations', ADMINISTRATIVE_OVERRIDES: 'Administrative overrides' } as Record<string, string>)[value] ?? 'All activity'; }
+  private resetActivityPageAndLoad(): void { this.activityPage.set(1); this.activityStale = true; this.activityRequestVersion++; this.activityInFlight = false; if (this.activeTab() === 'activity') this.loadActivity(); }
   activityErrorMessage(): string | null { return this.activityState() === 'error' ? 'Activity history could not be loaded.' : null; }
   eventActivityTimeline(): AuditTimelineEvent[] {
     return this.activity().map(entry => eventActivityTimeline(entry, 'event'));

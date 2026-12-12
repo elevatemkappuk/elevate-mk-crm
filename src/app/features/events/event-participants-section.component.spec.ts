@@ -95,6 +95,48 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.canReconfirm({ ...pending, action_eligibility: { staff_reconfirmation: { allowed: true, message: null } } })).toBe(true);
   });
 
+  it('distinguishes ordinary cancellation from an explicit deadline override', () => {
+    const component = fixture.componentInstance;
+    const row = { registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE', action_eligibility: { cancellation: { ordinary_allowed: false, override_available: true, message: 'The cancellation deadline has passed. An authorized administrative override is required.' } } } as any;
+    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    expect(component.canCancel(row)).toBe(true);
+    expect(component.canCancelOverride(row)).toBe(true);
+    component.cancel(row);
+    expect(component.participationDialog()?.action).toBe('override-cancel');
+    expect(component.participationDialogConfirmLabel()).toBe('Override and cancel registration');
+    expect(component.participationDialogCancelLabel()).toBe('Keep registration');
+  });
+
+  it('preserves independent Community and cancellation guidance', () => {
+    const component = fixture.componentInstance;
+    const row = {
+      registration_lifecycle: 'PENDING_RECONFIRMATION',
+      registration_method: 'NATIVE',
+      action_eligibility: {
+        staff_reconfirmation: { allowed: false, message: 'This participant must reconfirm through Community.' },
+        cancellation: { ordinary_allowed: false, override_available: true, message: 'The cancellation deadline has passed. An authorized administrative override is required.' },
+      },
+    } as any;
+    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    expect(component.participationAvailabilityMessages(row)).toEqual([
+      'This participant must reconfirm through Community.',
+      'The cancellation deadline has passed. An authorized administrative override is required.',
+    ]);
+    expect(component.reconfirmationAvailabilityMessage(row)).toContain('This participant must reconfirm through Community.');
+    expect(component.reconfirmationAvailabilityMessage(row)).toContain('The cancellation deadline has passed.');
+  });
+
+  it('sends cancellation deadline overrides explicitly to the backend', () => {
+    const component = fixture.componentInstance;
+    const row = { id: 41, person: { id: 8, first_name: 'Helen', last_name: 'Amoako' }, registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE' } as any;
+    const service = TestBed.inject(EventsService);
+    const request = spyOn(service, 'participationAction').and.returnValue(of({} as any));
+    component.participationDialog.set({ item: row, action: 'override-cancel' });
+    component.dialogReason.set('Approved operational exception');
+    component.confirmParticipationDialog();
+    expect(request).toHaveBeenCalledWith(41, 'override', { target_lifecycle: 'CANCELLED', justification: 'Approved operational exception' });
+  });
+
   it('refreshes participant data when the parent Event lifecycle changes', () => {
     const component = fixture.componentInstance;
     component.active.set(true);

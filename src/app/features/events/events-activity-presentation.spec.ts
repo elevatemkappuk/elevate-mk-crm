@@ -58,4 +58,15 @@ describe('Events activity presentation', () => {
     expect(result.icon_path).toBe('M5 12 9 16 19 6');
     expect(result.tone).toBe('success');
   });
+
+  it('renders recorded ticket reasons and structured ticket details without exposing credentials', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_TICKET_INVALIDATED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS',
+      operation_title: 'Ticket invalidated', reason: 'reconfirmation_expired',
+      ticket_public_id: 'ticket-123', effective_cancellation_deadline: '2030-02-04T10:00:00Z',
+    }), 'event');
+    expect(result.reason).toBe('Reconfirmation expiry');
+    expect(result.changes).toContainEqual({ label: 'Ticket reference', to: 'Ticket 123' });
+    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '2030 02 04T10:00:00Z' });
+  });
 });

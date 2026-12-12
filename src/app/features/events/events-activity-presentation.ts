@@ -36,17 +36,61 @@ export function eventActivityTimeline(entry: EventActivity, parent: ParentKind):
   const isMedia = entry.entity_type === 'EventMedia';
   const isAgenda = entry.entity_type === 'EventAgenda' || entry.entity_type === 'EventAgendaItem';
   const title = isMedia ? mediaTitle(entry) : isAgenda ? agendaTitle(entry) : parentTitle(entry, parent);
+  const lifecycleBefore = structuredValue(entry.previous_values, 'previous_lifecycle');
+  const lifecycleAfter = structuredValue(entry.resulting_values, 'new_lifecycle');
+  const participant = entry.participant;
   return {
     id: entry.id,
     event_type: entry.action,
-    title,
+    title: entry.operation_title || title,
     occurred_at: entry.occurred_at,
     actor: entry.actor_name || 'System',
+    ...(participant ? { target: participant.name, target_label: 'Participant', target_url: `/people/${participant.id}` } : {}),
+    reason: entry.override_justification || formatActivityReason(entry.reason),
     ...(isMedia && entry.media ? { target: mediaTarget(entry) } : {}),
-    changes: projectChanges(entry.changes, isMedia),
-    icon_path: isMedia ? mediaIcon(entry.operation) : isAgenda ? ICON.pencil : eventIcon(entry.action),
-    tone: isMedia ? mediaTone(entry.operation) : isAgenda ? 'info' : eventTone(entry.action),
+    changes: [...projectChanges(entry.changes, isMedia), ...projectStructuredChanges(entry)],
+    icon_path: isMedia ? mediaIcon(entry.operation) : isAgenda ? ICON.pencil : eventIcon(entry.action, entry.category),
+    tone: isMedia ? mediaTone(entry.operation) : isAgenda ? 'info' : eventTone(entry.action, entry.category),
+    ...(lifecycleBefore || lifecycleAfter ? { status_before: lifecycleBefore, status_after: lifecycleAfter } : {}),
   };
+}
+
+function structuredValue(values: Record<string, unknown> | null | undefined, key: string): string | null {
+  const value = values?.[key];
+  return typeof value === 'string' && value ? value : null;
+}
+
+function projectStructuredChanges(entry: EventActivity): AuditTimelineChange[] {
+  const changes: AuditTimelineChange[] = [];
+  const previous = entry.previous_values ?? {};
+  const resulting = entry.resulting_values ?? {};
+  const labels: Record<string, string> = {
+    registration_open_at: 'Registration opens', registration_close_at: 'Registration closes', cancellation_deadline: 'Cancellation deadline',
+    capacity: 'Capacity', is_paused: 'Registration paused', eligibility_policy: 'Eligibility',
+    ticket_public_id: 'Ticket reference', effective_cancellation_deadline: 'Effective cancellation deadline',
+  };
+  for (const key of Object.keys(labels)) {
+    const from = previous[key]; const to = resulting[key];
+    if (from !== undefined || to !== undefined) changes.push({ label: labels[key], ...(from !== undefined ? { from: formatStructuredValue(from) } : {}), ...(to !== undefined ? { to: formatStructuredValue(to) } : {}) });
+  }
+  if (entry.overridden_restriction) changes.push({ label: 'Overridden restriction', to: humanize(entry.overridden_restriction) });
+  if (entry.capacity_reservations_released !== null && entry.capacity_reservations_released !== undefined) changes.push({ label: 'Capacity reservations released', to: String(entry.capacity_reservations_released) });
+  return changes;
+}
+
+function formatStructuredValue(value: unknown): string {
+  if (value === null) return 'Not set';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
+  }
+  return humanize(String(value));
+}
+function humanize(value: string): string { return value.replace(/[_-]+/g, ' ').toLowerCase().replace(/^\w/, character => character.toUpperCase()); }
+function formatActivityReason(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return ({ registration_cancelled: 'Registration cancellation', ticket_replaced: 'Ticket replacement', reconfirmation_expired: 'Reconfirmation expiry', administrative_override: 'Administrative override' } as Record<string, string>)[value] ?? humanize(value);
 }
 
 function agendaTitle(entry: EventActivity): string {
@@ -139,7 +183,11 @@ function mediaTone(operation?: string | null): AuditTimelineEvent['tone'] {
   return 'info';
 }
 
-function eventIcon(action: string): string {
+function eventIcon(action: string, category?: EventActivity['category']): string {
+  if (category === 'TICKET_OPERATIONS') return action === 'EVENT_TICKET_INVALIDATED' ? ICON.cancel : action === 'EVENT_TICKET_REPLACED' ? ICON.replace : ICON.access;
+  if (category === 'PARTICIPATION') return action.includes('CANCELLED') || action.includes('EXPIRED') ? ICON.cancel : action.includes('RECONFIRM') ? ICON.check : ICON.plus;
+  if (category === 'ADMINISTRATIVE_OVERRIDES') return ICON.access;
+  if (category === 'REGISTRATION_SETTINGS') return ICON.pencil;
   if (action === 'EVENT_CREATED') return ICON.plus;
   if (action === 'EVENT_UPDATED') return ICON.pencil;
   if (action === 'EVENT_PUBLISHED') return ICON.check;
@@ -149,7 +197,11 @@ function eventIcon(action: string): string {
   return ICON.clock;
 }
 
-function eventTone(action: string): AuditTimelineEvent['tone'] {
+function eventTone(action: string, category?: EventActivity['category']): AuditTimelineEvent['tone'] {
+  if (category === 'TICKET_OPERATIONS' && action === 'EVENT_TICKET_INVALIDATED') return 'danger';
+  if (category === 'ADMINISTRATIVE_OVERRIDES') return 'warning';
+  if (category === 'PARTICIPATION' && action.includes('CANCELLED')) return 'danger';
+  if (category === 'PARTICIPATION' && (action.includes('CONFIRMED') || action.includes('REJOINED'))) return 'success';
   if (action === 'EVENT_PUBLISHED' || action.includes('CREATED') || action.includes('RESTORED')) return 'success';
   if (action.includes('CANCELLED') || action.includes('DELETED')) return 'danger';
   if (action.includes('SCHEDULED') || action.includes('POSTPONED') || action.includes('ARCHIVED') || action === 'EVENT_UNPUBLISHED') return 'warning';
