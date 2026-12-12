@@ -56,12 +56,27 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.participantRegistrationStatusTone(confirmed)).toBe('success');
   });
 
+  it('uses the warning badge tone for pending reconfirmation', () => {
+    const pending = { registration_lifecycle: 'PENDING_RECONFIRMATION', registration_method: 'NATIVE' } as any;
+    expect(fixture.componentInstance.participantRegistrationStatusTone(pending)).toBe('warning');
+  });
+
   it('disables participant addition when the backend summary reports no remaining capacity', () => {
     const component = fixture.componentInstance;
     component.response.set({ count: 1, next: null, previous: null, results: [], summary: { total_going: 1, occupied_capacity: 1, capacity: 1, remaining_capacity: 0, pending_reconfirmations: 0 } });
     expect(component.eventFullyBooked()).toBe(true);
     component.response.update(value => value ? { ...value, summary: { ...value.summary, remaining_capacity: 1 } } : value);
     expect(component.eventFullyBooked()).toBe(false);
+  });
+
+  it('hides lifecycle actions for cancelled Events', () => {
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('event', { status: 'CANCELLED' } as any);
+    const pending = { registration_lifecycle: 'PENDING_RECONFIRMATION', registration_method: 'NATIVE' } as any;
+    expect(component.eventCancelled()).toBe(true);
+    expect(component.canCancel(pending)).toBe(false);
+    expect(component.canRejoin({ ...pending, registration_lifecycle: 'CANCELLED' })).toBe(false);
+    expect(component.canOverride()).toBe(false);
   });
 
   it('distinguishes an invalidated historical ticket from a participant with no ticket', () => {
@@ -266,5 +281,9 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.participationDialogMessage()).toContain('reserved place will remain unchanged');
     expect(component.participationDialogReasonLabel()).toBe('Reason for replacement');
     expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for replacing this ticket.');
+    component.participationDialog.set({ item, action: 'reconfirm' });
+    expect(component.participationDialogMessage()).toContain('registration timestamp and reserved place will remain unchanged');
+    expect(component.participationDialogReasonLabel()).toBe('Reason for reconfirmation');
+    expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for reconfirming this participation.');
   });
 });

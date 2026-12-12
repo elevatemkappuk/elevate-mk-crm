@@ -138,13 +138,13 @@ export class EventParticipantsSectionComponent {
   closeAddDrawer(): void { if (!this.addBusy()) this.addDrawerOpen.set(false); }
   openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
   closeSettingsDrawer(): void { if (!this.configSaving() && !this.overrideSaving() && !this.settingsDraftDirty()) this.settingsDrawerOpen.set(false); }
-  setSettingTime(field: 'opening' | 'closing' | 'cancellation', value: string): void { this[field + 'Time' as 'openingTime' | 'closingTime' | 'cancellationTime'].set(value); const control = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl; control.setValue(value, { emitEvent: false }); this.clearSettingsFieldError(control); this.markSettingsDraftDirty(); }
-  setCapacityMode(value: 'UNLIMITED' | 'LIMITED'): void { this.capacityMode.set(value); this.markSettingsDraftDirty(); }
-  setCapacityValue(value: string): void { const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.clearSettingsFieldError(this.capacityControl); this.markSettingsDraftDirty(); }
-  setEligibility(key: string, value: boolean): void { this.eligibilityDraft.update(policy => ({ ...policy, [key]: value })); this.markSettingsDraftDirty(); }
-  setPaused(value: boolean): void { this.pausedDraft.set(value); this.markSettingsDraftDirty(); }
+  setSettingTime(field: 'opening' | 'closing' | 'cancellation', value: string): void { if (this.eventCancelled()) return; this[field + 'Time' as 'openingTime' | 'closingTime' | 'cancellationTime'].set(value); const control = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl; control.setValue(value, { emitEvent: false }); this.clearSettingsFieldError(control); this.markSettingsDraftDirty(); }
+  setCapacityMode(value: 'UNLIMITED' | 'LIMITED'): void { if (this.eventCancelled()) return; this.capacityMode.set(value); this.markSettingsDraftDirty(); }
+  setCapacityValue(value: string): void { if (this.eventCancelled()) return; const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.clearSettingsFieldError(this.capacityControl); this.markSettingsDraftDirty(); }
+  setEligibility(key: string, value: boolean): void { if (this.eventCancelled()) return; this.eligibilityDraft.update(policy => ({ ...policy, [key]: value })); this.markSettingsDraftDirty(); }
+  setPaused(value: boolean): void { if (this.eventCancelled()) return; this.pausedDraft.set(value); this.markSettingsDraftDirty(); }
   saveSettings(): void {
-    if (!this.config() || this.configSaving() || !this.access.hasCapability('EVENTS_EDIT')) return;
+    if (!this.config() || this.configSaving() || !this.access.hasCapability('EVENTS_EDIT') || this.eventCancelled()) return;
     const opening = this.combineSettingDateTime(this.openingDate.value, this.openingTime());
     const closing = this.combineSettingDateTime(this.closingDate.value, this.closingTime());
     const cancellation = this.combineSettingDateTime(this.cancellationDate.value, this.cancellationTime());
@@ -190,8 +190,8 @@ export class EventParticipantsSectionComponent {
     this.capacityControl.setValue(settings.capacity, { emitEvent: false });
     this.eligibilityDraft.set({ ...settings.eligibility_policy });
     this.pausedDraft.set(settings.is_paused);
-    if (this.access.hasCapability('EVENTS_EDIT')) { this.openingDate.enable({ emitEvent: false }); this.closingDate.enable({ emitEvent: false }); this.cancellationDate.enable({ emitEvent: false }); }
-    else { this.openingDate.disable({ emitEvent: false }); this.closingDate.disable({ emitEvent: false }); this.cancellationDate.disable({ emitEvent: false }); }
+    if (this.access.hasCapability('EVENTS_EDIT') && !this.eventCancelled()) { this.openingDate.enable({ emitEvent: false }); this.closingDate.enable({ emitEvent: false }); this.cancellationDate.enable({ emitEvent: false }); this.openingTimeControl.enable({ emitEvent: false }); this.closingTimeControl.enable({ emitEvent: false }); this.cancellationTimeControl.enable({ emitEvent: false }); this.capacityControl.enable({ emitEvent: false }); }
+    else { this.openingDate.disable({ emitEvent: false }); this.closingDate.disable({ emitEvent: false }); this.cancellationDate.disable({ emitEvent: false }); this.openingTimeControl.disable({ emitEvent: false }); this.closingTimeControl.disable({ emitEvent: false }); this.cancellationTimeControl.disable({ emitEvent: false }); this.capacityControl.disable({ emitEvent: false }); }
     this.settingsDraftDirty.set(false);
     this.settingsDraftInitialising = false;
   }
@@ -247,12 +247,12 @@ export class EventParticipantsSectionComponent {
   canSelectPerson(person: PersonDirectoryItem): boolean { return !this.personEligibilityReason(person); }
   rejoin(item: EventParticipationRecord): void { if (this.canRejoin(item)) this.beginParticipationAction(item, 'rejoin'); }
   justifiedAction(item: EventParticipationRecord, action: string): void { if (['cancel', 'reconfirm', 'replace-ticket', 'rejoin'].includes(action)) this.beginParticipationAction(item, action as ParticipationDialogAction); }
-  beginParticipationAction(item: EventParticipationRecord, action: ParticipationDialogAction): void { if (this.dialogBusy() || (action === 'cancel' && !this.canCancel(item)) || (action === 'rejoin' && !this.canRejoin(item)) || (action === 'replace-ticket' && (!this.access.hasCapability('EVENTS_TICKET_REPLACE') || !item.ticket?.effective_valid)) || (action === 'reconfirm' && (!this.canManage() || item.registration_lifecycle !== 'PENDING_RECONFIRMATION'))) return; this.participationDialog.set({ item, action }); this.dialogReason.set(''); this.dialogError.set(null); }
+  beginParticipationAction(item: EventParticipationRecord, action: ParticipationDialogAction): void { if (this.dialogBusy() || this.eventCancelled() || (action === 'cancel' && !this.canCancel(item)) || (action === 'rejoin' && !this.canRejoin(item)) || (action === 'replace-ticket' && (!this.access.hasCapability('EVENTS_TICKET_REPLACE') || !item.ticket?.effective_valid)) || (action === 'reconfirm' && (!this.canManage() || item.registration_lifecycle !== 'PENDING_RECONFIRMATION'))) return; this.participationDialog.set({ item, action }); this.dialogReason.set(''); this.dialogError.set(null); }
   participationDialogContext(): readonly ConfirmationContextItem[] { const dialog = this.participationDialog(); if (!dialog) return []; return [{ label: 'Participant', value: `${dialog.item.person.first_name} ${dialog.item.person.last_name}` }, { label: 'Event', value: this.event()?.name || `Event ${dialog.item.event_id}` }, { label: 'Current status', value: this.lifecycleLabel(dialog.item.registration_lifecycle) }]; }
   participationDialogTitle(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? 'Cancel registration?' : action === 'replace-ticket' ? 'Replace ticket?' : action === 'reconfirm' ? 'Reconfirm participation?' : 'Rejoin Event?'; }
-  participationDialogMessage(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? "The participant's ticket will no longer be valid, and their reserved place will be released. Their registration history will be retained." : action === 'replace-ticket' ? "The current ticket will no longer be valid, and a new ticket will be issued. The participant's registration and reserved place will remain unchanged." : action === 'reconfirm' ? 'This records staff-assisted reconfirmation for the current participation version.' : 'This creates a new native registration and secure ticket for the cancelled participation.'; }
-  participationDialogReasonLabel(): string { return this.participationDialog()?.action === 'cancel' ? 'Reason for cancellation' : this.participationDialog()?.action === 'replace-ticket' ? 'Reason for replacement' : 'Justification'; }
-  participationDialogReasonPlaceholder(): string { return this.participationDialog()?.action === 'cancel' ? 'Enter the reason for cancelling this registration.' : this.participationDialog()?.action === 'replace-ticket' ? 'Enter the reason for replacing this ticket.' : 'Explain why this participation action is required.'; }
+  participationDialogMessage(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? "The participant's ticket will no longer be valid, and their reserved place will be released. Their registration history will be retained." : action === 'replace-ticket' ? "The current ticket will no longer be valid, and a new ticket will be issued. The participant's registration and reserved place will remain unchanged." : action === 'reconfirm' ? 'Confirm the participant’s registration for the current Event schedule. Their existing ticket, registration timestamp and reserved place will remain unchanged.' : 'This creates a new native registration and secure ticket for the cancelled participation.'; }
+  participationDialogReasonLabel(): string { return this.participationDialog()?.action === 'cancel' ? 'Reason for cancellation' : this.participationDialog()?.action === 'replace-ticket' ? 'Reason for replacement' : this.participationDialog()?.action === 'reconfirm' ? 'Reason for reconfirmation' : 'Justification'; }
+  participationDialogReasonPlaceholder(): string { return this.participationDialog()?.action === 'cancel' ? 'Enter the reason for cancelling this registration.' : this.participationDialog()?.action === 'replace-ticket' ? 'Enter the reason for replacing this ticket.' : this.participationDialog()?.action === 'reconfirm' ? 'Enter the reason for reconfirming this participation.' : 'Explain why this participation action is required.'; }
   participationDialogCancelLabel(): string { return this.participationDialog()?.action === 'cancel' ? 'Keep registration' : 'Cancel'; }
   participationDialogConfirmLabel(): string { const action = this.participationDialog()?.action; return action === 'cancel' ? 'Cancel registration' : action === 'replace-ticket' ? 'Replace ticket' : action === 'reconfirm' ? 'Reconfirm participation' : 'Rejoin Event'; }
   participationDialogVariant(): 'primary' | 'destructive-outline' { return this.participationDialog()?.action === 'cancel' ? 'destructive-outline' : 'primary'; }
@@ -262,7 +262,7 @@ export class EventParticipantsSectionComponent {
     if (reason.length > 4000) { this.dialogError.set('Keep the justification to 4,000 characters or fewer.'); return; }
     this.dialogBusy.set(true); this.dialogError.set(null);
     const request = dialog.action === 'rejoin' ? this.service.addStaffParticipant(this.resolvedEventId(), { person_id: dialog.item.person.id, justification: reason }) : this.service.participationAction(dialog.item.id, dialog.action, { justification: reason });
-    request.subscribe({ next: () => { this.dialogBusy.set(false); this.participationDialog.set(null); this.dialogReason.set(''); this.toast.success(dialog.action === 'cancel' ? 'Participation cancelled' : dialog.action === 'replace-ticket' ? 'Ticket replaced' : dialog.action === 'rejoin' ? 'Participant rejoined' : 'Participation reconfirmed'); this.load(); }, error: error => { const parsed = parseApiValidationError(error); this.dialogError.set(parsed.summary ?? parsed.message); this.dialogBusy.set(false); } });
+    request.subscribe({ next: () => { this.dialogBusy.set(false); this.participationDialog.set(null); this.dialogReason.set(''); this.toast.success(dialog.action === 'cancel' ? 'Participation cancelled' : dialog.action === 'replace-ticket' ? 'Ticket replaced' : dialog.action === 'rejoin' ? 'Participant rejoined' : 'Participation reconfirmed'); this.load(); }, error: error => { const parsed = parseApiValidationError(error); const detail = parsed.summary ?? parsed.message; this.dialogError.set(dialog.action === 'reconfirm' ? `Reconfirmation unsuccessful\n${detail}` : detail); this.dialogBusy.set(false); } });
   }
   cancelParticipationDialog(): void { if (!this.dialogBusy()) { this.participationDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
   confirmOverrideDialog(): void {
@@ -299,8 +299,9 @@ export class EventParticipantsSectionComponent {
   hasParticipantFilters(): boolean { return this.participantFilterCount() > 0; }
   previousPage(): void { if (this.page() > 1) { this.page.update(value => value - 1); this.load(); } }
   nextPage(): void { const data = this.response(); if (data?.next) { this.page.update(value => value + 1); this.load(); } }
-  canManage(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_MANAGE'); }
-  canOverride(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_OVERRIDE'); }
+  canManage(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_MANAGE') && !this.eventCancelled(); }
+  eventCancelled(): boolean { return this.event()?.status === 'CANCELLED'; }
+  canOverride(): boolean { return this.access.hasCapability('EVENTS_PARTICIPATION_OVERRIDE') && !this.eventCancelled(); }
   nativeRegistrationConfigured(): boolean { return this.config()?.registration_method === 'NATIVE'; }
   nativeRegistrationUnavailableReason(): string {
     if (this.configLoading()) return 'Registration availability is still loading.';
@@ -365,12 +366,12 @@ export class EventParticipantsSectionComponent {
   lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
   registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
   canViewPersonLink(): boolean { return this.access.hasCapability('PERSON_CONTACT_READ') || this.access.hasCapability('PERSON_DEMOGRAPHIC_READ'); }
-  participantRegistrationStatusTone(item: EventParticipationRecord): StatusBadgeTone { return item.registration_lifecycle === 'CONFIRMED' ? 'success' : this.isNativeParticipation(item) ? 'default' : 'muted'; }
+  participantRegistrationStatusTone(item: EventParticipationRecord): StatusBadgeTone { return item.registration_lifecycle === 'CONFIRMED' ? 'success' : item.registration_lifecycle === 'PENDING_RECONFIRMATION' ? 'warning' : this.isNativeParticipation(item) ? 'default' : 'muted'; }
   reconfirmationLabel(value: string | null): string { return value ? value : '—'; }
   ticketReferenceLabel(value: string): string { return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value; }
   ticketLabel(item: EventParticipationRecord): string { return item.ticket?.effective_valid ? 'Valid' : item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at ? 'Invalidated' : item.ticket ? 'Suspended' : item.ticket_history?.length ? 'Invalidated' : 'No ticket'; }
   ticketTone(item: EventParticipationRecord): StatusBadgeTone { return item.ticket?.effective_valid ? 'success' : item.ticket?.status === 'REVOKED' || item.ticket?.revoked_at || (!item.ticket && !!item.ticket_history?.length) ? 'error' : item.ticket ? 'warning' : 'muted'; }
   isNativeParticipation(item: EventParticipationRecord): boolean { return item.registration_lifecycle !== null && item.registration_method !== null; }
-  canCancel(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle !== 'CANCELLED'; }
-  canRejoin(item: EventParticipationRecord): boolean { return this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
+  canCancel(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle !== 'CANCELLED'; }
+  canRejoin(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
 }

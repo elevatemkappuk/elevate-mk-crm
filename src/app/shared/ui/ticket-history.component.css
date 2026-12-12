@@ -17,7 +17,10 @@
 .ticket-field-label { display: block; color: var(--crm-text-muted); font-size: var(--crm-font-sm); }
 .ticket-card__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--crm-space-3); padding-top: var(--crm-space-3); border-top: 1px solid var(--crm-border); }
 .ticket-card__fields time { color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
-.ticket-reasons { margin: 0; color: var(--crm-error); font-size: var(--crm-font-sm); }
+.ticket-reconfirmation-alert { display: grid; gap: var(--crm-space-1); margin: 0; }
+.ticket-reconfirmation-alert strong { color: var(--crm-text-strong); }
+.ticket-reconfirmation-alert span { color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
+.ticket-reasons { display: grid; gap: var(--crm-space-1); margin: 0; padding-left: 1.1rem; color: var(--crm-text-secondary); font-size: var(--crm-font-sm); }
 .ticket-copy-status, .ticket-empty { margin: 0; color: var(--crm-text-secondary); font-size: var(--crm-font-sm); line-height: 1.45; }
 .ticket-copy-status { color: var(--crm-success); }
 .ticket-empty--card { padding: var(--crm-space-4); border: 1px dashed var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); }

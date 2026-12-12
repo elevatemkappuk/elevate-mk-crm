@@ -36,6 +36,24 @@ describe('TicketHistoryComponent', () => {
     expect(component.statusTone(replaced)).toBe('archived');
   });
 
+  it('maps pending reconfirmation restrictions to staff-friendly warning text', () => {
+    const component = fixture.componentInstance;
+    const ticket = { public_id: 'ticket-pending', status: 'ISSUED', is_current: true, effective_valid: false, invalidity_reasons: ['REGISTRATION_NOT_CONFIRMED', 'ACCOUNT_INACTIVE'], created_at: '2026-03-01T10:00:00Z', replaced_at: null, revoked_at: null };
+    component.registrationLifecycle.set('PENDING_RECONFIRMATION');
+    component.reconfirmationDeadline.set('2026-03-03T10:00:00Z');
+
+    expect(component.ticketHeading(ticket)).toBe('Awaiting reconfirmation');
+    expect(component.restrictionDescriptions(ticket)).toEqual(['Awaiting reconfirmation.', 'The associated account is inactive.']);
+    expect(component.statusTone(ticket)).toBe('warning');
+  });
+
+  it('explains cancelled Event suspension without exposing backend codes', () => {
+    const component = fixture.componentInstance;
+    component.eventStatus.set('CANCELLED');
+    expect(component.restrictionDescription('EVENT_INVALID')).toContain('Event has been cancelled');
+    expect(component.restrictionDescription('EVENT_INVALID')).not.toContain('EVENT_INVALID');
+  });
+
   it('uses the clear empty state when there is no current ticket', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No active ticket exists for this participation.');

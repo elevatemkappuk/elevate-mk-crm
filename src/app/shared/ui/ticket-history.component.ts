@@ -13,6 +13,9 @@ import { ToastService } from './toast.service';
 export class TicketHistoryComponent {
   readonly current = input<EventTicketReference | null>(null);
   readonly history = input<EventTicketReference[]>([]);
+  readonly registrationLifecycle = input<string | null>(null);
+  readonly reconfirmationDeadline = input<string | null>(null);
+  readonly eventStatus = input<string | null>(null);
   readonly copiedReference = signal<string | null>(null);
   private readonly toast = inject(ToastService);
 
@@ -36,6 +39,34 @@ export class TicketHistoryComponent {
     if (label === 'Replaced') return 'archived';
     if (label === 'Valid') return 'success';
     return 'warning';
+  }
+
+  isAwaitingReconfirmation(ticket: EventTicketReference): boolean {
+    return this.registrationLifecycle() === 'PENDING_RECONFIRMATION'
+      && ticket.invalidity_reasons.includes('REGISTRATION_NOT_CONFIRMED');
+  }
+
+  ticketHeading(ticket: EventTicketReference): string {
+    return this.isAwaitingReconfirmation(ticket) ? 'Awaiting reconfirmation' : 'Ticket';
+  }
+
+  restrictionDescriptions(ticket: EventTicketReference): string[] {
+    return ticket.invalidity_reasons.map(reason => this.restrictionDescription(reason));
+  }
+
+  restrictionDescription(reason: string): string {
+    const descriptions: Record<string, string> = {
+      TICKET_NOT_CURRENT: 'This ticket is no longer current.',
+      REGISTRATION_NOT_CONFIRMED: this.registrationLifecycle() === 'PENDING_RECONFIRMATION'
+        ? 'Awaiting reconfirmation.'
+        : 'The registration is no longer confirmed.',
+      RECONFIRMATION_EXPIRED: 'The reconfirmation deadline has passed.',
+      REGISTRATION_EXPIRED: 'The registration has expired.',
+      EVENT_INVALID: this.eventStatus() === 'CANCELLED' ? 'This Event has been cancelled. The ticket is temporarily suspended while the Event remains cancelled.' : 'The Event is no longer available.',
+      PERSON_ARCHIVED: 'The Person record is archived.',
+      ACCOUNT_INACTIVE: 'The associated account is inactive.',
+    };
+    return descriptions[reason] ?? 'This ticket is temporarily unavailable.';
   }
 
   copyReference(ticket: EventTicketReference): void {
