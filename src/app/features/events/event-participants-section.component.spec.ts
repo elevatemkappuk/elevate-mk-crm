@@ -23,6 +23,18 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('credential');
   });
 
+  it('uses the backend-projected contact capability for participant search guidance', () => {
+    const component = fixture.componentInstance;
+    spyOn(component.access, 'hasCapability').and.returnValue(false);
+    expect(component.participantSearchPlaceholder()).toBe('Participant name');
+    expect(component.participantSearchGuidance()).toBe('Search People by name to select a participant.');
+    expect(component.participantSearchEmptyMessage()).toBe('Try another name, or create a new Contact.');
+    (component.access.hasCapability as jasmine.Spy).and.returnValue(true);
+    expect(component.participantSearchPlaceholder()).toBe('Participant name or email');
+    expect(component.participantSearchGuidance()).toBe('Search People by name or email to select a participant.');
+    expect(component.participantSearchEmptyMessage()).toBe('Try another name or email address, or create a new Contact.');
+  });
+
   it('does not expose native lifecycle actions for historical participation', () => {
     const item = { id: 1, event_id: 7, person: { id: 4, first_name: 'Historic', last_name: 'Person', primary_email: null }, status: 'REGISTERED', registration_lifecycle: null, registration_method: null, registration_version: 0, reconfirmation_version: 0, reconfirmation_deadline: null, registered_at: null, ticket: null };
     expect(fixture.componentInstance.isNativeParticipation(item)).toBe(false);
@@ -147,6 +159,17 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.participationDialogCancelLabel()).toBe('Keep registration');
   });
 
+  it('allows a Manager to rejoin a cancelled participant from backend eligibility', () => {
+    const component = fixture.componentInstance;
+    spyOn(component.access, 'hasCapability').and.callFake(capability => capability === 'EVENTS_PARTICIPATION_MANAGE');
+    const row = {
+      registration_lifecycle: 'CANCELLED',
+      registration_method: 'STAFF',
+      action_eligibility: { rejoin: { allowed: true, message: null } },
+    } as any;
+    expect(component.canRejoin(row)).toBe(true);
+  });
+
   it('preserves independent Community and cancellation guidance', () => {
     const component = fixture.componentInstance;
     const row = {
@@ -231,6 +254,55 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.ticketFilter()).toBe('');
     expect(component.page()).toBe(1);
     expect(component.load).toHaveBeenCalled();
+  });
+
+  it('renders a shared filtered-empty state with a clear-filters action', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.query.set('Restricted');
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: 10, remaining_capacity: 10, pending_reconfirmations: 0 } });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No matching participants');
+    expect(fixture.nativeElement.textContent).toContain('Try a different search term or clear your filters.');
+    const clearButton = Array.from(fixture.nativeElement.querySelectorAll('button')).find((button: any) => button.textContent.trim() === 'Clear filters') as HTMLButtonElement;
+    expect(clearButton).toBeTruthy();
+    clearButton.click();
+    expect(component.query()).toBe('');
+  });
+
+  it('distinguishes an Event with no participants from filtered empty results', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: 10, remaining_capacity: 10, pending_reconfirmations: 0 } });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No participants yet');
+    expect(fixture.nativeElement.textContent).not.toContain('No matching participants');
+  });
+
+  it('keeps the filter toolbar and result metadata before the empty results state', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.query.set('missing');
+    component.response.set({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+      summary: { total_going: 0, occupied_capacity: 0, capacity: 10, remaining_capacity: 10, pending_reconfirmations: 0 },
+    });
+    fixture.detectChanges();
+
+    const toolbar = fixture.nativeElement.querySelector('.participant-filter-bar') as HTMLElement;
+    const metadata = fixture.nativeElement.querySelector('.participant-results-meta') as HTMLElement;
+    const emptyState = fixture.nativeElement.querySelector('.participant-empty-state') as HTMLElement;
+
+    expect(toolbar).toBeTruthy();
+    expect(metadata).toBeTruthy();
+    expect(emptyState).toBeTruthy();
+    expect(toolbar.compareDocumentPosition(emptyState) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(metadata.compareDocumentPosition(emptyState) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('uses the shared initials fallback for participant avatars', () => {

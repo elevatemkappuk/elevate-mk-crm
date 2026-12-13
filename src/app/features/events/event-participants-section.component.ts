@@ -41,6 +41,9 @@ export class EventParticipantsSectionComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   readonly access = inject(StaffAccessService);
+  readonly participantSearchPlaceholder = computed(() => this.access.hasCapability('PERSON_CONTACT_READ') ? 'Participant name or email' : 'Participant name');
+  readonly participantSearchGuidance = computed(() => this.access.hasCapability('PERSON_CONTACT_READ') ? 'Search People by name or email to select a participant.' : 'Search People by name to select a participant.');
+  readonly participantSearchEmptyMessage = computed(() => this.access.hasCapability('PERSON_CONTACT_READ') ? 'Try another name or email address, or create a new Contact.' : 'Try another name, or create a new Contact.');
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly response = signal<EventParticipantsResponse | null>(null);
@@ -563,5 +566,5 @@ export class EventParticipantsSectionComponent {
   canReconfirm(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canManage() && this.isNativeParticipation(item) && item.registration_lifecycle === 'PENDING_RECONFIRMATION' && item.action_eligibility?.staff_reconfirmation?.allowed === true; }
   participationAvailabilityMessages(item: EventParticipationRecord): string[] { const messages: string[] = []; if (item.registration_lifecycle === 'PENDING_RECONFIRMATION' && !this.canReconfirm(item)) { const message = item.action_eligibility?.staff_reconfirmation?.message; if (message) messages.push(message); } if (item.action_eligibility?.cancellation?.ordinary_allowed === false) { const message = item.action_eligibility.cancellation.message; if (message && !messages.includes(message)) messages.push(message); } return messages; }
   reconfirmationAvailabilityMessage(item: EventParticipationRecord): string | null { const messages = this.participationAvailabilityMessages(item); return messages.length ? messages.join(' ') : null; }
-  canRejoin(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canOverride() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED'; }
+  canRejoin(item: EventParticipationRecord): boolean { return !this.eventCancelled() && this.canManage() && this.isNativeParticipation(item) && item.registration_lifecycle === 'CANCELLED' && item.action_eligibility?.rejoin?.allowed === true; }
 }
