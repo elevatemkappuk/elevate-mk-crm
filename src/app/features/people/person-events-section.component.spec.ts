@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { API_CONFIG } from '../../core/http/api-config';
 import { vi } from 'vitest';
 
 import { PersonEventsSectionComponent } from './person-events-section.component';
@@ -11,7 +13,7 @@ describe('PersonEventsSectionComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PersonEventsSectionComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } }],
     }).compileComponents();
     fixture = TestBed.createComponent(PersonEventsSectionComponent);
     fixture.componentRef.setInput('personId', 4);
@@ -89,6 +91,7 @@ describe('PersonEventsSectionComponent', () => {
 
   it('uses backend staff-reconfirmation eligibility for Community participants', () => {
     const component = fixture.componentInstance;
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     const pending = {
       registration_lifecycle: 'PENDING_RECONFIRMATION',
       registration_method: 'STAFF',
@@ -99,7 +102,7 @@ describe('PersonEventsSectionComponent', () => {
 
     expect(component.canReconfirm(pending)).toBe(false);
     expect(component.reconfirmationAvailabilityMessage(pending)).toBe('This participant must reconfirm through Community.');
-    expect(component.canReconfirm({ ...pending, action_eligibility: { staff_reconfirmation: { allowed: true, message: null } } })).toBe(true);
+    expect(component.canReconfirm({ ...pending, registration_method: 'NATIVE', action_eligibility: { staff_reconfirmation: { allowed: true, message: null } } })).toBe(true);
   });
 
   it('renders one Events table for one participation response', () => {

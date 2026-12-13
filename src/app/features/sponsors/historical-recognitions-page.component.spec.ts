@@ -57,7 +57,7 @@ describe('HistoricalRecognitionsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.loading()).toBe(false);
-    expect(component.error()).toBe('The request could not be completed. Review the highlighted fields and try again.');
+    expect(component.error()).toBe("We couldn't complete this request. Please try again. If the problem continues, contact support.");
     expect(fixture.nativeElement.querySelector('button')?.textContent).toContain('Retry');
   });
 

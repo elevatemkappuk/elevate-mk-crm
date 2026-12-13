@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { API_CONFIG } from '../../core/http/api-config';
 import { PersonEventsSectionComponent } from './person-events-section.component';
 import { vi } from 'vitest';
 
@@ -10,7 +12,7 @@ describe('PersonEventsSectionComponent rejoin eligibility', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PersonEventsSectionComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } }],
     }).compileComponents();
     fixture = TestBed.createComponent(PersonEventsSectionComponent);
     fixture.componentRef.setInput('personId', 55);

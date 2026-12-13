@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { NEVER, Observable, of } from 'rxjs';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { EventMedia } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventDetailPageComponent } from './event-detail-page.component';
 import { EventSeriesDetailPageComponent } from './event-series-detail-page.component';
+import { API_CONFIG } from '../../core/http/api-config';
 
 const media = {
   id: 8,
@@ -63,9 +64,10 @@ describe('protected PDF access revocation', () => {
       imports: [EventDetailPageComponent],
       providers: [
         provideRouter([]),
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
         { provide: StaffAccessService, useValue: auth.access },
         { provide: EventsService, useValue: mediaApi.service },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }), queryParamMap: convertToParamMap({}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }), queryParamMap: convertToParamMap({}) }, queryParamMap: NEVER } },
       ],
     }).compileComponents();
 
@@ -96,9 +98,10 @@ describe('protected PDF access revocation', () => {
       imports: [EventSeriesDetailPageComponent],
       providers: [
         provideRouter([]),
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
         { provide: StaffAccessService, useValue: auth.access },
         { provide: EventsService, useValue: mediaApi.service },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }), queryParamMap: convertToParamMap({}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }), queryParamMap: convertToParamMap({}) }, queryParamMap: NEVER } },
       ],
     }).compileComponents();
 

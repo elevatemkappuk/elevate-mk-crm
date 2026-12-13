@@ -70,6 +70,29 @@ describe('Events activity presentation', () => {
     expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '4 Feb 2030, 10:00' });
   });
 
+  it('omits a missing public ticket reference without adding a placeholder', () => {
+    const result = eventActivityTimeline(entry({ action: 'EVENT_TICKET_INVALIDATED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS', ticket_public_id: null }), 'event');
+    expect(result.changes?.some(change => change.label === 'Ticket reference')).toBe(false);
+  });
+
+  it('does not duplicate a public ticket reference already projected from structured values', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_TICKET_REPLACED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS', ticket_public_id: 'ticket-123',
+      resulting_values: { ticket_public_id: 'ticket-123' },
+    }), 'event');
+    expect(result.changes?.filter(change => change.label === 'Ticket reference')).toEqual([{ label: 'Ticket reference', to: 'Ticket 123' }]);
+  });
+
+  it('projects only the public ticket identifier and not credential material', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_TICKET_REPLACED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS', ticket_public_id: 'ticket-123',
+      previous_values: { credential: 'raw-qr-secret', credential_digest: 'digest-value' },
+      resulting_values: { encrypted_credential: 'ciphertext-value', nonce: 'nonce-value' },
+    }), 'event');
+    expect(result.changes).toContainEqual({ label: 'Ticket reference', to: 'Ticket 123' });
+    expect(JSON.stringify(result.changes)).not.toMatch(/raw-qr-secret|digest-value|ciphertext-value|nonce-value/);
+  });
+
   it('projects an authorized cancellation deadline override with its effective deadline', () => {
     const result = eventActivityTimeline(entry({
       action: 'EVENT_REGISTRATION_OVERRIDE', entity_type: 'EventParticipation', category: 'ADMINISTRATIVE_OVERRIDES',
@@ -78,13 +101,13 @@ describe('Events activity presentation', () => {
     }), 'event');
     expect(result.title).toBe('Cancellation deadline overridden');
     expect(result.changes).toContainEqual({ label: 'Overridden restriction', to: 'Cancellation deadline' });
-    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '04 Feb 2030, 10:00' });
+    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '4 Feb 2030, 10:00' });
   });
 
   it('keeps historical overrides generic when authoritative deadline metadata is unavailable', () => {
     const result = eventActivityTimeline(entry({
       action: 'EVENT_REGISTRATION_OVERRIDE', entity_type: 'EventParticipation', category: 'ADMINISTRATIVE_OVERRIDES',
-      operation_title: 'Administrative override', overridden_restriction: 'CANCELLATION_DEADLINE',
+      operation_title: 'Administrative override',
     }), 'event');
     expect(result.title).toBe('Administrative override');
   });

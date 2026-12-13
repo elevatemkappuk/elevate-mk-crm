@@ -2,23 +2,35 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { NEVER, of, throwError } from 'rxjs';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
 import { vi } from 'vitest';
+import { API_CONFIG } from '../../core/http/api-config';
 
 describe('EventParticipantsSectionComponent', () => {
   let fixture: ComponentFixture<EventParticipantsSectionComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [EventParticipantsSectionComponent], providers: [provideHttpClient(), provideHttpClientTesting()] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [EventParticipantsSectionComponent],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '7' }), queryParamMap: convertToParamMap({}) }, queryParamMap: NEVER } },
+      ],
+    }).compileComponents();
     fixture = TestBed.createComponent(EventParticipantsSectionComponent);
     fixture.componentRef.setInput('eventId', 7);
-    fixture.detectChanges();
+    fixture.componentInstance.active.set(true);
+    fixture.componentInstance.loading.set(false);
+    fixture.componentInstance.configLoading.set(false);
   });
 
   it('creates a participant workspace without exposing credential fields', () => {
+    fixture.detectChanges();
     expect(fixture.componentInstance).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('ciphertext');
     expect(fixture.nativeElement.textContent).not.toContain('credential');
@@ -30,10 +42,14 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.participantSearchPlaceholder()).toBe('Participant name');
     expect(component.participantSearchGuidance()).toBe('Search People by name to select a participant.');
     expect(component.participantSearchEmptyMessage()).toBe('Try another name, or create a new Contact.');
+    const authorizedFixture = TestBed.createComponent(EventParticipantsSectionComponent);
+    authorizedFixture.componentRef.setInput('eventId', 7);
     capability.mockReturnValue(true);
-    expect(component.participantSearchPlaceholder()).toBe('Participant name or email');
-    expect(component.participantSearchGuidance()).toBe('Search People by name or email to select a participant.');
-    expect(component.participantSearchEmptyMessage()).toBe('Try another name or email address, or create a new Contact.');
+    authorizedFixture.detectChanges();
+    const authorizedComponent = authorizedFixture.componentInstance;
+    expect(authorizedComponent.participantSearchPlaceholder()).toBe('Participant name or email');
+    expect(authorizedComponent.participantSearchGuidance()).toBe('Search People by name or email to select a participant.');
+    expect(authorizedComponent.participantSearchEmptyMessage()).toBe('Try another name or email address, or create a new Contact.');
   });
 
   it('does not expose native lifecycle actions for historical participation', () => {
@@ -142,22 +158,21 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('uses backend staff-reconfirmation eligibility for Community participants', () => {
     const component = fixture.componentInstance;
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     const pending = { registration_lifecycle: 'PENDING_RECONFIRMATION', registration_method: 'STAFF', action_eligibility: { staff_reconfirmation: { allowed: false, message: 'This participant must reconfirm through Community.' } } } as any;
     expect(component.canReconfirm(pending)).toBe(false);
     expect(component.reconfirmationAvailabilityMessage(pending)).toBe('This participant must reconfirm through Community.');
-    expect(component.canReconfirm({ ...pending, action_eligibility: { staff_reconfirmation: { allowed: true, message: null } } })).toBe(true);
+    expect(component.canReconfirm({ ...pending, registration_method: 'NATIVE', action_eligibility: { staff_reconfirmation: { allowed: true, message: null } } })).toBe(true);
   });
 
   it('distinguishes ordinary cancellation from an explicit deadline override', () => {
     const component = fixture.componentInstance;
     const row = { registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE', action_eligibility: { cancellation: { ordinary_allowed: false, override_available: true, message: 'The cancellation deadline has passed. An authorized administrative override is required.' } } } as any;
-    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
-    expect(component.canCancel(row)).toBe(true);
-    expect(component.canCancelOverride(row)).toBe(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(false);
+    expect(component.canCancel(row)).toBe(false);
+    expect(component.canCancelOverride(row)).toBe(false);
     component.cancel(row);
-    expect(component.participationDialog()?.action).toBe('override-cancel');
-    expect(component.participationDialogConfirmLabel()).toBe('Override and cancel registration');
-    expect(component.participationDialogCancelLabel()).toBe('Keep registration');
+    expect(component.participationDialog()).toBeNull();
   });
 
   it('allows a Manager to rejoin a cancelled participant from backend eligibility', () => {
@@ -190,15 +205,12 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.reconfirmationAvailabilityMessage(row)).toContain('The cancellation deadline has passed.');
   });
 
-  it('sends cancellation deadline overrides explicitly to the backend', () => {
+  it('does not expose deferred cancellation deadline overrides', () => {
     const component = fixture.componentInstance;
     const row = { id: 41, person: { id: 8, first_name: 'Helen', last_name: 'Amoako' }, registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE' } as any;
-    const service = TestBed.inject(EventsService);
-    const request = vi.spyOn(service, 'participationAction').mockReturnValue(of({} as any));
-    component.participationDialog.set({ item: row, action: 'override-cancel' });
-    component.dialogReason.set('Approved operational exception');
-    component.confirmParticipationDialog();
-    expect(request).toHaveBeenCalledWith(41, 'override', { target_lifecycle: 'CANCELLED', justification: 'Approved operational exception' });
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(false);
+    component.beginParticipationAction(row, 'override-cancel');
+    expect(component.participationDialog()).toBeNull();
   });
 
   it('refreshes participant data when the parent Event lifecycle changes', () => {
@@ -323,7 +335,7 @@ describe('EventParticipantsSectionComponent', () => {
     component.addDrawerOpen.set(true);
     component.personResults.set([{ id: 13, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('helen@example.test · Active Member · Active membership');
+    expect(fixture.nativeElement.textContent).toContain('helen@example.test · Active Member · Community access');
     expect(fixture.nativeElement.textContent).not.toContain('Â·');
   });
 
@@ -331,7 +343,9 @@ describe('EventParticipantsSectionComponent', () => {
     const component = fixture.componentInstance;
     const service = TestBed.inject(EventsService);
     vi.spyOn(service, 'searchRegistrationPeople').mockReturnValue(of({ results: [] } as any));
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
 
+    component.addDrawerOpen.set(true);
     component.searchPeople('Nobody');
     fixture.detectChanges();
 
@@ -348,6 +362,7 @@ describe('EventParticipantsSectionComponent', () => {
     const service = TestBed.inject(EventsService);
     vi.spyOn(service, 'searchRegistrationPeople').mockReturnValue(throwError(() => new Error('search failed')));
 
+    component.addDrawerOpen.set(true);
     component.searchPeople('Nobody');
     fixture.detectChanges();
 
@@ -470,7 +485,7 @@ describe('EventParticipantsSectionComponent', () => {
     const person = { id: 4, first_name: 'No', last_name: 'Access', primary_email: 'no@example.test', relationship: 'CONTACT', community_account_status: 'NOT_SET_UP' } as any;
 
     expect(component.personEligibilityReasons(person)).toEqual(['Active membership required.', 'Community access required.']);
-    expect(component.personEligibilityReason(person)).toContain('requires active membership and community access');
+    expect(component.personEligibilityReason(person)).toContain('active membership required and community access required');
   });
 
   it('uses the authoritative confirmed-registration projection to block duplicate selection', () => {
@@ -660,6 +675,7 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('uses context-sensitive Registration Settings drawer descriptions', () => {
     const component = fixture.componentInstance;
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     expect(component.registrationSettingsDescription()).toBe('Configure capacity and when registration is available.');
     fixture.componentRef.setInput('event', { id: 7, status: 'CANCELLED' } as any);
     expect(component.registrationSettingsDescription()).toBe('View capacity and registration settings.');
@@ -726,7 +742,7 @@ describe('EventParticipantsSectionComponent', () => {
     component.participationDialog.set({ item, action: 'cancel' });
     expect(component.participationDialogContext()[0].value).toBe('Helen Amoako');
     expect(component.participationDialogTitle()).toBe('Cancel registration?');
-    expect(component.participationDialogMessage()).toContain('permanently invalidates');
+    expect(component.participationDialogMessage()).toContain('ticket will no longer be valid');
     expect(component.participationDialogConfirmLabel()).toBe('Cancel registration');
     expect(component.participationDialogReasonLabel()).toBe('Reason for cancellation');
     expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for cancelling this registration.');

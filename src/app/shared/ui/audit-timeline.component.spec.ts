@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.component';
 
 @Component({
@@ -18,7 +19,7 @@ describe('AuditTimelineComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideRouter([])] }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
   });
@@ -30,7 +31,8 @@ describe('AuditTimelineComponent', () => {
     expect(element.textContent).toContain('Person created');
     expect(element.textContent).toContain('System');
     expect(element.textContent).toContain('User: Admin');
-    expect(element.textContent).toContain('Target: Target Person');
+    expect(Array.from(element.querySelectorAll('.audit-event__meta-label')).map(node => node.textContent?.trim())).toContain('Target:');
+    expect(element.textContent).toContain('Target Person');
     expect(element.textContent).toContain('Updated profile');
     expect(element.textContent).toContain('Unknown');
     expect(element.textContent).toContain('Active');

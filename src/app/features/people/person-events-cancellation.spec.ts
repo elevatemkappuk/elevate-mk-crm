@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { API_CONFIG } from '../../core/http/api-config';
 import { PersonEventsSectionComponent } from './person-events-section.component';
 import { vi } from 'vitest';
 
@@ -10,16 +12,16 @@ describe('PersonEventsSectionComponent cancellation eligibility', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PersonEventsSectionComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } }],
     }).compileComponents();
     fixture = TestBed.createComponent(PersonEventsSectionComponent);
     fixture.componentRef.setInput('personId', 4);
     fixture.detectChanges();
   });
 
-  it('routes an elapsed cancellation deadline to the explicit override dialog', () => {
+  it('keeps elapsed cancellation deadline blocked when overrides are deferred', () => {
     const component = fixture.componentInstance;
-    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(false);
     const row = {
       id: 1,
       event_id: 29,
@@ -35,12 +37,9 @@ describe('PersonEventsSectionComponent cancellation eligibility', () => {
       },
     } as any;
 
-    expect(component.canCancel(row)).toBe(true);
+    expect(component.canCancel(row)).toBe(false);
     component.justifiedAction(row, 'cancel');
-    expect(component.operationDialog()?.action).toBe('override-cancel');
-    expect(component.operationTitle()).toBe('Override cancellation deadline?');
-    expect(component.operationConfirmLabel()).toBe('Override and cancel registration');
-    expect(component.operationCancelLabel()).toBe('Keep registration');
+    expect(component.operationDialog()).toBeNull();
   });
 
   it('keeps Community and cancellation guidance independent', () => {

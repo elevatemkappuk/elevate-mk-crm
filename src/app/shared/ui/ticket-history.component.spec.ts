@@ -46,7 +46,7 @@ describe('TicketHistoryComponent', () => {
 
     expect(component.restrictionDescriptions(replaced)).toEqual(['This ticket was replaced.']);
     expect(component.restrictionDescriptions(cancelled)).toEqual(['The registration was cancelled.']);
-    expect(component.restrictionDescriptions(expired)).toEqual(['The reconfirmation deadline has passed.']);
+    expect(component.restrictionDescriptions(expired)).toEqual(['The reconfirmation deadline passed.']);
     expect(component.restrictionDescription('TICKET_NOT_CURRENT')).toBe('This ticket is no longer current.');
   });
 

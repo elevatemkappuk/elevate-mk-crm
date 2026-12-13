@@ -54,6 +54,8 @@ export class PersonWritePageComponent {
   readonly duplicateConflict = signal<DuplicatePersonConflict | null>(null);
   readonly pendingSubmission = signal<PersonFormSubmission | null>(null);
   readonly identityOverrideConfirmationOpen = signal(false);
+  private initialModeApplied: WriteMode | null = null;
+  private modeSelectedByUser = false;
   readonly canManagePeople = computed(() => canManagePeople(this.auth.currentUser()));
   readonly contactFieldsEditable = computed(() => this.canManagePeople() && !!this.staffAccess?.hasCapability('PERSON_CONTACT_READ'));
   readonly demographicFieldsEditable = computed(() => this.canManagePeople() && !!this.staffAccess?.hasCapability('PERSON_DEMOGRAPHIC_READ'));
@@ -76,9 +78,11 @@ export class PersonWritePageComponent {
   constructor() {
     effect(() => {
       const initialMode = this.initialMode();
-      if (initialMode && this.mode() !== 'edit' && this.mode() !== initialMode) {
-        this.mode.set(initialMode);
-      }
+      if (!initialMode || initialMode === 'edit' || this.modeSelectedByUser || this.initialModeApplied === initialMode) return;
+      this.initialModeApplied = initialMode;
+      untracked(() => {
+        if (this.mode() !== 'edit' && this.mode() !== initialMode) this.mode.set(initialMode);
+      });
     });
     effect(() => {
       const staffAccess = this.staffAccess;
@@ -119,6 +123,7 @@ export class PersonWritePageComponent {
 
   changeType(type: 'member' | 'contact'): void {
     if (this.submitting() || this.mode() === type) return;
+    this.modeSelectedByUser = true;
     this.mode.set(type);
     this.clearCollisionReview();
   }

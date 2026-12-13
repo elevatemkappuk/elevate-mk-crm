@@ -303,9 +303,16 @@ describe('PersonDetailPageComponent', () => {
   }
 
   function flushPendingSecondaryRequests() {
+    flushPendingEventParticipationRequests();
     flushPendingAuditHistoryRequests();
     for (const request of httpTesting.match((candidate) => candidate.url.includes('/notes/'))) {
       request.flush({ count: 0, next: null, previous: null, results: [] });
+    }
+  }
+
+  function flushPendingEventParticipationRequests() {
+    for (const request of httpTesting.match((candidate) => candidate.url.includes('/event-participations/'))) {
+      request.flush({ results: [] });
     }
   }
 
@@ -346,6 +353,11 @@ describe('PersonDetailPageComponent', () => {
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const day = String(today.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  function formatDatePickerValue(value: string): string {
+    const [year, month, day] = value.split('-');
+    return `${day}/${month}/${year}`;
   }
 
   function membershipForm(host: Element | null): HTMLFormElement | null {
@@ -1920,7 +1932,8 @@ describe('PersonDetailPageComponent', () => {
     const dialog = harness.routeNativeElement?.querySelector('app-confirmation-dialog');
     const endedInput = dialog?.querySelector('input') as HTMLInputElement;
 
-    expect(endedInput.value).toBe(getLocalTodayDateInputValue());
+    expect(endedInput.value).toBe(formatDatePickerValue(getLocalTodayDateInputValue()));
+    expect(routeComponent(harness).endMembershipForm.controls.ended_at.value).toBe(getLocalTodayDateInputValue());
     expect(dialog?.textContent).toContain('Membership end date');
     expect(dialog?.textContent).toContain('This Person will become a Former Member.');
     expect(dialog?.textContent).toContain('Existing Event registrations and membership history will be preserved.');
@@ -1979,7 +1992,7 @@ describe('PersonDetailPageComponent', () => {
     await stabilize(harness);
 
     const component = routeComponent(harness);
-    component.endMembershipForm.controls.ended_at.setValue('');
+    component.endMembershipDateChanged('');
 
     component.submitEndMembership();
     await stabilize(harness);
@@ -2000,7 +2013,7 @@ describe('PersonDetailPageComponent', () => {
     await stabilize(harness);
 
     const component = routeComponent(harness);
-    component.endMembershipForm.controls.ended_at.setValue('2024-04-11');
+    component.endMembershipDateChanged('2024-04-11');
 
     component.submitEndMembership();
     await stabilize(harness);

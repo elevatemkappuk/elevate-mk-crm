@@ -2,11 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventActivityQuery, EventMedia, EventMediaUpdateRequest, EventRecord, PaginatedEventActivity } from '../../core/events/events.types';
 import { ToastService } from '../../shared/ui/toast.service';
+import { API_CONFIG } from '../../core/http/api-config';
 import { EventDetailPageComponent } from './event-detail-page.component';
 
 describe('EventDetailPageComponent', () => {
@@ -52,8 +53,9 @@ describe('EventDetailPageComponent', () => {
       imports: [EventDetailPageComponent],
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
         { provide: EventsService, useValue: events },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' }, queryParamMap: { get: () => routeTab } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' }, queryParamMap: { get: () => routeTab } }, queryParamMap: NEVER } },
         { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } },
         { provide: ToastService, useValue: toast },
       ],
@@ -304,7 +306,7 @@ describe('EventDetailPageComponent', () => {
     }] }));
     page.selectTab('activity');
     expect(page.activityCount()).toBe(1);
-    expect(page.eventActivityTimeline()[0]).toMatchObject({ title: 'Administrative override', target: 'Helen Example', reason: 'Approved correction', status_before: 'PENDING_RECONFIRMATION', status_after: 'CANCELLED' });
+    expect(page.eventActivityTimeline()[0]).toMatchObject({ title: 'Cancellation deadline overridden', target: 'Helen Example', reason: 'Approved correction', status_before: 'PENDING_RECONFIRMATION', status_after: 'CANCELLED' });
     expect(page.eventActivityTimeline()[0].changes).toContainEqual({ label: 'Capacity reservations released', to: '1' });
   });
 

@@ -85,6 +85,12 @@ function projectStructuredChanges(entry: EventActivity): AuditTimelineChange[] {
     const from = previous[key]; const to = resulting[key];
     if (from !== undefined || to !== undefined) changes.push({ label: labels[key], ...(from !== undefined ? { from: formatStructuredValue(from) } : {}), ...(to !== undefined ? { to: formatStructuredValue(to) } : {}) });
   }
+  const ticketPublicId = typeof entry.ticket_public_id === 'string' ? entry.ticket_public_id.trim() : '';
+  if (ticketPublicId) {
+    const formattedReference = formatStructuredValue(ticketPublicId);
+    const alreadyProjected = changes.some(change => change.label === 'Ticket reference' && (change.from === formattedReference || change.to === formattedReference));
+    if (!alreadyProjected) changes.push({ label: 'Ticket reference', to: formattedReference });
+  }
   if (entry.overridden_restriction) changes.push({ label: 'Overridden restriction', to: humanize(entry.overridden_restriction) });
   if (entry.effective_cancellation_deadline) {
     changes.push({ label: 'Effective cancellation deadline', to: formatStructuredValue(entry.effective_cancellation_deadline) });
