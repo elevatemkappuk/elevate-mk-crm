@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, input, signal } from '@angular/core';
-import { EventTicketReference } from '../../core/events/events.types';
+import { EventNotificationHistory, EventTicketReference } from '../../core/events/events.types';
 import { StatusBadgeComponent, StatusBadgeTone } from './status-badge.component';
 import { ToastService } from './toast.service';
 
@@ -16,6 +16,7 @@ export class TicketHistoryComponent {
   readonly registrationLifecycle = input<string | null>(null);
   readonly reconfirmationDeadline = input<string | null>(null);
   readonly eventStatus = input<string | null>(null);
+  readonly notificationHistory = input<EventNotificationHistory[]>([]);
   readonly copiedReference = signal<string | null>(null);
   private readonly toast = inject(ToastService);
 
@@ -94,5 +95,41 @@ export class TicketHistoryComponent {
       this.copiedReference.set(ticket.public_id);
       this.toast.success('Ticket reference copied');
     }).catch(() => this.copiedReference.set(null));
+  }
+
+  notificationKindLabel(notification: EventNotificationHistory): string {
+    const labels: Record<string, string> = {
+      REGISTRATION_CONFIRMED: 'Registration confirmed', REGISTRATION_STAFF_CREATED: 'Staff-created registration',
+      REGISTRATION_REJOINED: 'Registration rejoined', RECONFIRMED: 'Registration reconfirmed',
+      TICKET_RESEND: 'Ticket resend', TICKET_REPLACED: 'Ticket replaced', EVENT_CHANGED: 'Event changed',
+      RECONFIRMATION_REQUESTED: 'Reconfirmation requested', EVENT_REINSTATED: 'Event reinstated',
+      REGISTRATION_CANCELLED: 'Registration cancelled', EVENT_CANCELLED: 'Event cancelled',
+    };
+    return labels[notification.notification_kind] ?? 'Event notification';
+  }
+
+  notificationStatusLabel(notification: EventNotificationHistory): string {
+    const labels: Record<string, string> = {
+      PENDING: 'Pending', PROCESSING: 'Processing', SENT: 'Provider accepted',
+      FAILED: 'Failed', DELIVERY_UNCERTAIN: 'Delivery uncertain', CANCELLED: 'Cancelled',
+    };
+    return labels[notification.status] ?? 'Status unavailable';
+  }
+
+  notificationStatusTone(notification: EventNotificationHistory): StatusBadgeTone {
+    if (notification.status === 'SENT') return 'success';
+    if (notification.status === 'FAILED' || notification.status === 'DELIVERY_UNCERTAIN') return 'error';
+    if (notification.status === 'CANCELLED') return 'neutral';
+    if (notification.status === 'PENDING' || notification.status === 'PROCESSING') return 'warning';
+    return 'muted';
+  }
+
+  notificationExplanation(notification: EventNotificationHistory): string {
+    if (notification.status === 'SENT') return 'Brevo accepted the provider request; this does not confirm inbox delivery or reading.';
+    if (notification.status === 'DELIVERY_UNCERTAIN') return 'The provider outcome could not be confirmed. No automatic retry was applied.';
+    if (notification.status === 'PENDING' && notification.attempts > 0) return `Retry scheduled after ${notification.attempts} attempt${notification.attempts === 1 ? '' : 's'}.`;
+    if (notification.status === 'FAILED') return 'The notification could not be sent.';
+    if (notification.status === 'CANCELLED') return 'The notification was cancelled or suppressed before delivery.';
+    return 'The notification is awaiting processing.';
   }
 }
