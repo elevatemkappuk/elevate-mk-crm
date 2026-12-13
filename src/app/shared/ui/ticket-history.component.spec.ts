@@ -79,4 +79,18 @@ describe('TicketHistoryComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No ticket has been issued for this participation.');
   });
+
+  it('renders safe notification status labels and keeps provider acceptance distinct from delivery', () => {
+    const component = fixture.componentInstance;
+    const notification = { notification_id: 1, notification_kind: 'TICKET_RESEND', status: 'SENT', resource_version: 2, ticket_reference: 'ticket-1', created_at: '2026-03-01T10:00:00Z', processing_started_at: null, provider_accepted_at: '2026-03-01T10:01:00Z', completed_at: '2026-03-01T10:01:00Z', available_at: null, attempts: 1, max_attempts: 5, failure_category: null };
+    expect(component.notificationKindLabel(notification)).toBe('Ticket resend');
+    expect(component.notificationStatusLabel(notification)).toBe('Provider accepted');
+    expect(component.notificationExplanation(notification)).toContain('does not confirm inbox delivery');
+    expect(component.notificationStatusLabel({ ...notification, status: 'FUTURE_STATUS' })).toBe('Status unavailable');
+  });
+
+  it('renders the empty notification history state', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No notification history is available for this participation.');
+  });
 });

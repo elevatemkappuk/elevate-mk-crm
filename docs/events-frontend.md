@@ -800,6 +800,18 @@ read-only ticket-history presentation and never expose credential material.
 These flows remain subject to backend authorization and Phase 3G runtime and
 browser verification.
 
+The Ticket History drawer also renders the additive `notification_history`
+projection returned with each participation. It shows the notification kind,
+persisted status, creation time, provider-acceptance time when present, safe
+ticket reference and retry/failure explanation. `SENT` is deliberately labelled
+**Provider accepted**; it never means inbox delivery, receipt or reading.
+Unknown statuses use the neutral **Status unavailable** label. Empty history is
+shown as an informational state, and the section is read-only: it does not add
+resend, retry, cancellation or notification administration actions. Backend
+`EVENTS_PARTICIPATION_READ` authorization remains authoritative and the
+projection excludes recipient addresses, payloads, template parameters,
+provider responses and credential material.
+
 Person profiles expose an Events tab backed by the same Person-centric
 participation contract. CRM capability codes include all five approved Events
 participation capabilities. Native registration and notification delivery remain

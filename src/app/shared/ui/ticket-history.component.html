@@ -42,4 +42,19 @@
       }</div>
     } @else { <p class="ticket-empty">No previous tickets.</p> }
   </section>
+  <section class="ticket-history__section ticket-history__section--notifications" aria-labelledby="notification-history-heading">
+    <div class="ticket-history__heading"><div><h3 id="notification-history-heading">Notification history</h3></div></div>
+    @if (notificationHistory().length) {
+      <div class="notification-history-list">@for (notification of notificationHistory(); track notification.notification_id) {
+        <article class="notification-history-card">
+          <div class="notification-history-card__header"><div><strong>{{ notificationKindLabel(notification) }}</strong><time [attr.datetime]="notification.created_at">{{ notification.created_at | date:'d MMM y, h:mm a' }}</time></div><app-status-badge [label]="notificationStatusLabel(notification)" [tone]="notificationStatusTone(notification)" /></div>
+          <p>{{ notificationExplanation(notification) }}</p>
+          @if (notification.provider_accepted_at) { <div class="notification-history-card__detail"><span>Provider accepted</span><time [attr.datetime]="notification.provider_accepted_at">{{ notification.provider_accepted_at | date:'d MMM y, h:mm a' }}</time></div> }
+          @if (notification.ticket_reference) { <div class="notification-history-card__detail"><span>Ticket reference</span><code>{{ notification.ticket_reference }}</code></div> }
+        </article>
+      }</div>
+    } @else {
+      <p class="ticket-empty ticket-empty--card">No notification history is available for this participation.</p>
+    }
+  </section>
 </section>
