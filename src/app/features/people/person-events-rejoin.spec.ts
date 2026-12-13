@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { PersonEventsSectionComponent } from './person-events-section.component';
+import { vi } from 'vitest';
 
 describe('PersonEventsSectionComponent rejoin eligibility', () => {
   let fixture: ComponentFixture<PersonEventsSectionComponent>;
@@ -19,7 +20,7 @@ describe('PersonEventsSectionComponent rejoin eligibility', () => {
 
   it('allows participation management to rejoin when backend eligibility allows it', () => {
     const component = fixture.componentInstance;
-    spyOn(component.access, 'hasCapability').and.callFake(capability => capability === 'EVENTS_PARTICIPATION_MANAGE');
+    vi.spyOn(component.access, 'hasCapability').mockImplementation((capability: string) => capability === 'EVENTS_PARTICIPATION_MANAGE');
     expect(component.canRejoin({
       event: { status: 'SCHEDULED' },
       registration_lifecycle: 'CANCELLED',
@@ -30,7 +31,7 @@ describe('PersonEventsSectionComponent rejoin eligibility', () => {
 
   it('does not infer rejoin eligibility from a redacted email field', () => {
     const component = fixture.componentInstance;
-    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     expect(component.canRejoin({
       event: { status: 'SCHEDULED' },
       person: { primary_email: null },

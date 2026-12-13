@@ -74,6 +74,11 @@ business-rule changes or architecture changes require separate authorization.
 Testing changes must follow the mandatory isolation, deterministic async,
 runtime reproducibility, regression, and CI acceptance standards in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#crm-testing-and-regression-acceptance).
+Whenever frontend specs are added or modified, run the specification-specific
+TypeScript check (`npx tsc --noEmit -p tsconfig.spec.json`) alongside the
+application check. This validates the Vitest-backed Angular specs themselves;
+an application-only compilation is insufficient. Intermediate implementation
+work must still defer automated test execution unless explicitly authorized.
 In particular, tests must own their dependency instances and state, avoid
 timing-based synchronization and leaked mocks, preserve meaningful assertions,
 and finish without unhandled promise rejections. Local success is not GitHub CI

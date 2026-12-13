@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { PersonEventsSectionComponent } from './person-events-section.component';
+import { vi } from 'vitest';
 
 describe('PersonEventsSectionComponent cancellation eligibility', () => {
   let fixture: ComponentFixture<PersonEventsSectionComponent>;
@@ -18,7 +19,7 @@ describe('PersonEventsSectionComponent cancellation eligibility', () => {
 
   it('routes an elapsed cancellation deadline to the explicit override dialog', () => {
     const component = fixture.componentInstance;
-    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     const row = {
       id: 1,
       event_id: 29,
@@ -52,7 +53,7 @@ describe('PersonEventsSectionComponent cancellation eligibility', () => {
         cancellation: { ordinary_allowed: false, override_available: true, message: 'The cancellation deadline has passed. An authorized administrative override is required.' },
       },
     } as any;
-    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     expect(component.participationAvailabilityMessages(row)).toEqual([
       'This participant must reconfirm through Community.',
       'The cancellation deadline has passed. An authorized administrative override is required.',

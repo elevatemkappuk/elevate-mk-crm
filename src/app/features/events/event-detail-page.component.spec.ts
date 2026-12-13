@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventMedia, EventMediaUpdateRequest, EventRecord } from '../../core/events/events.types';
+import { EventActivity, EventActivityQuery, EventMedia, EventMediaUpdateRequest, EventRecord, PaginatedEventActivity } from '../../core/events/events.types';
 import { ToastService } from '../../shared/ui/toast.service';
 import { EventDetailPageComponent } from './event-detail-page.component';
 
@@ -16,7 +16,7 @@ describe('EventDetailPageComponent', () => {
     get: ReturnType<typeof vi.fn<EventsService['get']>>;
     listMedia: ReturnType<typeof vi.fn<EventsService['listMedia']>>;
     listSchedules: ReturnType<typeof vi.fn<EventsService['listSchedules']>>;
-    listActivity: ReturnType<typeof vi.fn<EventsService['listActivity']>>;
+    listActivity: ReturnType<typeof vi.fn>;
     addMedia: ReturnType<typeof vi.fn<EventsService['addMedia']>>;
     updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
     mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
@@ -38,7 +38,9 @@ describe('EventDetailPageComponent', () => {
       get: vi.fn<EventsService['get']>(() => of({ id: 5 } as EventRecord)),
       listMedia: vi.fn<EventsService['listMedia']>(() => of([])),
       listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
-      listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
+      listActivity: vi.fn((_: number, query?: EventActivityQuery) => query
+        ? of({ count: 0, next: null, previous: null, results: [] } as PaginatedEventActivity)
+        : of([] as EventActivity[])),
       addMedia: vi.fn<EventsService['addMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
       updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0, revision: 2 })),
       mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
@@ -277,12 +279,12 @@ describe('EventDetailPageComponent', () => {
   it('loads Event history when its tab opens and maps media audit records through the shared timeline', () => {
     const page = fixture.componentInstance;
     expect(events.listActivity).not.toHaveBeenCalled();
-    events.listActivity.mockReturnValue(of([{
+    events.listActivity.mockReturnValue(of({ count: 1, next: null, previous: null, results: [{
       id: 77, action: 'EVENT_UPDATED', entity_type: 'EventMedia', operation: 'access_level_changed',
       occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace',
       media: { title: 'Minutes', filename: 'minutes.pdf', media_kind: 'DOCUMENT', purpose: 'RESOURCE', source_type: 'UPLOAD', external_provider: '', access_mode: 'PUBLIC', display_order: null },
       previous_media: null, changes: { access_mode: { from: 'STAFF_ONLY', to: 'PUBLIC' } },
-    }]));
+    }]}));
     page.selectTab('activity');
     expect(events.listActivity).toHaveBeenCalledTimes(1);
     expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 25, q: undefined, category: undefined });

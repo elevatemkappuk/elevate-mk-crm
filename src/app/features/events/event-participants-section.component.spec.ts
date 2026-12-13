@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
+import { vi } from 'vitest';
 
 describe('EventParticipantsSectionComponent', () => {
   let fixture: ComponentFixture<EventParticipantsSectionComponent>;
@@ -25,11 +26,11 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('uses the backend-projected contact capability for participant search guidance', () => {
     const component = fixture.componentInstance;
-    spyOn(component.access, 'hasCapability').and.returnValue(false);
+    const capability = vi.spyOn(component.access, 'hasCapability').mockReturnValue(false);
     expect(component.participantSearchPlaceholder()).toBe('Participant name');
     expect(component.participantSearchGuidance()).toBe('Search People by name to select a participant.');
     expect(component.participantSearchEmptyMessage()).toBe('Try another name, or create a new Contact.');
-    (component.access.hasCapability as jasmine.Spy).and.returnValue(true);
+    capability.mockReturnValue(true);
     expect(component.participantSearchPlaceholder()).toBe('Participant name or email');
     expect(component.participantSearchGuidance()).toBe('Search People by name or email to select a participant.');
     expect(component.participantSearchEmptyMessage()).toBe('Try another name or email address, or create a new Contact.');
@@ -112,14 +113,14 @@ describe('EventParticipantsSectionComponent', () => {
     component.setCapacityValue('5');
     expect(component.capacityValidationMessage()).toBeNull();
     expect(component.settingsDraftError()).toBeNull();
-    expect(component.settingsDraftDirty()).toBeTrue();
+    expect(component.settingsDraftDirty()).toBe(true);
     component.setCapacityValue('2');
     expect(component.capacityValidationMessage()).toContain('3 currently occupied places');
-    expect(component.settingsDraftDirty()).toBeFalse();
+    expect(component.settingsDraftDirty()).toBe(false);
     component.setCapacityMode('UNLIMITED');
     expect(component.capacityValidationMessage()).toBeNull();
     expect(component.settingsDraftError()).toBeNull();
-    expect(component.settingsDraftDirty()).toBeTrue();
+    expect(component.settingsDraftDirty()).toBe(true);
   });
 
   it('hides lifecycle actions for cancelled Events', () => {
@@ -150,7 +151,7 @@ describe('EventParticipantsSectionComponent', () => {
   it('distinguishes ordinary cancellation from an explicit deadline override', () => {
     const component = fixture.componentInstance;
     const row = { registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE', action_eligibility: { cancellation: { ordinary_allowed: false, override_available: true, message: 'The cancellation deadline has passed. An authorized administrative override is required.' } } } as any;
-    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     expect(component.canCancel(row)).toBe(true);
     expect(component.canCancelOverride(row)).toBe(true);
     component.cancel(row);
@@ -161,7 +162,7 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('allows a Manager to rejoin a cancelled participant from backend eligibility', () => {
     const component = fixture.componentInstance;
-    spyOn(component.access, 'hasCapability').and.callFake(capability => capability === 'EVENTS_PARTICIPATION_MANAGE');
+    vi.spyOn(component.access, 'hasCapability').mockImplementation((capability: string) => capability === 'EVENTS_PARTICIPATION_MANAGE');
     const row = {
       registration_lifecycle: 'CANCELLED',
       registration_method: 'STAFF',
@@ -180,7 +181,7 @@ describe('EventParticipantsSectionComponent', () => {
         cancellation: { ordinary_allowed: false, override_available: true, message: 'The cancellation deadline has passed. An authorized administrative override is required.' },
       },
     } as any;
-    spyOn(component.access, 'hasCapability').and.returnValue(true);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     expect(component.participationAvailabilityMessages(row)).toEqual([
       'This participant must reconfirm through Community.',
       'The cancellation deadline has passed. An authorized administrative override is required.',
@@ -193,7 +194,7 @@ describe('EventParticipantsSectionComponent', () => {
     const component = fixture.componentInstance;
     const row = { id: 41, person: { id: 8, first_name: 'Helen', last_name: 'Amoako' }, registration_lifecycle: 'CONFIRMED', registration_method: 'NATIVE' } as any;
     const service = TestBed.inject(EventsService);
-    const request = spyOn(service, 'participationAction').and.returnValue(of({} as any));
+    const request = vi.spyOn(service, 'participationAction').mockReturnValue(of({} as any));
     component.participationDialog.set({ item: row, action: 'override-cancel' });
     component.dialogReason.set('Approved operational exception');
     component.confirmParticipationDialog();
@@ -206,8 +207,8 @@ describe('EventParticipantsSectionComponent', () => {
     component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 2, capacity: 2, remaining_capacity: 0, pending_reconfirmations: 2 } });
     fixture.componentRef.setInput('event', { id: 29, status: 'SCHEDULED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
     component.load();
-    spyOn(component, 'load');
-    spyOn(component, 'loadConfig');
+    vi.spyOn(component, 'load');
+    vi.spyOn(component, 'loadConfig');
 
     fixture.componentRef.setInput('event', { id: 29, status: 'CANCELLED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
     fixture.detectChanges();
@@ -221,7 +222,7 @@ describe('EventParticipantsSectionComponent', () => {
     component.active.set(true);
     fixture.componentRef.setInput('event', { id: 29, status: 'SCHEDULED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
     component.load();
-    const load = spyOn(component, 'load');
+    const load = vi.spyOn(component, 'load');
     component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } });
     fixture.detectChanges();
 
@@ -241,7 +242,7 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('resets participant filters and pagination together', () => {
     const component = fixture.componentInstance;
-    spyOn(component, 'load');
+    vi.spyOn(component, 'load');
     component.query.set('Helen');
     component.lifecycleFilter.set('CONFIRMED');
     component.sourceFilter.set('STAFF');
@@ -329,7 +330,7 @@ describe('EventParticipantsSectionComponent', () => {
   it('shows a distinct zero-result state after a successful Person search', () => {
     const component = fixture.componentInstance;
     const service = TestBed.inject(EventsService);
-    spyOn(service, 'searchRegistrationPeople').and.returnValue(of({ results: [] } as any));
+    vi.spyOn(service, 'searchRegistrationPeople').mockReturnValue(of({ results: [] } as any));
 
     component.searchPeople('Nobody');
     fixture.detectChanges();
@@ -345,7 +346,7 @@ describe('EventParticipantsSectionComponent', () => {
   it('keeps the zero-result state separate from a search failure', () => {
     const component = fixture.componentInstance;
     const service = TestBed.inject(EventsService);
-    spyOn(service, 'searchRegistrationPeople').and.returnValue(throwError(() => new Error('search failed')));
+    vi.spyOn(service, 'searchRegistrationPeople').mockReturnValue(throwError(() => new Error('search failed')));
 
     component.searchPeople('Nobody');
     fixture.detectChanges();
@@ -357,7 +358,7 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('resets the participant page when the page size changes and calculates total pages', () => {
     const component = fixture.componentInstance;
-    spyOn(component, 'load');
+    vi.spyOn(component, 'load');
     component.page.set(3);
     component.response.set({ count: 51, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } });
     component.updatePageSize('50');
@@ -370,13 +371,13 @@ describe('EventParticipantsSectionComponent', () => {
   it('defaults the Participants request and selector to 25 while preserving available options', () => {
     const component = fixture.componentInstance;
     const service = TestBed.inject(EventsService);
-    const participants = spyOn(service, 'participants').and.returnValue(of({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } } as any));
+    const participants = vi.spyOn(service, 'participants').mockReturnValue(of({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 } } as any));
 
     expect(component.pageSize()).toBe(25);
     expect(component.pageSizes).toEqual([10, 25, 50]);
     component.load();
 
-    expect(participants).toHaveBeenCalledWith(7, jasmine.objectContaining({ page: 1, page_size: 25 }));
+    expect(participants).toHaveBeenCalledWith(7, expect.objectContaining({ page: 1, page_size: 25 }));
   });
 
   it('keeps the rendered page-size selector synchronized with the initial request size', () => {
@@ -394,7 +395,7 @@ describe('EventParticipantsSectionComponent', () => {
   it('ignores unsupported page-size values instead of falling back to a different option', () => {
     const component = fixture.componentInstance;
     component.pageSize.set(50);
-    spyOn(component, 'load');
+    vi.spyOn(component, 'load');
 
     component.updatePageSize('10');
     expect(component.pageSize()).toBe(10);
@@ -405,7 +406,7 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('preserves a selected page size when filters trigger a reload', () => {
     const component = fixture.componentInstance;
-    spyOn(component, 'load');
+    vi.spyOn(component, 'load');
     component.pageSize.set(50);
 
     component.updateParticipantFilter('lifecycleFilter', 'CONFIRMED');
@@ -420,7 +421,7 @@ describe('EventParticipantsSectionComponent', () => {
     component.pageSize.set(50);
     fixture.componentRef.setInput('event', { id: 29, status: 'SCHEDULED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
     component.load();
-    const load = spyOn(component, 'load');
+    const load = vi.spyOn(component, 'load');
 
     fixture.componentRef.setInput('event', { id: 29, status: 'CANCELLED', is_archived: false, start_at: '2026-12-20T18:00:00Z' } as any);
     fixture.detectChanges();
@@ -473,6 +474,7 @@ describe('EventParticipantsSectionComponent', () => {
   });
 
   it('uses the authoritative confirmed-registration projection to block duplicate selection', () => {
+    const component = fixture.componentInstance;
     const person = { id: 29, first_name: 'Kwame', last_name: 'Agyeman', primary_email: 'kwame@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE', registration_eligibility: { allowed: false, lifecycle: 'CONFIRMED', message: 'Already registered. This person already has a confirmed registration for this Event.' } } as any;
 
     expect(component.personEligibilityReason(person)).toBe('Already registered. This person already has a confirmed registration for this Event.');
@@ -482,6 +484,7 @@ describe('EventParticipantsSectionComponent', () => {
   });
 
   it('guides pending participants to reconfirmation instead of duplicate registration', () => {
+    const component = fixture.componentInstance;
     const person = { id: 29, first_name: 'Pending', last_name: 'Participant', primary_email: 'pending@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE', registration_eligibility: { allowed: false, lifecycle: 'PENDING_RECONFIRMATION', message: 'This person has a pending reconfirmation. Use the existing reconfirmation workflow.' } } as any;
 
     expect(component.personEligibilityReason(person)).toBe('This person has a pending reconfirmation. Use the existing reconfirmation workflow.');
@@ -490,6 +493,7 @@ describe('EventParticipantsSectionComponent', () => {
   });
 
   it('uses concise registration restriction messages in search results', () => {
+    const component = fixture.componentInstance;
     const confirmed = { registration_eligibility: { allowed: false, lifecycle: 'CONFIRMED', message: 'Already registered. This person already has a confirmed registration for this Event.' } } as any;
     const pending = { registration_eligibility: { allowed: false, lifecycle: 'PENDING_RECONFIRMATION', message: 'This person has a pending reconfirmation. Use the existing reconfirmation workflow.' } } as any;
 
@@ -498,6 +502,7 @@ describe('EventParticipantsSectionComponent', () => {
   });
 
   it('keeps classification and Community account information distinct', () => {
+    const component = fixture.componentInstance;
     expect(component.personAccountLabel({ community_account_status: 'ACTIVE' } as any)).toBe('Community access');
     expect(component.personAccountLabel({ community_account_status: 'NOT_SET_UP' } as any)).toBe('No Community access');
   });
@@ -506,7 +511,7 @@ describe('EventParticipantsSectionComponent', () => {
     const component = fixture.componentInstance;
     component.personQuery.set('Helen');
     component.selectedPerson.set({ id: 4, first_name: 'Helen', last_name: 'Amoako' } as any);
-    spyOn(component, 'searchPeople');
+    vi.spyOn(component, 'searchPeople');
 
     component.clearSelectedPerson();
 
@@ -518,7 +523,6 @@ describe('EventParticipantsSectionComponent', () => {
     const component = fixture.componentInstance;
     component.personQuery.set('Helen');
     component.personResults.set([{ id: 4, first_name: 'Helen', last_name: 'Amoah' } as any]);
-    component.personSearchCompletedState.set(true);
     component.selectedPerson.set({ id: 4, first_name: 'Helen', last_name: 'Amoah' } as any);
 
     component.openAddDrawer();
@@ -539,7 +543,7 @@ describe('EventParticipantsSectionComponent', () => {
   it('refreshes the created Contact projection without registering or navigating away', () => {
     const person = { id: 9, first_name: 'New', last_name: 'Contact', primary_email: 'new@example.test', mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '' } as any;
     const service = TestBed.inject(EventsService);
-    const search = spyOn(service, 'searchRegistrationPeople').and.returnValue(of({ count: 1, next: null, previous: null, results: [{ ...person, relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null }] } as any));
+    const search = vi.spyOn(service, 'searchRegistrationPeople').mockReturnValue(of({ count: 1, next: null, previous: null, results: [{ ...person, relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null }] } as any));
 
     fixture.componentInstance.contactCreated(person);
 
@@ -550,8 +554,8 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('selects an existing Person from the contextual duplicate flow and refreshes eligibility', () => {
     const person = { id: 4, first_name: 'Existing', last_name: 'Person', primary_email: 'existing@example.test', mobile: '', location: '', age_range: '', gender: '', archived_at: null, created_at: '', updated_at: '' } as any;
-    spyOn(TestBed.inject(PeopleService), 'getPerson').and.returnValue(of(person));
-    const search = spyOn(TestBed.inject(EventsService), 'searchRegistrationPeople').and.returnValue(of({ count: 1, next: null, previous: null, results: [{ ...person, relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null }] } as any));
+    vi.spyOn(TestBed.inject(PeopleService), 'getPerson').mockReturnValue(of(person));
+    const search = vi.spyOn(TestBed.inject(EventsService), 'searchRegistrationPeople').mockReturnValue(of({ count: 1, next: null, previous: null, results: [{ ...person, relationship: 'CONTACT', community_account_status: 'NOT_SET_UP', job_title: null }] } as any));
 
     fixture.componentInstance.existingPersonSelected(4);
 
@@ -590,7 +594,7 @@ describe('EventParticipantsSectionComponent', () => {
     component.config.set({ registration_method: 'NATIVE', eligibility_policy: {}, capacity: null, is_paused: false } as any);
     component.selectedPerson.set({ id: 13, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any);
     component.setAddJustification('Staff registration');
-    spyOn((component as any).service, 'addStaffParticipant').and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    vi.spyOn((component as any).service, 'addStaffParticipant').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
 
     component.addParticipant();
 
@@ -706,9 +710,9 @@ describe('EventParticipantsSectionComponent', () => {
     component.settingsDrawerOpen.set(true);
     component.settingsDraftDirty.set(true);
     const service = (component as any).service;
-    spyOn(service, 'updateRegistration').and.returnValue(of({ event_id: 7, config: { registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 5 } }));
-    spyOn(component, 'load');
-    spyOn(component, 'loadConfig');
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(of({ event_id: 7, config: { registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 5 } }));
+    vi.spyOn(component, 'load');
+    vi.spyOn(component, 'loadConfig');
     component.saveConfig({}, true);
     expect(component.settingsDrawerOpen()).toBe(false);
     expect(component.settingsDraftDirty()).toBe(false);

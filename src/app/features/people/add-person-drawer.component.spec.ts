@@ -17,10 +17,13 @@ import { PersonWritePageComponent } from './person-write-page.component';
 @Component({
   imports: [AddPersonDrawerComponent],
   template: `<button (click)="open.set(true)">Add person</button>
-    @if (open()) { <app-add-person-drawer (closed)="open.set(false)" /> }`,
+    @if (open()) { <app-add-person-drawer [personMode]="personMode()" [lockMode]="lockMode" [preserveContext]="preserveContext" (closed)="open.set(false)" /> }`,
 })
 class DrawerHost {
   readonly open = signal(false);
+  readonly personMode = signal<'member' | 'contact'>('member');
+  lockMode = false;
+  preserveContext = false;
 }
 
 const person: PersonListItem = {
@@ -209,10 +212,8 @@ describe('Add person drawer and shared creation', () => {
   });
 
   it('applies Contact mode from the drawer input instead of defaulting to Member mode', async () => {
+    fixture.componentInstance.personMode.set('contact');
     const drawer = await openDrawer();
-    const drawerRef = fixture.debugElement.query(By.directive(AddPersonDrawerComponent)).componentRef;
-    drawerRef.setInput('personMode', 'contact');
-    fixture.detectChanges();
 
     expect(drawer.writer()!.mode()).toBe('contact');
     expect(fixture.nativeElement.querySelector('.membership')).toBeNull();
@@ -221,12 +222,10 @@ describe('Add person drawer and shared creation', () => {
   });
 
   it('preserves the caller context after contextual Contact creation', async () => {
+    fixture.componentInstance.personMode.set('contact');
+    fixture.componentInstance.lockMode = true;
+    fixture.componentInstance.preserveContext = true;
     const drawer = await openDrawer();
-    const drawerRef = fixture.debugElement.query(By.directive(AddPersonDrawerComponent)).componentRef;
-    drawerRef.setInput('personMode', 'contact');
-    drawerRef.setInput('lockMode', true);
-    drawerRef.setInput('preserveContext', true);
-    fixture.detectChanges();
     fill(drawer);
     drawer.writer()!.personForm()!.submit();
     fixture.detectChanges();
