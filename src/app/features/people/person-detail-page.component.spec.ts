@@ -303,9 +303,16 @@ describe('PersonDetailPageComponent', () => {
   }
 
   function flushPendingSecondaryRequests() {
+    flushPendingEventParticipationRequests();
     flushPendingAuditHistoryRequests();
     for (const request of httpTesting.match((candidate) => candidate.url.includes('/notes/'))) {
       request.flush({ count: 0, next: null, previous: null, results: [] });
+    }
+  }
+
+  function flushPendingEventParticipationRequests() {
+    for (const request of httpTesting.match((candidate) => candidate.url.includes('/event-participations/'))) {
+      request.flush({ results: [] });
     }
   }
 
@@ -346,6 +353,11 @@ describe('PersonDetailPageComponent', () => {
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const day = String(today.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  function formatDatePickerValue(value: string): string {
+    const [year, month, day] = value.split('-');
+    return `${day}/${month}/${year}`;
   }
 
   function membershipForm(host: Element | null): HTMLFormElement | null {
@@ -1906,7 +1918,7 @@ describe('PersonDetailPageComponent', () => {
     expect(makeMemberButton(harness.routeNativeElement)?.textContent).toContain('Make Member');
   });
 
-  it('opens the end membership form with local today and confirmation copy', async () => {
+  it('opens the shared end membership confirmation with local today and confirmation copy', async () => {
     auth.setCurrentUser(adminUser);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/people/12');
@@ -1917,13 +1929,14 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    const form = membershipForm(harness.routeNativeElement);
-    const endedInput = form?.querySelector('input[type="date"]') as HTMLInputElement;
+    const dialog = harness.routeNativeElement?.querySelector('app-confirmation-dialog');
+    const endedInput = dialog?.querySelector('input') as HTMLInputElement;
 
-    expect(endedInput.value).toBe(getLocalTodayDateInputValue());
-    expect(endedInput.min).toBe(activeMemberOverview.membership.joined_at);
-    expect(form?.textContent).toContain('End date');
-    expect(form?.textContent).toContain('This person will become a Former Member.');
+    expect(endedInput.value).toBe(formatDatePickerValue(getLocalTodayDateInputValue()));
+    expect(routeComponent(harness).endMembershipForm.controls.ended_at.value).toBe(getLocalTodayDateInputValue());
+    expect(dialog?.textContent).toContain('Membership end date');
+    expect(dialog?.textContent).toContain('This Person will become a Former Member.');
+    expect(dialog?.textContent).toContain('Existing Event registrations and membership history will be preserved.');
   });
 
   it('cancel closes the end membership form', async () => {
@@ -1939,7 +1952,7 @@ describe('PersonDetailPageComponent', () => {
     cancelButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    expect(membershipForm(harness.routeNativeElement)).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-confirmation-dialog')).toBeNull();
     expect(endMembershipButton(harness.routeNativeElement)?.textContent).toContain('End Membership');
   });
 
@@ -1978,9 +1991,8 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    const form = membershipForm(harness.routeNativeElement);
     const component = routeComponent(harness);
-    component.endMembershipForm.controls.ended_at.setValue('');
+    component.endMembershipDateChanged('');
 
     component.submitEndMembership();
     await stabilize(harness);
@@ -2000,9 +2012,8 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    const form = membershipForm(harness.routeNativeElement);
     const component = routeComponent(harness);
-    component.endMembershipForm.controls.ended_at.setValue('2024-04-11');
+    component.endMembershipDateChanged('2024-04-11');
 
     component.submitEndMembership();
     await stabilize(harness);
@@ -2109,13 +2120,9 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    const form = membershipForm(harness.routeNativeElement);
-    const endedInput = form?.querySelector('input[type="date"]') as HTMLInputElement;
-    endedInput.value = '2026-08-30';
-    endedInput.dispatchEvent(new Event('input'));
-    endedInput.dispatchEvent(new Event('change'));
-
-    form?.dispatchEvent(new Event('submit'));
+    const component = routeComponent(harness);
+    component.endMembershipDateChanged('2026-08-30');
+    component.submitEndMembership();
 
     const endRequest = httpTesting.expectOne(`${apiBaseUrl}/people/12/membership/end/`);
     expect(endRequest.request.method).toBe('POST');
@@ -2156,7 +2163,7 @@ describe('PersonDetailPageComponent', () => {
     expect(text).toContain('Former');
     expect(text).toContain(formatBusinessDate('2026-08-30'));
     expect(endMembershipButton(harness.routeNativeElement)).toBeUndefined();
-    expect(membershipForm(harness.routeNativeElement)).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-confirmation-dialog')).toBeNull();
   });
 
   it('prevents duplicate submissions while end membership is pending', async () => {
@@ -2170,9 +2177,9 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    const form = membershipForm(harness.routeNativeElement);
-    form?.dispatchEvent(new Event('submit'));
-    form?.dispatchEvent(new Event('submit'));
+    const component = routeComponent(harness);
+    component.submitEndMembership();
+    component.submitEndMembership();
 
     const requests = httpTesting.match(`${apiBaseUrl}/people/12/membership/end/`);
     expect(requests.length).toBe(1);
@@ -2288,7 +2295,7 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    membershipForm(harness.routeNativeElement)?.dispatchEvent(new Event('submit'));
+    routeComponent(harness).submitEndMembership();
 
     httpTesting.expectOne(`${apiBaseUrl}/people/12/membership/end/`).flush(
       {
@@ -2314,7 +2321,7 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    membershipForm(harness.routeNativeElement)?.dispatchEvent(new Event('submit'));
+    routeComponent(harness).submitEndMembership();
 
     httpTesting.expectOne(`${apiBaseUrl}/people/12/membership/end/`).flush(
       { detail: 'Forbidden' },
@@ -2336,7 +2343,7 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    membershipForm(harness.routeNativeElement)?.dispatchEvent(new Event('submit'));
+    routeComponent(harness).submitEndMembership();
 
     httpTesting.expectOne(`${apiBaseUrl}/people/12/membership/end/`).flush(
       { detail: 'Conflict' },
@@ -2360,7 +2367,7 @@ describe('PersonDetailPageComponent', () => {
     endMembershipButton(harness.routeNativeElement)?.click();
     await stabilize(harness);
 
-    membershipForm(harness.routeNativeElement)?.dispatchEvent(new Event('submit'));
+    routeComponent(harness).submitEndMembership();
 
     httpTesting.expectOne(`${apiBaseUrl}/people/12/membership/end/`).flush(
       { detail: 'Server error' },

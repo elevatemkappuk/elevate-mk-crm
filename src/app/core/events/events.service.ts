@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../http/api-config';
 import { ProtectedMediaService } from '../media/protected-media.service';
-import { AgendaItemRemoval, AgendaItemUpdate, AgendaMutationResponse, AgendaReschedulePreview, AgendaItemWrite, EventActivity, EventAgenda, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventPageSize, EventRecord, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventSeries, PaginatedEvents, PrecreationRecurrencePreview, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
+import { PersonDirectoryItem, PaginatedResponse } from '../people/people.types';
+import { AgendaItemRemoval, AgendaItemUpdate, AgendaMutationResponse, AgendaReschedulePreview, AgendaItemWrite, EventActivity, EventActivityQuery, EventAgenda, EventCategory, EventCategoryCreateRequest, EventCategoryUpdateRequest, EventDirectoryQuery, EventMedia, EventMediaUpdateRequest, EventPageSize, EventParticipationRecord, EventParticipantsResponse, EventRecord, EventRegistrationConfig, EventSeries, EventSeriesWriteRequest, EventTag, EventTagCreateRequest, EventTagUpdateRequest, EventTaxonomyActivity, EventTaxonomyImpact, EventTaxonomyMutationMeta, EventWriteRequest, LocationDetails, LocationFreshness, LocationRefreshPreview, LocationSource, PaginatedEventActivity, PaginatedEventSeries, PaginatedEvents, PrecreationRecurrencePreview, PublicationSchedule, RecurrenceOccurrence, Venue } from './events.types';
 
 @Injectable({ providedIn: 'root' })
 export class EventsService {
@@ -22,6 +23,14 @@ export class EventsService {
     return this.http.get<PaginatedEvents>(`${this.baseUrl}/`, { params });
   }
   get(id: number): Observable<EventRecord> { return this.http.get<EventRecord>(`${this.baseUrl}/${id}/`); }
+  getRegistration(id: number): Observable<{ event_id: number; config: EventRegistrationConfig | null }> { return this.http.get<{ event_id: number; config: EventRegistrationConfig | null }>(`${this.baseUrl}/${id}/registration/`); }
+  searchRegistrationPeople(id: number, query: string): Observable<PaginatedResponse<PersonDirectoryItem>> { return this.http.get<PaginatedResponse<PersonDirectoryItem>>(`${this.baseUrl}/${id}/registration/people/`, { params: this.queryParams({ q: query.trim(), page_size: 25 }) }); }
+  updateRegistration(id: number, request: Partial<EventRegistrationConfig> & { expected_revision?: number }): Observable<{ event_id: number; config: EventRegistrationConfig }> { return this.http.patch<{ event_id: number; config: EventRegistrationConfig }>(`${this.baseUrl}/${id}/registration/`, request); }
+  overrideRegistration(id: number, request: { expected_revision?: number; registration_open_at?: string | null; registration_close_at?: string | null; cancellation_deadline?: string | null; is_paused?: boolean; justification: string }): Observable<{ event_id: number; config: EventRegistrationConfig }> { return this.http.post<{ event_id: number; config: EventRegistrationConfig }>(`${this.baseUrl}/${id}/registration/override/`, request); }
+  participants(id: number, query: { page?: number; page_size?: number; q?: string; lifecycle?: string; registration_method?: string; ticket_status?: string } = {}): Observable<EventParticipantsResponse> { return this.http.get<EventParticipantsResponse>(`${this.baseUrl}/${id}/participants/`, { params: this.queryParams(query) }); }
+  addStaffParticipant(id: number, payload: { person_id: number; justification: string }): Observable<EventParticipationRecord> { return this.http.post<EventParticipationRecord>(`${this.baseUrl}/${id}/participants/`, payload); }
+  participationAction(participationId: number, action: string, payload: Record<string, unknown> = {}): Observable<EventParticipationRecord> { return this.http.post<EventParticipationRecord>(`${this.apiConfig.apiBaseUrl}/participations/${participationId}/${action}/`, payload); }
+  personParticipations(personId: number): Observable<{ results: EventParticipationRecord[] }> { return this.http.get<{ results: EventParticipationRecord[] }>(`${this.apiConfig.apiBaseUrl}/people/${personId}/event-participations/`); }
   getAgenda(id: number): Observable<EventAgenda> { return this.http.get<EventAgenda>(`${this.baseUrl}/${id}/agenda/`); }
   createAgendaItem(id: number, payload: AgendaItemWrite): Observable<AgendaMutationResponse> { return this.http.post<AgendaMutationResponse>(`${this.baseUrl}/${id}/agenda/items/`, payload); }
   updateAgendaItem(id: number, itemId: number, payload: AgendaItemUpdate): Observable<AgendaMutationResponse> { return this.http.patch<AgendaMutationResponse>(`${this.baseUrl}/${id}/agenda/items/${itemId}/`, payload); }
@@ -30,7 +39,12 @@ export class EventsService {
   unpublishAgenda(id: number, revision: number): Observable<EventAgenda> { return this.http.post<EventAgenda>(`${this.baseUrl}/${id}/agenda/unpublish/`, { expected_agenda_revision: revision, confirm: true }); }
   previewAgendaReschedule(id: number, payload: { start_at: string; end_at: string; timezone: string }): Observable<AgendaReschedulePreview> { return this.http.post<AgendaReschedulePreview>(`${this.baseUrl}/${id}/reschedule/preview/`, payload); }
   getSeries(id: number): Observable<EventSeries> { return this.http.get<EventSeries>(`${this.seriesUrl}/${id}/`); }
-  listActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.baseUrl}/${id}/activity/`); }
+  listActivity(id: number): Observable<EventActivity[]>;
+  listActivity(id: number, query: EventActivityQuery): Observable<PaginatedEventActivity>;
+  listActivity(id: number, query?: EventActivityQuery): Observable<EventActivity[] | PaginatedEventActivity> {
+    const params = this.queryParams(query as unknown as Record<string, unknown> | undefined);
+    return query ? this.http.get<PaginatedEventActivity>(`${this.baseUrl}/${id}/activity/`, { params }) : this.http.get<EventActivity[]>(`${this.baseUrl}/${id}/activity/`);
+  }
   listSeriesActivity(id: number): Observable<EventActivity[]> { return this.http.get<EventActivity[]>(`${this.seriesUrl}/${id}/activity/`); }
   create(request: EventWriteRequest): Observable<EventRecord> { return this.http.post<EventRecord>(`${this.baseUrl}/`, request); }
   update(id: number, request: Partial<EventWriteRequest>): Observable<EventRecord> { return this.http.patch<EventRecord>(`${this.baseUrl}/${id}/`, request); }
@@ -38,7 +52,7 @@ export class EventsService {
   delete(id: number, review?: { agenda_revision?: number; agenda_publication_status?: string; agenda_item_count?: number }, confirmationText = 'DELETE EVENT'): Observable<{ deleted: boolean; evidence_id: number }> {
     return this.http.delete<{ deleted: boolean; evidence_id: number }>(`${this.baseUrl}/${id}/delete/`, { body: { confirmation_text: confirmationText, ...(review?.agenda_revision !== undefined ? { expected_agenda_revision: review.agenda_revision } : {}), ...(review?.agenda_publication_status ? { expected_agenda_publication_status: review.agenda_publication_status } : {}), ...(review?.agenda_item_count !== undefined ? { expected_agenda_item_count: review.agenda_item_count } : {}) } });
   }
-  transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
+  transition(id: number, action: 'publish' | 'unpublish' | 'cancel' | 'postpone' | 'reinstate' | 'archive' | 'restore', reason?: string): Observable<EventRecord> {
     return this.http.post<EventRecord>(`${this.baseUrl}/${id}/${action}/`, reason ? { reason } : {});
   }
   complete(id: number, payload: { confirm_completion: true; justification: string; actual_end_at?: string | null }): Observable<EventRecord> {

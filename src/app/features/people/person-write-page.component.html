@@ -6,7 +6,7 @@
       <app-state-message title="Person not found" message="The requested person record is not available in the CRM People domain." tone="error" />
     } @else {
       <section class="page">
-        @if (drawer() && mode() !== 'edit') {
+        @if (drawer() && mode() !== 'edit' && !lockMode()) {
           <fieldset class="person-types" [disabled]="submitting()">
             <legend>Person type</legend>
           <label class="crm-selection-card" [class.selected]="mode() === 'member'"><input type="radio" name="person-type" value="member" [checked]="mode() === 'member'" (change)="changeType('member')" /><span><strong>Member</strong><small>Person + active Membership</small></span></label>
@@ -15,11 +15,12 @@
         } @else if (!drawer()) { <div class="intro"><p>{{ intro() }}</p></div> }
         @if (errorMessage()) { <p class="error" aria-live="assertive">{{ errorMessage() }}</p> }
         @if (duplicateConflict()) {
-          <app-person-duplicate-conflict [conflict]="duplicateConflict()!" [message]="duplicateMessage()" (createSeparatePerson)="openIdentityOverrideConfirmation()" />
+          <app-person-duplicate-conflict [conflict]="duplicateConflict()!" [message]="duplicateMessage()" [action]="existingPersonAction()" (existingPersonSelected)="existingPersonSelected.emit($event)" (createSeparatePerson)="openIdentityOverrideConfirmation()" />
         }
         <app-person-form
           [initialPerson]="person()"
           [member]="mode() === 'member'"
+          [contactEmailRequired]="mode() === 'contact'"
           [submitLabel]="submitLabel()"
           [pending]="submitting()"
           [emailError]="emailFieldError()"

@@ -139,6 +139,7 @@ describe('app routes', () => {
   async function stabilize(harness: RouterTestingHarness) {
     await harness.fixture.whenStable();
     harness.detectChanges();
+    flushPendingEventParticipationRequests();
     for (const request of httpTesting.match((candidate) => candidate.url.includes('/audit-history/'))) {
       request.flush({ count: 0, next: null, previous: null, results: [] });
     }
@@ -154,6 +155,12 @@ describe('app routes', () => {
     }
     await harness.fixture.whenStable();
     harness.detectChanges();
+  }
+
+  function flushPendingEventParticipationRequests() {
+    for (const request of httpTesting.match((candidate) => candidate.url.includes('/event-participations/'))) {
+      request.flush({ results: [] });
+    }
   }
 
   function expectDefaultPeopleRequest() {

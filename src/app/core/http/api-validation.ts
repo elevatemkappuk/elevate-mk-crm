@@ -13,21 +13,21 @@ export interface ApiValidationStructureSnapshot {
   arrays: Record<string, readonly AbstractControl[]>;
 }
 
-const SAFE_FALLBACK = 'The request could not be completed. Review the highlighted fields and try again.';
+const SAFE_FALLBACK = 'We couldn\'t complete this request. Please try again. If the problem continues, contact support.';
 const TECHNICAL_MESSAGE = /constraint|exception|traceback|integrity|stack trace|syntax error|sqlstate|password|token|secret/i;
 
 function safeMessage(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 300 && !TECHNICAL_MESSAGE.test(value);
 }
 
-export function parseApiValidationError(error: unknown): ParsedApiValidationError {
-  if (!(error instanceof HttpErrorResponse)) return { fields: {}, summary: SAFE_FALLBACK, message: SAFE_FALLBACK, kind: 'unexpected' };
+export function parseApiValidationError(error: unknown, fallback = SAFE_FALLBACK): ParsedApiValidationError {
+  if (!(error instanceof HttpErrorResponse)) return { fields: {}, summary: fallback, message: fallback, kind: 'unexpected' };
   if (error.status === 401) return { fields: {}, summary: 'Your session has expired. Sign in again and retry.', message: 'Your session has expired. Sign in again and retry.', kind: 'permission' };
   if (error.status === 403) return { fields: {}, summary: 'You do not have permission to make this change.', message: 'You do not have permission to make this change.', kind: 'permission' };
   if (error.status === 404) return { fields: {}, summary: 'The requested resource could not be found or is no longer available.', message: 'The requested resource could not be found or is no longer available.', kind: 'unexpected' };
   if (error.status === 409) return { fields: {}, summary: 'The record changed elsewhere. Reload the latest version and retry.', message: 'The record changed elsewhere. Reload the latest version and retry.', kind: 'validation' };
   if (error.status === 429) return { fields: {}, summary: 'Too many requests were made. Wait a moment and try again.', message: 'Too many requests were made. Wait a moment and try again.', kind: 'unexpected' };
-  if (error.status >= 500) return { fields: {}, summary: 'The server could not complete the request. Try again later.', message: 'The server could not complete the request. Try again later.', kind: 'unexpected' };
+  if (error.status >= 500) return { fields: {}, summary: fallback, message: fallback, kind: 'unexpected' };
   if (error.status === 0) return { fields: {}, summary: 'The request could not reach the server. Check your connection and try again.', message: 'The request could not reach the server. Check your connection and try again.', kind: 'network' };
   const body = error.error as unknown;
   if (body && typeof body === 'object' && !Array.isArray(body)) {
@@ -47,11 +47,11 @@ export function parseApiValidationError(error: unknown): ParsedApiValidationErro
       }
     }
     if (Object.keys(fields).length || nonField) {
-      const message = nonField ?? ([...new Set(messages)].join(' ') || SAFE_FALLBACK);
+      const message = nonField ?? ([...new Set(messages)].join(' ') || fallback);
       return { fields, summary: nonField, message, kind: 'validation' };
     }
   }
-  return { fields: {}, summary: SAFE_FALLBACK, message: SAFE_FALLBACK, kind: 'unexpected' };
+  return { fields: {}, summary: fallback, message: fallback, kind: 'unexpected' };
 }
 
 function flattenFieldMessages(value: unknown, path: string): Array<[string, string]> {

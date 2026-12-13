@@ -28,14 +28,15 @@ describe('parseApiValidationError', () => {
 
   it('does not expose technical constraint messages', () => {
     const parsed = parseApiValidationError(new HttpErrorResponse({ status: 400, error: { __all__: ['Constraint "event_end_after_start" is violated.'] } }));
-    expect(parsed.summary).toContain('request could not be completed');
+    expect(parsed.summary).toContain("couldn't complete this request");
     expect(parsed.summary).not.toContain('event_end_after_start');
   });
 
   it('classifies common transport and authorization outcomes safely', () => {
     expect(parseApiValidationError(new HttpErrorResponse({ status: 401 })).summary).toContain('session has expired');
     expect(parseApiValidationError(new HttpErrorResponse({ status: 403 })).summary).toContain('permission');
-    expect(parseApiValidationError(new HttpErrorResponse({ status: 503 })).summary).toContain('server could not complete');
+    expect(parseApiValidationError(new HttpErrorResponse({ status: 503 })).summary).toContain("couldn't complete this request");
+    expect(parseApiValidationError(new HttpErrorResponse({ status: 503 }), 'Registration fallback.').summary).toBe('Registration fallback.');
     expect(parseApiValidationError(new HttpErrorResponse({ status: 0 })).kind).toBe('network');
   });
 

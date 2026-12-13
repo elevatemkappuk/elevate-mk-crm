@@ -65,6 +65,9 @@ describe('FieldErrorComponent', () => {
     fixture.componentInstance.control.setErrors({ api: 'The value is already used.' });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('The value is already used.');
+    fixture.componentInstance.control.setErrors({ settings: 'Capacity cannot be lower than the 3 currently occupied places.' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Capacity cannot be lower than the 3 currently occupied places.');
   });
 
   it('preserves the accessible error association only while visible', () => {
@@ -76,6 +79,22 @@ describe('FieldErrorComponent', () => {
     fixture.componentInstance.control.setErrors(null);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#field-error')).toBeNull();
+  });
+
+  it('re-reads current errors after an invalid-to-valid transition', () => {
+    const control = fixture.componentInstance.control;
+    control.setErrors({ settings: 'Capacity cannot be lower than the 3 currently occupied places.' });
+    control.markAsTouched();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Capacity cannot be lower than the 3 currently occupied places.');
+
+    control.setErrors(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+
+    control.setErrors({ settings: 'Capacity cannot be lower than the 3 currently occupied places.' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Capacity cannot be lower than the 3 currently occupied places.');
   });
 
   it('supports multiple invalid controls without coupling visibility to focus', () => {

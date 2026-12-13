@@ -88,6 +88,9 @@ export class EventWritePageComponent implements OnDestroy {
     online_join_url: [''],
     online_access_instructions: [''],
     visibility: ['PUBLIC' as 'PUBLIC' | 'MEMBERS_ONLY' | 'INVITATION_ONLY', Validators.required],
+    public_promotion_enabled: [false],
+    promotional_summary: ['', Validators.maxLength(500)],
+    promotional_cover_media: [null as number | null],
     venue: [null as number | null],
     category: [null as number | null],
     tags: [[] as number[]],
@@ -102,6 +105,7 @@ export class EventWritePageComponent implements OnDestroy {
   readonly canManageTag = () => this.access.hasCapability('EVENTS_TAG_MANAGE') || this.access.hasCapability('EVENTS_TAXONOMY_MANAGE');
   readonly canCreateVenue = () => this.access.hasCapability('EVENTS_VENUE_MANAGE');
   readonly canWrite = () => this.mode() === 'reschedule' ? this.canEdit() && this.access.hasCapability('EVENTS_CANCEL') : this.eventId ? this.canEdit() : this.canCreate();
+  readonly canManageConsumerContent = () => this.access.hasCapability('EVENTS_CONSUMER_CONTENT_MANAGE');
   backLink(): string[] { return this.returnContext ? ['/event-series', String(this.returnContext.seriesId)] : ['/events']; }
   backQueryParams(): Record<string, unknown> { return this.returnContext ? { tab: 'recurrence' } : {}; }
   backLabel(): string { return this.returnContext ? 'Back to occurrences' : 'Back to events'; }
@@ -156,7 +160,7 @@ export class EventWritePageComponent implements OnDestroy {
           this.event.set(null);
           this.originalLocation.set(undefined);
           this.loading.set(false);
-          this.form.reset({ name: '', short_description: '', description_html: '', start_at: '', end_at: '', timezone: 'Europe/London', location_name: '', location_source: 'REUSABLE_VENUE', location_details: '', venue_space: null, format: 'IN_PERSON', online_platform: '', online_join_url: '', online_access_instructions: '', visibility: 'PUBLIC', venue: null, category: null, tags: [] });
+          this.form.reset({ name: '', short_description: '', description_html: '', start_at: '', end_at: '', timezone: 'Europe/London', location_name: '', location_source: 'REUSABLE_VENUE', location_details: '', venue_space: null, format: 'IN_PERSON', online_platform: '', online_join_url: '', online_access_instructions: '', visibility: 'PUBLIC', public_promotion_enabled: false, promotional_summary: '', promotional_cover_media: null, venue: null, category: null, tags: [] });
         }
       } else if (this.accessRecoveryPending) {
         this.accessRecoveryPending = false;
@@ -178,7 +182,7 @@ export class EventWritePageComponent implements OnDestroy {
   private initializeReschedule(event: EventRecord): void {
     this.event.set(event);
     this.loading.set(false);
-    this.form.reset({ name: event.name, short_description: '', description_html: '', start_at: this.toLocalInput(event.start_at), end_at: event.end_at ? this.toLocalInput(event.end_at) : '', timezone: event.timezone, location_name: '', location_source: null, location_details: '', venue_space: null, format: event.format, online_platform: '', online_join_url: '', online_access_instructions: '', visibility: event.visibility, venue: event.venue, category: null, tags: [], reason: '' });
+    this.form.reset({ name: event.name, short_description: '', description_html: '', start_at: this.toLocalInput(event.start_at), end_at: event.end_at ? this.toLocalInput(event.end_at) : '', timezone: event.timezone, location_name: '', location_source: null, location_details: '', venue_space: null, format: event.format, online_platform: '', online_join_url: '', online_access_instructions: '', visibility: event.visibility, public_promotion_enabled: false, promotional_summary: '', promotional_cover_media: null, venue: event.venue, category: null, tags: [], reason: '' });
     this.form.markAsPristine();
     this.eventsAgenda(event.id);
   }
@@ -213,6 +217,9 @@ export class EventWritePageComponent implements OnDestroy {
           online_access_instructions: location.online_access_instructions,
           venue: location.venue,
             visibility: event.visibility,
+          public_promotion_enabled: event.public_promotion_enabled ?? false,
+          promotional_summary: event.promotional_summary ?? '',
+          promotional_cover_media: event.promotional_cover_media ?? null,
             category: event.category,
             tags: event.tags ?? [],
         });
@@ -327,6 +334,8 @@ export class EventWritePageComponent implements OnDestroy {
   }
   coverFileSize(item: EventMedia): string { return this.formatFileSize(item.file_size); }
   retryCoverLoad(): void { const id = this.event()?.id; if (id) this.loadPersistedCover(id); }
+  approveCurrentCover(): void { const cover = this.persistedCover(); if (!cover || !this.canManageConsumerContent()) return; this.form.controls.promotional_cover_media.setValue(cover.id); this.form.markAsDirty(); }
+  withdrawPromotionalCover(): void { if (!this.canManageConsumerContent()) return; this.form.controls.promotional_cover_media.setValue(null); this.form.markAsDirty(); }
   ngOnDestroy(): void { this.releaseCoverPreview(); }
   submit(): void {
     if (this.mode() === 'reschedule') {
@@ -445,6 +454,12 @@ export class EventWritePageComponent implements OnDestroy {
       timezone: raw.timezone.trim(),
       visibility: raw.visibility,
     };
+    if (this.eventId && this.canManageConsumerContent()) {
+      request.public_promotion_enabled = raw.public_promotion_enabled;
+      request.promotional_summary = raw.promotional_summary.trim();
+      request.promotional_cover_media = raw.promotional_cover_media;
+      if (this.event()?.updated_at) request.expected_updated_at = this.event()!.updated_at;
+    }
     if (!this.eventId || this.locationChanged(location)) {
       request.location_name = location.location_name;
       request.format = location.format;

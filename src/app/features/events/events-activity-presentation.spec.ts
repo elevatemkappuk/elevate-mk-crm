@@ -58,4 +58,63 @@ describe('Events activity presentation', () => {
     expect(result.icon_path).toBe('M5 12 9 16 19 6');
     expect(result.tone).toBe('success');
   });
+
+  it('renders recorded ticket reasons and structured ticket details without exposing credentials', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_TICKET_INVALIDATED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS',
+      operation_title: 'Ticket invalidated', reason: 'reconfirmation_expired',
+      ticket_public_id: 'ticket-123', effective_cancellation_deadline: '2030-02-04T10:00:00Z',
+    }), 'event');
+    expect(result.reason).toBe('Reconfirmation expiry');
+    expect(result.changes).toContainEqual({ label: 'Ticket reference', to: 'Ticket 123' });
+    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '4 Feb 2030, 10:00' });
+  });
+
+  it('omits a missing public ticket reference without adding a placeholder', () => {
+    const result = eventActivityTimeline(entry({ action: 'EVENT_TICKET_INVALIDATED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS', ticket_public_id: null }), 'event');
+    expect(result.changes?.some(change => change.label === 'Ticket reference')).toBe(false);
+  });
+
+  it('does not duplicate a public ticket reference already projected from structured values', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_TICKET_REPLACED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS', ticket_public_id: 'ticket-123',
+      resulting_values: { ticket_public_id: 'ticket-123' },
+    }), 'event');
+    expect(result.changes?.filter(change => change.label === 'Ticket reference')).toEqual([{ label: 'Ticket reference', to: 'Ticket 123' }]);
+  });
+
+  it('projects only the public ticket identifier and not credential material', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_TICKET_REPLACED', entity_type: 'EventParticipation', category: 'TICKET_OPERATIONS', ticket_public_id: 'ticket-123',
+      previous_values: { credential: 'raw-qr-secret', credential_digest: 'digest-value' },
+      resulting_values: { encrypted_credential: 'ciphertext-value', nonce: 'nonce-value' },
+    }), 'event');
+    expect(result.changes).toContainEqual({ label: 'Ticket reference', to: 'Ticket 123' });
+    expect(JSON.stringify(result.changes)).not.toMatch(/raw-qr-secret|digest-value|ciphertext-value|nonce-value/);
+  });
+
+  it('projects an authorized cancellation deadline override with its effective deadline', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_REGISTRATION_OVERRIDE', entity_type: 'EventParticipation', category: 'ADMINISTRATIVE_OVERRIDES',
+      operation_title: 'Administrative override', overridden_restriction: 'CANCELLATION_DEADLINE',
+      effective_cancellation_deadline: '2030-02-04T10:00:00Z', override_justification: 'Approved correction',
+    }), 'event');
+    expect(result.title).toBe('Cancellation deadline overridden');
+    expect(result.changes).toContainEqual({ label: 'Overridden restriction', to: 'Cancellation deadline' });
+    expect(result.changes).toContainEqual({ label: 'Effective cancellation deadline', to: '4 Feb 2030, 10:00' });
+  });
+
+  it('keeps historical overrides generic when authoritative deadline metadata is unavailable', () => {
+    const result = eventActivityTimeline(entry({
+      action: 'EVENT_REGISTRATION_OVERRIDE', entity_type: 'EventParticipation', category: 'ADMINISTRATIVE_OVERRIDES',
+      operation_title: 'Administrative override',
+    }), 'event');
+    expect(result.title).toBe('Administrative override');
+  });
+
+  it('uses operation-specific titles for authoritative configuration override metadata', () => {
+    expect(eventActivityTimeline(entry({ action: 'EVENT_REGISTRATION_OVERRIDE', overridden_restriction: 'REGISTRATION_OPEN_AT' }), 'event').title).toBe('Registration opening date overridden');
+    expect(eventActivityTimeline(entry({ action: 'EVENT_REGISTRATION_OVERRIDE', overridden_restriction: 'REGISTRATION_CLOSE_AT' }), 'event').title).toBe('Registration closing date overridden');
+    expect(eventActivityTimeline(entry({ action: 'EVENT_REGISTRATION_OVERRIDE', overridden_restriction: 'IS_PAUSED' }), 'event').title).toBe('Registration pause overridden');
+  });
 });
