@@ -7,8 +7,10 @@ import { NEVER, of, throwError } from 'rxjs';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { EventParticipantsSectionComponent } from './event-participants-section.component';
+import { EventParticipationRecord } from '../../core/events/events.types';
 import { vi } from 'vitest';
 import { API_CONFIG } from '../../core/http/api-config';
+import { ToastService } from '../../shared/ui/toast.service';
 
 describe('EventParticipantsSectionComponent', () => {
   let fixture: ComponentFixture<EventParticipantsSectionComponent>;
@@ -614,6 +616,19 @@ describe('EventParticipantsSectionComponent', () => {
     component.addParticipant();
 
     expect(component.addError()).toBe("We couldn't register this participant. Please try again. If the problem continues, contact support.");
+  });
+
+  it('shows the backend rate-limit message when ticket resend is rejected', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    const toast = TestBed.inject(ToastService);
+    vi.spyOn(service, 'participationAction').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { notification: ['Ticket resend is temporarily rate limited.'] } })));
+    const toastError = vi.spyOn(toast, 'error');
+
+    component.resend({ id: 26 } as EventParticipationRecord);
+
+    expect(toastError).toHaveBeenCalledWith('Ticket resend could not be queued.', 'Ticket resend is temporarily rate limited.');
+    expect(component.busyId()).toBeNull();
   });
 
   it('rejects incomplete registration date and time pairs before saving', () => {

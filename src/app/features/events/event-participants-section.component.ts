@@ -455,7 +455,7 @@ export class EventParticipantsSectionComponent {
     if (Number.isNaN(parsed.getTime())) return 'Value unavailable';
     return new Intl.DateTimeFormat('en-GB', { timeZone: this.event()?.timezone || 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(parsed);
   }
-  resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.activityChanged.emit(); this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: () => { this.toast.error('Ticket resend could not be queued.'); this.busyId.set(null); } }); }
+  resend(item: EventParticipationRecord): void { this.busyId.set(item.id); this.service.participationAction(item.id, 'resend-ticket').subscribe({ next: () => { this.activityChanged.emit(); this.toast.success('Ticket resend queued'); this.busyId.set(null); }, error: error => { const parsed = parseApiValidationError(error); const message = parsed.fields['notification'] ?? parsed.summary ?? parsed.message; this.toast.error('Ticket resend could not be queued.', message); this.busyId.set(null); } }); }
   load(): void {
     this.lastEventRefreshKey = this.eventRefreshKey();
     this.loading.set(true); this.error.set(null);
