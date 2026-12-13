@@ -816,5 +816,16 @@ Person profiles expose an Events tab backed by the same Person-centric
 participation contract. CRM capability codes include all five approved Events
 participation capabilities. Native registration and notification delivery remain
 production-disabled. Automated tests remain unexecuted; TypeScript compilation
-has been checked, while Angular bundling remains blocked by the environment's
-`spawn EPERM` failure when esbuild attempts to start its service.
+has been checked. Angular bundling and the CRM unit suite completed through the
+approved local execution path: **1,184/1,184 tests passed**, with existing CSS
+budget warnings. The restricted-environment `spawn EPERM` was environmental.
+
+## Step 28D operational notes
+
+The Events notification history remains a bounded, permission-aware projection;
+the API may report that older entries were truncated. `SENT` continues to mean
+provider acceptance only. A resend confirmation warns that a prior uncertain
+delivery can result in more than one message; the backend cooldown and
+authorization rules remain authoritative. Event delivery is normally disabled,
+and targeted processing must be performed only as an explicitly approved,
+single-job operation after worker and recipient verification.
