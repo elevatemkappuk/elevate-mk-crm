@@ -49,6 +49,17 @@ The Events directory integration now follows the People and Staff directory
 patterns: full-width workspace layout, shared filter controls, server-backed
 search/filter/sort/date query parameters, result counts, pagination, shared
 status badges, responsive table overflow and keyboard-visible record links.
+The implemented CRM query contract is `q`, `status`, `publication_status`,
+`format`, `visibility`, `category`/`categories`, `tag`/`tags`, `series`,
+`from_date`, `to_date`, `ordering`, `page`, and `page_size` (25, 50 or 100 in
+the current client; the API maximum is 100). Category and tag selections are
+sent as comma-separated IDs. The API applies OR semantics within each
+taxonomy group and AND semantics between category and tag groups. A filtered
+request returns the standard paginated envelope; an unfiltered request keeps
+the legacy array response.
+
+This is CRM discovery only. It does not expose the Community/Mobile consumer
+routes, consumer search, promotional previews or a Next Event projection.
 
 The Create/Edit Event editor now uses a responsive main/sidebar workspace with
 shared section cards, date/time, location, venue, taxonomy, visibility and
@@ -741,3 +752,80 @@ dedicated withdrawal handles Private and Authorised records; Admin correction
 only changes Authorised or Withdrawn records back to Private. The CRM hides
 actions not present in that projection and keeps reasons, revisions and audit
 feedback in the shared submission lifecycle.
+
+Phase 2.2 adds backend consumer-content governance fields and a positive Speaker
+consumer-visibility approval contract. The current Phase 2.3 CRM worktree also
+contains source for existing-Event governance controls; the API remains
+authoritative for the dedicated `EVENTS_CONSUMER_CONTENT_MANAGE` capability,
+validation, asset ownership, optimistic revision handling and audit behavior.
+
+## Phase 2.3 discovery and governance status
+
+**CRM discovery and governance UI: Implemented / source-inspected in the
+current worktree. Consumer discovery: Source-inspected in the current API
+worktree, but not consumed by CRM.** The Events directory provides the
+server-backed query and pagination
+behavior described above, with capability and access-loss handling in the
+current CRM source. Existing-Event edit forms expose the promotion-enabled
+flag, a separate 500-character promotional summary and an approved cover-media
+ID when `EVENTS_CONSUMER_CONTENT_MANAGE` is present. Speaker detail exposes
+consumer-visibility approval/withdrawal with the capability and archived/
+privacy guards. These controls are subject to API validation, asset ownership,
+optimistic revision handling and audit; the Media workspace remains the owner
+of cover assets.
+
+The CRM has no Next Event homepage projection. Its `start_at` ordering is an
+ordinary directory sort, not the API's request-time Next Event derivation. The
+consumer API now has source-inspected discovery and a Next Event endpoint, but
+Community/Mobile integration remains outside the implemented CRM surface.
+Browser/runtime and automated-test verification of the current worktree changes
+remain unverified.
+
+## Phase 3E staff participation workspace
+
+The Event detail workspace now exposes a Participants tab through the existing
+query-tab navigation. It consumes the capability-gated staff participation API,
+shows Total Going separately from occupied capacity, and renders opaque ticket
+references with effective validity only. Registration settings, Person search,
+staff registration, rejoin, cancellation, reconfirmation, resend, replacement,
+and justification-gated actions reuse the existing Events service and shared CRM
+state, status, section, and navigation components.
+
+Phase 3E.2 completes the source-level Staff CRM workflow: supported eligibility
+policies are editable independently of Event visibility; restriction overrides
+have a dedicated capability-gated, confirmed and justified API action; and
+Contact creation returns to the originating registration context without
+auto-registering the new Person. Event and Person workspaces share the
+read-only ticket-history presentation and never expose credential material.
+These flows remain subject to backend authorization and Phase 3G runtime and
+browser verification.
+
+The Ticket History drawer also renders the additive `notification_history`
+projection returned with each participation. It shows the notification kind,
+persisted status, creation time, provider-acceptance time when present, safe
+ticket reference and retry/failure explanation. `SENT` is deliberately labelled
+**Provider accepted**; it never means inbox delivery, receipt or reading.
+Unknown statuses use the neutral **Status unavailable** label. Empty history is
+shown as an informational state, and the section is read-only: it does not add
+resend, retry, cancellation or notification administration actions. Backend
+`EVENTS_PARTICIPATION_READ` authorization remains authoritative and the
+projection excludes recipient addresses, payloads, template parameters,
+provider responses and credential material.
+
+Person profiles expose an Events tab backed by the same Person-centric
+participation contract. CRM capability codes include all five approved Events
+participation capabilities. Native registration and notification delivery remain
+production-disabled. Automated tests remain unexecuted; TypeScript compilation
+has been checked. Angular bundling and the CRM unit suite completed through the
+approved local execution path: **1,184/1,184 tests passed**, with existing CSS
+budget warnings. The restricted-environment `spawn EPERM` was environmental.
+
+## Step 28D operational notes
+
+The Events notification history remains a bounded, permission-aware projection;
+the API may report that older entries were truncated. `SENT` continues to mean
+provider acceptance only. A resend confirmation warns that a prior uncertain
+delivery can result in more than one message; the backend cooldown and
+authorization rules remain authoritative. Event delivery is normally disabled,
+and targeted processing must be performed only as an explicitly approved,
+single-job operation after worker and recipient verification.

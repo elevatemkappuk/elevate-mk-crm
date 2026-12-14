@@ -44,7 +44,7 @@ export class PersonFormComponent {
   readonly genderOptions = GENDER_OPTIONS;
   private readonly fb = new FormBuilder();
   readonly form = this.fb.nonNullable.group({
-    first_name: ['', Validators.required], last_name: ['', Validators.required],
+    first_name: ['', requiredTrimmedValidator], last_name: ['', requiredTrimmedValidator],
     primary_email: ['', trimmedEmailValidator], mobile: [''], location: [''], age_range: [''], gender: [''],
     joined_at: [getLocalTodayDateInputValue()],
   });
@@ -108,6 +108,10 @@ export class PersonFormComponent {
     this.submitted.emit({ person, ...(this.member() ? { joined_at: value.joined_at } : {}) });
   }
 }
+function requiredTrimmedValidator(control: AbstractControl): ValidationErrors | null {
+  return typeof control.value === 'string' && control.value.trim() ? null : { required: true };
+}
+
 function trimmedEmailValidator(control: AbstractControl): ValidationErrors | null {
   const value = typeof control.value === 'string' ? control.value.trim() : control.value;
   return Validators.email(new FormControl(value));

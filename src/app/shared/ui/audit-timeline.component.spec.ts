@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.component';
 
 @Component({
@@ -10,7 +11,7 @@ import { AuditTimelineComponent, AuditTimelineEvent } from './audit-timeline.com
 class HostComponent {
   events: AuditTimelineEvent[] = [
     { id: 1, event_type: 'PERSON_CREATED', title: 'Person created', occurred_at: '2026-08-31T10:00:00Z', actor: 'System', tone: 'success' },
-    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', target: 'Target Person', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
+    { id: 2, event_type: 'PERSON_UPDATED', title: 'Person updated', occurred_at: '2026-08-31T11:00:00Z', actor: 'Admin', target: 'Target Person', target_url: '/people/2', reason: 'Updated profile', changes: [{ label: 'Status', from: 'Unknown', to: 'Active' }] },
   ];
 }
 
@@ -18,7 +19,7 @@ describe('AuditTimelineComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideRouter([])] }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
   });
@@ -30,10 +31,14 @@ describe('AuditTimelineComponent', () => {
     expect(element.textContent).toContain('Person created');
     expect(element.textContent).toContain('System');
     expect(element.textContent).toContain('User: Admin');
-    expect(element.textContent).toContain('Target: Target Person');
+    expect(Array.from(element.querySelectorAll('.audit-event__meta-label')).map(node => node.textContent?.trim())).toContain('Target:');
+    expect(element.textContent).toContain('Target Person');
     expect(element.textContent).toContain('Updated profile');
     expect(element.textContent).toContain('Unknown');
     expect(element.textContent).toContain('Active');
+    const targetLink = element.querySelector('a.crm-link') as HTMLAnchorElement;
+    expect(targetLink).not.toBeNull();
+    expect(targetLink.getAttribute('href')).toBe('/people/2');
   });
 
   it('presents groups and events newest first even when the input is not ordered', () => {

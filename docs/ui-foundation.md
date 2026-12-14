@@ -248,6 +248,11 @@ submission state. Domain-specific exceptions are allowed for command workflows
 only when their preconditions and user-facing blocker are documented near the
 feature; a disabled button must not be the only explanation.
 
+The standard CRM Contact creation workflow requires valid first name, last name,
+and email values before submission. The shared People form applies the same
+eligibility rule in the People directory and integrated Event Contact drawer;
+Member creation retains its separate Membership-specific fields and contract.
+
 ### Coverage reconciliation and intentional exceptions
 
 The accepted Change-Aware PATCH review covered the following CRM areas:

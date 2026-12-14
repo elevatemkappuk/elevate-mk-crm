@@ -34,9 +34,7 @@ export class PersonCommunityAccountSectionComponent {
   }
 
   details(account: CommunityAccount): DetailListItem[] {
-    const items: DetailListItem[] = [
-      { label: 'Community access status', value: this.statusLabel(account.status) },
-    ];
+    const items: DetailListItem[] = [];
 
     if (account.account_email) {
       items.push({ label: 'Account email', value: account.account_email });

@@ -2,11 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { EventsService } from '../../core/events/events.service';
-import { EventMedia, EventMediaUpdateRequest, EventRecord } from '../../core/events/events.types';
+import { EventActivity, EventActivityQuery, EventMedia, EventMediaUpdateRequest, EventRecord, PaginatedEventActivity } from '../../core/events/events.types';
 import { ToastService } from '../../shared/ui/toast.service';
+import { API_CONFIG } from '../../core/http/api-config';
 import { EventDetailPageComponent } from './event-detail-page.component';
 
 describe('EventDetailPageComponent', () => {
@@ -16,7 +17,7 @@ describe('EventDetailPageComponent', () => {
     get: ReturnType<typeof vi.fn<EventsService['get']>>;
     listMedia: ReturnType<typeof vi.fn<EventsService['listMedia']>>;
     listSchedules: ReturnType<typeof vi.fn<EventsService['listSchedules']>>;
-    listActivity: ReturnType<typeof vi.fn<EventsService['listActivity']>>;
+    listActivity: ReturnType<typeof vi.fn>;
     addMedia: ReturnType<typeof vi.fn<EventsService['addMedia']>>;
     updateMedia: ReturnType<typeof vi.fn<EventsService['updateMedia']>>;
     mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
@@ -38,7 +39,9 @@ describe('EventDetailPageComponent', () => {
       get: vi.fn<EventsService['get']>(() => of({ id: 5 } as EventRecord)),
       listMedia: vi.fn<EventsService['listMedia']>(() => of([])),
       listSchedules: vi.fn<EventsService['listSchedules']>(() => of([])),
-      listActivity: vi.fn<EventsService['listActivity']>(() => of([])),
+      listActivity: vi.fn((_: number, query?: EventActivityQuery) => query
+        ? of({ count: 0, next: null, previous: null, results: [] } as PaginatedEventActivity)
+        : of([] as EventActivity[])),
       addMedia: vi.fn<EventsService['addMedia']>((_id, request) => of({ ...media(50), id: 50, purpose: request.purpose as EventMedia['purpose'], source_type: request.external_provider ? 'EXTERNAL' : 'UPLOAD', media_kind: request.media_kind as EventMedia['media_kind'], title: request.title, caption: request.caption, alt_text: request.alt_text ?? '', access_mode: request.access_mode as EventMedia['access_mode'], external_provider: request.external_provider ?? '', external_video_id: request.external_video_id ?? '' })),
       updateMedia: vi.fn<EventsService['updateMedia']>((_id: number, mediaId: number, request: EventMediaUpdateRequest) => of({ ...media(mediaId), display_order: request.display_order ?? 0, revision: 2 })),
       mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
@@ -50,8 +53,9 @@ describe('EventDetailPageComponent', () => {
       imports: [EventDetailPageComponent],
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
+        { provide: API_CONFIG, useValue: { apiBaseUrl: '/api/v1' } },
         { provide: EventsService, useValue: events },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' }, queryParamMap: { get: () => routeTab } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' }, queryParamMap: { get: () => routeTab } }, queryParamMap: NEVER } },
         { provide: StaffAccessService, useValue: { status: () => 'ready', hasCapability: () => true } },
         { provide: ToastService, useValue: toast },
       ],
@@ -98,6 +102,18 @@ describe('EventDetailPageComponent', () => {
     vi.spyOn(page, 'canDelete').mockReturnValue(false);
 
     expect(page.hasAvailableActions()).toBe(false);
+  });
+
+  it('exposes reinstatement only for an authorized future cancelled Event and requires a reason', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 29, name: 'Business Showcase', status: 'CANCELLED', is_archived: false, start_at: '2099-01-01T10:00:00Z' } as EventRecord);
+
+    expect(page.canReinstate()).toBe(true);
+    expect(page.hasAvailableActions()).toBe(true);
+    page.confirmAction.set('reinstate');
+    expect(page.requireReason()).toBe(true);
+    expect(page.actionTitle()).toBe('Reinstate event');
+    expect(page.actionMessage()).toContain('Existing eligible participants must reconfirm');
   });
 
   it('exposes completion for an ended Event without an end time', () => {
@@ -265,18 +281,64 @@ describe('EventDetailPageComponent', () => {
   it('loads Event history when its tab opens and maps media audit records through the shared timeline', () => {
     const page = fixture.componentInstance;
     expect(events.listActivity).not.toHaveBeenCalled();
-    events.listActivity.mockReturnValue(of([{
+    events.listActivity.mockReturnValue(of({ count: 1, next: null, previous: null, results: [{
       id: 77, action: 'EVENT_UPDATED', entity_type: 'EventMedia', operation: 'access_level_changed',
       occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace',
       media: { title: 'Minutes', filename: 'minutes.pdf', media_kind: 'DOCUMENT', purpose: 'RESOURCE', source_type: 'UPLOAD', external_provider: '', access_mode: 'PUBLIC', display_order: null },
       previous_media: null, changes: { access_mode: { from: 'STAFF_ONLY', to: 'PUBLIC' } },
-    }]));
+    }]}));
     page.selectTab('activity');
     expect(events.listActivity).toHaveBeenCalledTimes(1);
+    expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 25, q: undefined, category: undefined });
     expect(page.eventActivityTimeline()[0].title).toBe('Resource access level changed');
     expect(page.eventActivityTimeline()[0].target).toBe('Minutes · Document');
     page.selectTab('activity');
     expect(events.listActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads structured activity through the paginated API and preserves projected participant details', () => {
+    const page = fixture.componentInstance;
+    events.listActivity.mockReturnValue(of({ count: 1, next: null, previous: null, results: [{
+      id: 88, action: 'EVENT_REGISTRATION_OVERRIDE', category: 'ADMINISTRATIVE_OVERRIDES', operation_title: 'Administrative override',
+      occurred_at: '2030-01-01T09:00:00Z', actor_name: 'Ada Lovelace', changes: {}, participant: { id: 12, name: 'Helen Example' },
+      previous_values: { previous_lifecycle: 'PENDING_RECONFIRMATION' }, resulting_values: { new_lifecycle: 'CANCELLED' },
+      overridden_restriction: 'CANCELLATION_DEADLINE', capacity_reservations_released: 1, override_justification: 'Approved correction',
+    }] }));
+    page.selectTab('activity');
+    expect(page.activityCount()).toBe(1);
+    expect(page.eventActivityTimeline()[0]).toMatchObject({ title: 'Cancellation deadline overridden', target: 'Helen Example', reason: 'Approved correction', status_before: 'PENDING_RECONFIRMATION', status_after: 'CANCELLED' });
+    expect(page.eventActivityTimeline()[0].changes).toContainEqual({ label: 'Capacity reservations released', to: '1' });
+  });
+
+  it('resets activity pagination and sends backend search and category filters', () => {
+    const page = fixture.componentInstance;
+    page.selectTab('activity');
+    events.listActivity.mockClear();
+    page.updateActivitySearch('ticket');
+    expect(page.activityPage()).toBe(1);
+    expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 25, q: 'ticket', category: undefined });
+    page.updateActivityCategory('TICKET_OPERATIONS');
+    expect(events.listActivity).toHaveBeenLastCalledWith(5, { page: 1, page_size: 25, q: 'ticket', category: 'TICKET_OPERATIONS' });
+  });
+
+  it('preserves the selected activity page size and uses the standard options', () => {
+    const page = fixture.componentInstance;
+    expect(page.activityPageSize()).toBe(25);
+    expect(page.activityPageSizes).toEqual([10, 25, 50]);
+    page.selectTab('activity');
+    events.listActivity.mockClear();
+    page.updateActivityPageSize('50');
+    expect(page.activityPageSize()).toBe(50);
+    expect(events.listActivity).toHaveBeenCalledWith(5, { page: 1, page_size: 50, q: undefined, category: undefined });
+  });
+
+  it('keeps the activity page indicator derived from the selected page size', () => {
+    const page = fixture.componentInstance;
+    page.activityCount.set(32);
+    expect(page.activityPageSize()).toBe(25);
+    expect(page.activityTotalPages()).toBe(2);
+    page.updateActivityPageSize('50');
+    expect(page.activityTotalPages()).toBe(1);
   });
 
   it('only exposes the timeline error message after an activity request fails', () => {

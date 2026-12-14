@@ -17,10 +17,13 @@ import { PersonWritePageComponent } from './person-write-page.component';
 @Component({
   imports: [AddPersonDrawerComponent],
   template: `<button (click)="open.set(true)">Add person</button>
-    @if (open()) { <app-add-person-drawer (closed)="open.set(false)" /> }`,
+    @if (open()) { <app-add-person-drawer [personMode]="personMode()" [lockMode]="lockMode" [preserveContext]="preserveContext" (closed)="open.set(false)" /> }`,
 })
 class DrawerHost {
   readonly open = signal(false);
+  readonly personMode = signal<'member' | 'contact'>('member');
+  lockMode = false;
+  preserveContext = false;
 }
 
 const person: PersonListItem = {
@@ -53,7 +56,7 @@ describe('Add person drawer and shared creation', () => {
       providers: [
         provideRouter([]),
         { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
-        { provide: ActivatedRoute, useValue: { snapshot: { data: {}, paramMap: convertToParamMap({}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: {}, paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({}) } } },
         { provide: PeopleService, useValue: service },
         { provide: AuthService, useValue: { currentUser: signal({ staff_roles: ['CRM_MANAGER'] }) } },
         { provide: StaffAccessService, useValue: { isReady: () => true, hasCapability: () => true, selectAccount: vi.fn(), refresh: vi.fn() } },
@@ -105,6 +108,42 @@ describe('Add person drawer and shared creation', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('keeps creation disabled until the shared form is valid', async () => {
+    const drawer = await openDrawer();
+    const submit = () => fixture.nativeElement.querySelector('button[type="submit"][form="person-editor-drawer"]') as HTMLButtonElement;
+
+    expect(submit().disabled).toBe(true);
+    fill(drawer);
+    fixture.detectChanges();
+    expect(submit().disabled).toBe(false);
+
+    drawer.writer()!.personForm()!.form.controls.first_name.setValue('   ');
+    fixture.detectChanges();
+    expect(submit().disabled).toBe(true);
+    expect(drawer.writer()!.personForm()!.form.controls.first_name.invalid).toBe(true);
+  });
+
+  it('keeps invalid email values and whitespace-only names from being submitted', async () => {
+    const drawer = await openDrawer();
+    const form = drawer.writer()!.personForm()!;
+    form.form.patchValue({ first_name: '   ', last_name: 'Amoah', primary_email: 'not-an-email', joined_at: '2026-09-01' });
+    fixture.detectChanges();
+
+    expect(form.canSubmit()).toBe(false);
+    form.submit();
+    expect(service.createMember).not.toHaveBeenCalled();
+    expect(service.createContact).not.toHaveBeenCalled();
+  });
+
+  it('protects the write-page handler when invoked directly with an invalid form', async () => {
+    const drawer = await openDrawer();
+    drawer.writer()!.submit({ person: { first_name: '', last_name: '', location: '' } });
+
+    expect(service.createMember).not.toHaveBeenCalled();
+    expect(service.createContact).not.toHaveBeenCalled();
+    expect(drawer.writer()!.personForm()!.form.controls.first_name.touched).toBe(true);
+  });
+
   it.each(['close', 'cancel', 'escape', 'backdrop'])('confirms meaningful edits on %s and keeps them when discard is cancelled', async action => {
     const drawer = await openDrawer();
     fill(drawer);
@@ -131,12 +170,21 @@ describe('Add person drawer and shared creation', () => {
     fill(drawer);
     (fixture.nativeElement.querySelector('input[value="contact"]') as HTMLInputElement).click();
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.membership')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[type="submit"][form="person-editor-drawer"]')?.textContent).toContain('Create Contact');
+    expect(fixture.nativeElement.querySelector('.field-label')?.textContent).toContain('*');
+    expect(fixture.nativeElement.querySelector('.field-label .visually-hidden')?.textContent).toContain('required');
     expect(drawer.writer()!.personForm()!.form.controls.joined_at.value).toBe('2026-09-01');
     (fixture.nativeElement.querySelector('input[value="member"]') as HTMLInputElement).click();
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.membership input').value).toBe('2026-09-01');
     drawer.writer()!.changeType('contact');
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     drawer.writer()!.personForm()!.form.controls.joined_at.setValue('');
     drawer.writer()!.personForm()!.submit();
@@ -145,6 +193,55 @@ describe('Add person drawer and shared creation', () => {
       first_name: 'Ama', last_name: 'Amoah', primary_email: 'ama@example.com',
       mobile: '', location: '', age_range: '', gender: '',
     });
+  });
+
+  it('requires a valid email before Contact creation can be submitted', async () => {
+    const drawer = await openDrawer();
+    drawer.writer()!.changeType('contact');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const form = drawer.writer()!.personForm()!;
+    const submit = () => fixture.nativeElement.querySelector('button[type="submit"][form="person-editor-drawer"]') as HTMLButtonElement;
+
+    form.form.patchValue({ first_name: 'Ama', last_name: 'Amoah', primary_email: '' });
+    fixture.detectChanges();
+    expect(form.form.controls.primary_email.hasError('required')).toBe(true);
+    expect(submit().disabled).toBe(true);
+
+    form.form.controls.primary_email.setValue('not-an-email');
+    fixture.detectChanges();
+    expect(form.form.controls.primary_email.hasError('email')).toBe(true);
+    expect(submit().disabled).toBe(true);
+
+    form.form.controls.primary_email.setValue('ama@example.com');
+    fixture.detectChanges();
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('applies Contact mode from the drawer input instead of defaulting to Member mode', async () => {
+    fixture.componentInstance.personMode.set('contact');
+    const drawer = await openDrawer();
+
+    expect(drawer.writer()!.mode()).toBe('contact');
+    expect(fixture.nativeElement.querySelector('.membership')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#person-field-email')?.parentElement?.textContent).toContain('*');
+    expect(fixture.nativeElement.querySelector('button[type="submit"][form="person-editor-drawer"]')?.textContent).toContain('Create Contact');
+  });
+
+  it('preserves the caller context after contextual Contact creation', async () => {
+    fixture.componentInstance.personMode.set('contact');
+    fixture.componentInstance.lockMode = true;
+    fixture.componentInstance.preserveContext = true;
+    const drawer = await openDrawer();
+    fill(drawer);
+    drawer.writer()!.personForm()!.submit();
+    fixture.detectChanges();
+
+    expect(service.createContact).toHaveBeenCalledOnce();
+    response.next(person);
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('validates a Member join date and prevents repeat submits, type changes, or closing while pending', async () => {
@@ -239,7 +336,7 @@ describe('Add person drawer and shared creation', () => {
     routeFixture.detectChanges();
     expect(routeFixture.componentInstance.drawer()).toBe(false);
     expect(routeFixture.componentInstance.mode()).toBe(mode);
-    routeFixture.componentInstance.personForm()!.form.patchValue({ first_name: 'Ama', last_name: 'Amoah' });
+    routeFixture.componentInstance.personForm()!.form.patchValue({ first_name: 'Ama', last_name: 'Amoah', ...(mode === 'contact' ? { primary_email: 'ama@example.com' } : {}) });
     routeFixture.componentInstance.personForm()!.submit();
     expect(mode === 'member' ? service.createMember : service.createContact).toHaveBeenCalledOnce();
     response.next(person);
