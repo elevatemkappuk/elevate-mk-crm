@@ -11,6 +11,7 @@ import { PersonDirectoryItem, PersonListItem } from '../../core/people/people.ty
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { eventParticipationSourceLabel } from '../../shared/ui/event-participation-presentation';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AddPersonDrawerComponent } from '../people/add-person-drawer.component';
@@ -675,13 +676,13 @@ export class EventParticipantsSectionComponent {
     return !!summary && summary.capacity !== null && (summary.remaining_capacity ?? 0) <= 0;
   }
   canAddParticipant(): boolean { return this.canManage() && this.nativeRegistrationAvailable() && !this.eventFullyBooked(); }
-  remainingPlaces(summary: EventParticipantsResponse['summary']): number | string { return summary.capacity === null ? (this.nativeRegistrationConfigured() ? 'Unlimited' : 'Unavailable') : (summary.remaining_capacity ?? 0); }
+  remainingPlaces(summary: EventParticipantsResponse['summary']): number | string { if (this.eventCancelled()) return '—'; return summary.capacity === null ? (this.nativeRegistrationConfigured() ? 'Unlimited' : 'Unavailable') : (summary.remaining_capacity ?? 0); }
   cancel(item: EventParticipationRecord): void {
     if (item.action_eligibility?.cancellation?.ordinary_allowed) this.beginParticipationAction(item, 'cancel');
     else return;
   }
   lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
-  registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  registrationSourceLabel(value: string | null): string { return eventParticipationSourceLabel(value); }
   canViewPersonLink(): boolean { return this.access.hasCapability('PERSON_CONTACT_READ') || this.access.hasCapability('PERSON_DEMOGRAPHIC_READ'); }
   participantRegistrationStatusTone(item: EventParticipationRecord): StatusBadgeTone { return item.registration_lifecycle === 'CONFIRMED' ? 'success' : item.registration_lifecycle === 'PENDING_RECONFIRMATION' ? 'warning' : this.isNativeParticipation(item) ? 'default' : 'muted'; }
   reconfirmationLabel(value: string | null): string { return value ? value : '—'; }

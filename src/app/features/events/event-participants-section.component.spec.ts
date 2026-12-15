@@ -173,6 +173,9 @@ describe('EventParticipantsSectionComponent', () => {
 
   it('uses readable participant table labels and a standard em dash', () => {
     expect(fixture.componentInstance.registrationSourceLabel('STAFF')).toBe('Staff');
+    expect(fixture.componentInstance.registrationSourceLabel('NATIVE')).toBe('Community');
+    expect(fixture.componentInstance.registrationSourceLabel('EXTERNAL')).toBe('External');
+    expect(fixture.componentInstance.registrationSourceLabel('EVENTBRITE')).toBe('Eventbrite');
     expect(fixture.componentInstance.registrationSourceLabel(null)).toBe('Historical');
     expect(fixture.componentInstance.reconfirmationLabel(null)).toBe('—');
   });
@@ -186,6 +189,11 @@ describe('EventParticipantsSectionComponent', () => {
   it('does not present unavailable native registration as unlimited capacity', () => {
     fixture.componentInstance.config.set(null);
     expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: null, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('Unavailable');
+  });
+
+  it('shows unavailable remaining places for cancelled Events', () => {
+    fixture.componentRef.setInput('event', { status: 'CANCELLED' } as any);
+    expect(fixture.componentInstance.remainingPlaces({ total_going: 0, occupied_capacity: 0, capacity: 10, remaining_capacity: null, pending_reconfirmations: 0 })).toBe('—');
   });
 
   it('keeps registered-on data separate from reconfirmation presentation', () => {

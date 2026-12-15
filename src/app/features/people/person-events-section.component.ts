@@ -8,6 +8,7 @@ import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { CrmSectionCardComponent } from '../../shared/ui/crm-section-card.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent, StatusBadgeTone } from '../../shared/ui/status-badge.component';
+import { eventParticipationSourceLabel } from '../../shared/ui/event-participation-presentation';
 import { ToastService } from '../../shared/ui/toast.service';
 import { TicketHistoryComponent } from '../../shared/ui/ticket-history.component';
 import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
@@ -47,7 +48,7 @@ export class PersonEventsSectionComponent {
   confirmOperation(): void { const operation = this.operationDialog(); const reason = this.dialogReason().trim(); if (!operation || this.dialogBusy() || !reason) return; if (reason.length > 4000) { this.dialogError.set('Keep the justification to 4,000 characters or fewer.'); return; } this.dialogBusy.set(true); this.dialogError.set(null); if (operation.action === 'rejoin') { this.events.addStaffParticipant(operation.row.event_id, { person_id: this.personId(), justification: reason }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.toast.success('Participant rejoined'); this.dialogBusy.set(false); this.cancelOperation(); this.load(); }, error: error => { this.dialogBusy.set(false); this.dialogError.set(error?.error?.detail || 'The participation action could not be completed.'); } }); return; } if (operation.action === 'override-cancel') { this.action(operation.row, 'override', reason, 'CANCELLED'); return; } this.action(operation.row, operation.action, reason); }
   cancelOperation(): void { if (!this.dialogBusy()) { this.operationDialog.set(null); this.dialogReason.set(''); this.dialogError.set(null); } }
   label(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
-  registrationSourceLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) : 'Historical'; }
+  registrationSourceLabel(value: string | null): string { return eventParticipationSourceLabel(value); }
   canViewEventDetails(): boolean { return this.access.hasCapability('EVENTS_READ'); }
   registrationStatusTone(row: EventParticipationRecord): StatusBadgeTone { return row.registration_lifecycle === 'CONFIRMED' ? 'success' : row.registration_lifecycle === 'PENDING_RECONFIRMATION' ? 'warning' : this.isNativeParticipation(row) ? 'default' : 'muted'; }
   isNativeParticipation(row: EventParticipationRecord): boolean { return row.registration_lifecycle !== null && row.registration_method !== null; }

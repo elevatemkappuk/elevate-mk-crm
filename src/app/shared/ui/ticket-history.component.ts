@@ -28,6 +28,7 @@ export class TicketHistoryComponent {
   }
 
   statusLabel(ticket: EventTicketReference): string {
+    if (this.eventStatus() === 'CANCELLED') return 'Invalidated';
     if (ticket.status === 'REPLACED' || !!ticket.replaced_at) return 'Replaced';
     if (ticket.effective_status === 'REVOKED' || ticket.status === 'REVOKED' || !!ticket.revoked_at || ticket.invalidity_reasons.includes('RECONFIRMATION_EXPIRED')) return 'Invalidated';
     if (ticket.effective_valid) return 'Valid';
@@ -43,7 +44,8 @@ export class TicketHistoryComponent {
   }
 
   isAwaitingReconfirmation(ticket: EventTicketReference): boolean {
-    return this.registrationLifecycle() === 'PENDING_RECONFIRMATION'
+    return this.eventStatus() !== 'CANCELLED'
+      && this.registrationLifecycle() === 'PENDING_RECONFIRMATION'
       && ticket.invalidity_reasons.includes('REGISTRATION_NOT_CONFIRMED');
   }
 
@@ -78,7 +80,7 @@ export class TicketHistoryComponent {
         : 'The registration is no longer confirmed.',
       RECONFIRMATION_EXPIRED: 'The reconfirmation deadline has passed.',
       REGISTRATION_EXPIRED: 'The registration has expired.',
-      EVENT_INVALID: this.eventStatus() === 'CANCELLED' ? 'This Event has been cancelled. The ticket is temporarily suspended while the Event remains cancelled.' : 'The Event is no longer available.',
+      EVENT_INVALID: this.eventStatus() === 'CANCELLED' ? 'This Event has been cancelled. The ticket is invalid for admission.' : 'The Event is no longer available.',
       PERSON_ARCHIVED: 'The Person record is archived.',
       ACCOUNT_INACTIVE: 'The associated account is inactive.',
     };
