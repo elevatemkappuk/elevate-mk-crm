@@ -61,6 +61,7 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
             @else if (context(); as summary) { <div class="context-summary" [id]="contextId">{{ summary }}</div> }
             <p [id]="messageId">@if (messageParts(); as parts) { {{ parts.before }}<strong>{{ parts.emphasis }}</strong>{{ parts.after }} } @else { {{ resolvedMessage() }} }</p>
             @if (secondaryMessage(); as secondary) { <p class="dialog__secondary-message" [id]="secondaryMessageId">{{ secondary }}</p> }
+            @if (warning(); as message) { <div class="confirmation-warning" role="alert"><strong>{{ warningTitle() }}</strong><p>{{ message }}</p>@if (warningActionLabel(); as label) { <button type="button" class="confirmation-warning-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }</div> }
             @if (error(); as message) { <p class="confirmation-error" [id]="errorId" role="alert">{{ message }}</p> }
             @if (errorActionLabel(); as label) { <button type="button" class="confirmation-error-action" [disabled]="busy()" (click)="errorAction.emit()">{{ label }}</button> }
             @if (choiceOptions().length) { <div class="reason-field"><label class="crm-label" [for]="choiceId">{{ choiceLabel() }} <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label><app-crm-select [id]="choiceId" [value]="choiceValue()" [options]="choiceOptions()" placeholder="Choose a status" [disabled]="busy()" (valueChanged)="choiceChanged.emit($event)" /></div> }
@@ -125,6 +126,9 @@ export interface ConfirmationChoiceOption { readonly value: string; readonly lab
     .field-error { margin: 0; color: var(--crm-error); font-size: var(--crm-font-sm); line-height: var(--crm-leading); }
     .confirmation-error { padding: var(--crm-space-3); border: 1px solid var(--crm-danger); border-radius: var(--crm-radius-md); background: var(--crm-error-surface); color: var(--crm-danger); }
     .confirmation-error-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+    .confirmation-warning { display: grid; gap: var(--crm-space-2); padding: var(--crm-space-3); border: 1px solid var(--crm-warning); border-radius: var(--crm-radius-md); background: var(--crm-warning-surface); color: var(--crm-text-strong); }
+    .confirmation-warning p { color: var(--crm-text-secondary); }
+    .confirmation-warning-action { justify-self: start; color: var(--crm-link); background: transparent; border: 0; padding: 0; font: inherit; font-weight: var(--crm-weight-semibold); text-decoration: underline; cursor: pointer; }
     textarea { min-height: 4.5rem; box-sizing: border-box; resize: vertical; }
     .crm-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .confirm-button--destructive { border-color: var(--crm-destructive); background: var(--crm-destructive); color: var(--crm-on-action); }
@@ -174,6 +178,9 @@ export class ConfirmationDialogComponent implements OnDestroy {
   readonly showActionIcon = input(true);
   readonly busy = input(false);
   readonly error = input<string | null>(null);
+  readonly warning = input<string | null>(null);
+  readonly warningTitle = input('Warning');
+  readonly warningActionLabel = input<string | null>(null);
   readonly errorActionLabel = input<string | null>(null);
   readonly requireReason = input(false);
   readonly reason = input('');
