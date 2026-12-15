@@ -40,6 +40,25 @@ static files with `serve`.
 
 Configure the Railway service root as `elevate-mk-crm`.
 
+## Phase 3G.4 cross-application acceptance — 2026-12-15
+
+The CRM contract review found no frontend/API mismatch in the final Event,
+Membership, ticket, session, CSRF, or login-throttle surfaces. The CRM Phase
+3G.2 baseline remains 160 test files and 1,206 tests passed, with application
+and specification TypeScript checks and the production build passing. The
+existing CSS budget warnings remain non-blocking. `npm audit --json` reported
+zero known vulnerabilities.
+
+The backend remains authoritative for authentication, capability checks,
+ownership, eligibility, ticket validity, and stale-revision handling. CRM does
+not implement throttle enforcement or authorization locally; production
+acceptance still requires the API's shared throttle storage, gateway abuse
+controls, HSTS, worker/Brevo verification, approved feature flags, and
+authenticated staging/browser checks.
+
+AUTH-001 remains an accepted risk. Django Admin and backend behavior were not
+changed by this frontend review.
+
 ## CRM testing and regression acceptance
 
 Testing standards below are **mandatory** unless marked recommended. They
