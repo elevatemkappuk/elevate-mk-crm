@@ -65,6 +65,14 @@ describe('PersonEventsSectionComponent', () => {
     expect(component.ticketLabel(neverIssued)).toBe('No ticket');
   });
 
+  it('uses Community for native participation while preserving other source labels', () => {
+    const component = fixture.componentInstance;
+    expect(component.registrationSourceLabel('NATIVE')).toBe('Community');
+    expect(component.registrationSourceLabel('STAFF')).toBe('Staff');
+    expect(component.registrationSourceLabel('EXTERNAL')).toBe('External');
+    expect(component.registrationSourceLabel('EVENTBRITE')).toBe('Eventbrite');
+  });
+
   it('uses the shared confirmation dialog context for Person actions', () => {
     const component = fixture.componentInstance;
     const row = {

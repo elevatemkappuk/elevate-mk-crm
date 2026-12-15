@@ -5,6 +5,20 @@ privacy and permissions boundaries across Staff CRM, Mobile, Community, and the
 shared Django API. It is not a legal privacy notice, a GDPR compliance
 determination, or a replacement for the API contracts.
 
+## Approved security decision: AUTH-001 risk acceptance
+
+AUTH-001 is an explicit stakeholder **Accepted Risk**, not a remediated
+finding. The existing Django superuser capability bypass and unrestricted
+privileged Django Admin functionality are preserved. Such privileged actions
+may bypass governed lifecycle, notification and audit workflows and can
+therefore create corresponding business-state inconsistencies.
+
+This decision does not change non-superuser staff roles, capabilities,
+ownership checks, backend authorization, audit controls or database integrity
+constraints. AUTH-001 remediation and Django Admin lifecycle governance are
+removed from the Phase 9 remediation backlog. Historical findings remain for
+traceability; this current disposition governs release acceptance.
+
 ## How to use this guide
 
 This guide explains who may use each product, which business data is visible,
