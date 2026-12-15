@@ -144,9 +144,9 @@ export class EventParticipantsSectionComponent {
       this.syncCapacityValidationError();
       if (this.capacityValidationMessage()) this.settingsDraftDirty.set(false);
     });
-    this.openingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.openingDate); this.markSettingsDraftDirty(); });
-    this.closingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.closingDate); this.markSettingsDraftDirty(); });
-    this.cancellationDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.clearSettingsFieldError(this.cancellationDate); this.markSettingsDraftDirty(); });
+    this.openingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.refreshDateTimePair('opening'); this.markSettingsDraftDirty(); });
+    this.closingDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.refreshDateTimePair('closing'); this.markSettingsDraftDirty(); });
+    this.cancellationDate.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.refreshDateTimePair('cancellation'); this.markSettingsDraftDirty(); });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => { const active = params.get('tab') === 'participants'; this.active.set(active); const returnedPersonId = Number(params.get('person_id')); if (active && returnedPersonId > 0) { this.people.getPerson(returnedPersonId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: person => this.selectedPerson.set(person as unknown as PersonDirectoryItem) }); } if (active && !this.response()) { this.load(); this.loadConfig(); } });
   }
   loadConfig(): void {
@@ -360,10 +360,11 @@ export class EventParticipantsSectionComponent {
     this.clearEligibilityImpact();
     this.settingsDrawerOpen.set(false);
   }
-  setSettingTime(field: 'opening' | 'closing' | 'cancellation', value: string): void { if (this.eventCancelled()) return; this[field + 'Time' as 'openingTime' | 'closingTime' | 'cancellationTime'].set(value); const control = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl; control.setValue(value, { emitEvent: false }); this.clearSettingsFieldError(control); this.markSettingsDraftDirty(); }
+  setSettingTime(field: 'opening' | 'closing' | 'cancellation', value: string): void { if (this.eventCancelled()) return; this[field + 'Time' as 'openingTime' | 'closingTime' | 'cancellationTime'].set(value); const control = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl; control.setValue(value, { emitEvent: false }); this.refreshDateTimePair(field); this.markSettingsDraftDirty(); }
   setCapacityMode(value: 'UNLIMITED' | 'LIMITED'): void { if (this.eventCancelled()) return; this.capacityMode.set(value); this.settingsDraftError.set(null); this.syncCapacityValidationError(); this.markSettingsDraftDirty(); }
   setCapacityValue(value: string): void { if (this.eventCancelled()) return; const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.settingsDraftError.set(null); this.clearSettingsFieldError(this.capacityControl); this.syncCapacityValidationError(); this.markSettingsDraftDirty(); }
   hasValidFiniteCapacity(): boolean { const capacity = this.capacityValue(); return capacity !== null && Number.isInteger(capacity) && capacity >= 1 && !this.capacityValidationMessage(); }
+  minimumPermittedCapacityLabel(): string { const value = this.minimumPermittedCapacity(); return `${value} ${value === 1 ? 'place' : 'places'}`; }
   setEligibility(key: string, value: boolean): void { if (this.eventCancelled()) return; this.eligibilityDraft.update(policy => ({ ...policy, [key]: value })); this.markSettingsDraftDirty(); }
   setPaused(value: boolean): void { if (this.eventCancelled()) return; this.pausedDraft.set(value); this.markSettingsDraftDirty(); }
   saveSettings(): void {
@@ -393,6 +394,20 @@ export class EventParticipantsSectionComponent {
   }
   private setSettingsFieldError(control: FormControl, message: string): void { control.setErrors({ settings: message }); control.markAsTouched(); }
   private clearSettingsFieldError(control: FormControl): void { if (control.errors?.['settings'] || control.errors?.['api']) control.setErrors(null); }
+  private refreshDateTimePair(field: 'opening' | 'closing' | 'cancellation'): void {
+    const dateControl = field === 'opening' ? this.openingDate : field === 'closing' ? this.closingDate : this.cancellationDate;
+    const timeControl = field === 'opening' ? this.openingTimeControl : field === 'closing' ? this.closingTimeControl : this.cancellationTimeControl;
+    const date = dateControl.value;
+    const time = field === 'opening' ? this.openingTime() : field === 'closing' ? this.closingTime() : this.cancellationTime();
+    this.clearSettingsFieldError(dateControl);
+    this.clearSettingsFieldError(timeControl);
+    if ((date && !time) || (!date && time)) {
+      const label = field === 'opening' ? 'opening' : field === 'closing' ? 'closing' : 'cancellation';
+      const message = `Choose both a date and time for the ${label} setting, or clear both fields.`;
+      this.setSettingsFieldError(dateControl, message);
+      this.setSettingsFieldError(timeControl, message);
+    }
+  }
   private applySettingsApiErrors(fields: Record<string, string>): void {
     const mappings: Record<string, FormControl[]> = {
       registration_open_at: [this.openingDate, this.openingTimeControl],

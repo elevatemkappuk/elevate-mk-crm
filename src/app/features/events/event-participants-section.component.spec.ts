@@ -758,6 +758,37 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.componentInstance.openingDate.touched).toBe(true);
   });
 
+  it('re-evaluates every date and time pair when either field changes', () => {
+    const component = fixture.componentInstance;
+    const pairs = [
+      { date: component.openingDate, time: component.openingTimeControl, field: 'opening' as const },
+      { date: component.closingDate, time: component.closingTimeControl, field: 'closing' as const },
+      { date: component.cancellationDate, time: component.cancellationTimeControl, field: 'cancellation' as const },
+    ];
+
+    for (const pair of pairs) {
+      pair.date.setValue('2099-01-01');
+      expect(pair.date.hasError('settings')).toBe(true);
+      expect(pair.time.hasError('settings')).toBe(true);
+      component.setSettingTime(pair.field, '10:00');
+      expect(pair.date.hasError('settings')).toBe(false);
+      expect(pair.time.hasError('settings')).toBe(false);
+      pair.date.setValue('');
+      expect(pair.time.hasError('settings')).toBe(true);
+      component.setSettingTime(pair.field, '');
+      expect(pair.date.hasError('settings')).toBe(false);
+      expect(pair.time.hasError('settings')).toBe(false);
+    }
+  });
+
+  it('uses singular and plural wording for the minimum permitted capacity', () => {
+    const component = fixture.componentInstance;
+    component.response.set({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: 1, remaining_capacity: 1, pending_reconfirmations: 0 } });
+    expect(component.minimumPermittedCapacityLabel()).toBe('1 place');
+    component.response.update(value => value ? { ...value, summary: { ...value.summary, occupied_capacity: 2 } } : value);
+    expect(component.minimumPermittedCapacityLabel()).toBe('2 places');
+  });
+
   it('requires a positive capacity when Limited is selected', () => {
     fixture.componentInstance.capacityMode.set('LIMITED');
     fixture.componentInstance.capacityValue.set(null);
@@ -777,7 +808,7 @@ describe('EventParticipantsSectionComponent', () => {
     expect(text).toContain('Cancellation deadline');
     expect(text).toContain('Registration eligibility');
     expect(text).toContain('Require an email address');
-    expect(text).toContain('Changing eligibility settings may affect existing registrations.');
+    expect(text).toContain('Eligibility changes affecting existing registrations require confirmation.');
     expect(text).toContain('confirmation cancels them, revokes their current tickets and queues cancellation notifications.');
     expect(text).not.toContain('Existing registrations are preserved when eligibility settings change.');
     expect(text).toContain('Temporarily stop new registrations without affecting existing participants.');
