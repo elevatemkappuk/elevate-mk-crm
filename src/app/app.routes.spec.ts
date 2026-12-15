@@ -8,9 +8,11 @@ import { of } from 'rxjs';
 
 import { AuthService } from './core/auth/auth.service';
 import { AuthenticatedUser } from './core/auth/auth.types';
+import { StaffAccessService } from './core/auth/staff-access.service';
 import { apiCredentialsInterceptor, csrfHeaderInterceptor } from './core/http/auth-http.interceptors';
 import { API_CONFIG } from './core/http/api-config';
 import { routes } from './app.routes';
+import { capabilityGuard } from './core/guards/auth.guards';
 
 @Component({
   template: '',
@@ -95,6 +97,7 @@ describe('app routes', () => {
         provideHttpClientTesting(),
         { provide: API_CONFIG, useValue: { apiBaseUrl: 'http://localhost:8000/api/v1' } },
         { provide: AuthService, useClass: MockAuthService },
+        { provide: StaffAccessService, useValue: { hasCapability: () => true, isReady: () => true } },
       ],
     });
 
@@ -121,6 +124,19 @@ describe('app routes', () => {
     expect(childPaths).toEqual(expect.arrayContaining(['sponsor-management', 'sponsors/dashboard', 'sponsors', 'sponsorship-arrangements', 'historical-sponsor-recognitions']));
     expect(childPaths).not.toContain('people');
     expect(childPaths).not.toContain('events');
+  });
+
+  it('guards People and Marketing routes with their privacy capabilities', () => {
+    const crmShell = routes.find(route => route.path === '' && route.children?.some(child => child.path === 'dashboard'));
+    const peopleRoutes = crmShell?.children?.filter(route => route.path?.startsWith('people')) ?? [];
+    const marketingRoutes = crmShell?.children?.filter(route => route.path?.startsWith('marketing')) ?? [];
+
+    expect(peopleRoutes).toHaveLength(5);
+    expect(peopleRoutes.every(route => route.canActivate?.includes(capabilityGuard))).toBe(true);
+    expect(peopleRoutes.every(route => (route.data?.['requiredCapabilities'] as string[]).includes('PERSON_DEMOGRAPHIC_READ'))).toBe(true);
+    expect(marketingRoutes).toHaveLength(3);
+    expect(marketingRoutes.every(route => route.canActivate?.includes(capabilityGuard))).toBe(true);
+    expect(marketingRoutes.every(route => (route.data?.['requiredCapabilities'] as string[]).includes('PERSON_CONTACT_READ'))).toBe(true);
   });
 
   it('registers arrangement creation before the parameterised and directory routes', () => {

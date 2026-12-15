@@ -1,7 +1,12 @@
+import { TestBed } from '@angular/core/testing';
 import { EligibilityImpactReviewDialogComponent } from './eligibility-impact-review-dialog.component';
 
 describe('EligibilityImpactReviewDialogComponent', () => {
-  const component = new EligibilityImpactReviewDialogComponent();
+  let component: EligibilityImpactReviewDialogComponent;
+
+  beforeEach(() => {
+    component = TestBed.createComponent(EligibilityImpactReviewDialogComponent).componentInstance;
+  });
 
   it('uses friendly registration and effective ticket labels', () => {
     expect(component.lifecycleLabel('PENDING_RECONFIRMATION')).toBe('Pending Reconfirmation');

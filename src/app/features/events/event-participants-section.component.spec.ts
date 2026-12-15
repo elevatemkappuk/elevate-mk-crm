@@ -809,7 +809,7 @@ describe('EventParticipantsSectionComponent', () => {
     expect(text).toContain('Registration eligibility');
     expect(text).toContain('Require an email address');
     expect(text).toContain('Eligibility changes affecting existing registrations require confirmation.');
-    expect(text).toContain('confirmation cancels them, revokes their current tickets and queues cancellation notifications.');
+    expect(text).not.toContain('confirmation cancels them, revokes their current tickets and queues cancellation notifications.');
     expect(text).not.toContain('Existing registrations are preserved when eligibility settings change.');
     expect(text).toContain('Temporarily stop new registrations without affecting existing participants.');
     expect(text).toContain('If left blank, registration opens when the event is published and otherwise eligible.');

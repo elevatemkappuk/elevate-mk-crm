@@ -235,7 +235,7 @@ describe('EventDetailPageComponent', () => {
 
   it('keeps publication confirmation open and shows actionable location validation feedback', () => {
     const page = fixture.componentInstance;
-    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED' } as EventRecord);
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED', tag_names: [] } as unknown as EventRecord);
     page.requestAction('publish');
     events.transition.mockReturnValue(throwError(() => new HttpErrorResponse({
       status: 400,
@@ -254,7 +254,7 @@ describe('EventDetailPageComponent', () => {
 
   it('renders the publication warning panel and keeps the edit action available', () => {
     const page = fixture.componentInstance;
-    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED' } as EventRecord);
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED', tag_names: [] } as unknown as EventRecord);
     page.requestAction('publish');
     page.publicationError.set('Add a location to this event before publishing.');
     fixture.detectChanges();
