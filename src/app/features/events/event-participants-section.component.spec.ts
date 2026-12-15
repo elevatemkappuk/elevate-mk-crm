@@ -59,7 +59,7 @@ describe('EventParticipantsSectionComponent', () => {
     const service = TestBed.inject(EventsService);
     vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
     component.config.set({ registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 });
-    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: 'eligibility_impact_confirmation_required' } })));
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: ['eligibility_impact_confirmation_required'] } })));
     const preview = { event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 1, affected: [{ participation_id: 9, person: { id: 2, display_name: 'A. Example' }, registration_method: 'NATIVE', registration_status: 'CONFIRMED', ticket_status: 'ISSUED', cancellation_reasons: ['ACTIVE_MEMBERSHIP_REQUIRED'] }], impact_token: 'temporary-test-token', expires_in: 900 };
     vi.spyOn(service, 'previewRegistrationEligibilityImpact').mockReturnValue(of(preview));
     component.saveConfig({ eligibility_policy: preview.proposed_policy }, true);
@@ -74,7 +74,7 @@ describe('EventParticipantsSectionComponent', () => {
     component.config.set({ registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 });
     const preview = { event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 1, affected: [], impact_token: 'temporary-test-token', expires_in: 900 };
     vi.spyOn(service, 'previewRegistrationEligibilityImpact').mockReturnValue(of(preview));
-    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: 'eligibility_impact_confirmation_required' } })));
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: ['eligibility_impact_confirmation_required'] } })));
     vi.spyOn(service, 'confirmRegistrationEligibilityImpact').mockReturnValue(of({ event_id: 7, config_revision: 5, affected_count: 1, cancelled_count: 1, tickets_revoked: 1, notifications_queued: 1 }));
     vi.spyOn(service, 'participants').mockReturnValue(of({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: 20, remaining_capacity: 20, pending_reconfirmations: 0 } }));
     vi.spyOn(service, 'getRegistration').mockReturnValue(of({ event_id: 7, config: component.config() }));
@@ -688,6 +688,9 @@ describe('EventParticipantsSectionComponent', () => {
     expect(text).toContain('Cancellation deadline');
     expect(text).toContain('Registration eligibility');
     expect(text).toContain('Require an email address');
+    expect(text).toContain('Changing eligibility settings may affect existing registrations.');
+    expect(text).toContain('confirmation cancels them, revokes their current tickets and queues cancellation notifications.');
+    expect(text).not.toContain('Existing registrations are preserved when eligibility settings change.');
     expect(text).toContain('Temporarily stop new registrations without affecting existing participants.');
     expect(text).toContain('If left blank, registration opens when the event is published and otherwise eligible.');
     expect(text).toContain('If left blank, registration closes when the event starts.');

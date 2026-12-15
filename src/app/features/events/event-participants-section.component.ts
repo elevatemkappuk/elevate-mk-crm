@@ -154,7 +154,12 @@ export class EventParticipantsSectionComponent {
     this.configSaving.set(true); this.configError.set(null);
     this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { this.config.set(value.config); this.configSaving.set(false); this.settingsDraftDirty.set(false); this.settingsDraftError.set(null); this.loadSettingsDraft(value.config); this.activityChanged.emit(); this.toast.success(closeDrawerOnSuccess ? 'Registration settings updated successfully.' : 'Registration settings saved'); if (closeDrawerOnSuccess) { this.settingsDrawerOpen.set(false); this.load(); this.loadConfig(); } }, error: error => { this.configSaving.set(false); if (this.isEligibilityImpactRequired(error) && current?.revision !== undefined && values.eligibility_policy) { this.requestEligibilityImpactPreview(values.eligibility_policy, current.revision); return; } const parsed = parseApiValidationError(error); this.configError.set(null); this.settingsDraftError.set(parsed.summary ?? parsed.message); this.applySettingsApiErrors(parsed.fields); } });
   }
-  private isEligibilityImpactRequired(error: unknown): boolean { return error instanceof HttpErrorResponse && error.status === 409 && !!error.error && typeof error.error === 'object' && (error.error as Record<string, unknown>)['eligibility_impact'] === 'eligibility_impact_confirmation_required'; }
+  private isEligibilityImpactRequired(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 409 || !error.error || typeof error.error !== 'object') return false;
+    const value = (error.error as Record<string, unknown>)['eligibility_impact'];
+    return value === 'eligibility_impact_confirmation_required'
+      || (Array.isArray(value) && value.includes('eligibility_impact_confirmation_required'));
+  }
   private requestEligibilityImpactPreview(policy: Record<string, boolean>, revision: number): void {
     if (!this.access.hasCapability('EVENTS_EDIT') || !this.access.hasCapability('EVENTS_PARTICIPATION_READ')) { this.settingsDraftError.set('You do not have permission to review registration eligibility impact.'); return; }
     const eventId = this.resolvedEventId(); const requestId = ++this.eligibilityImpactRequestId; this.pendingEligibilityPolicy = { ...policy }; this.pendingEligibilityRevision = revision; this.eligibilityImpactPreview.set(null); this.eligibilityImpactError.set(null); this.eligibilityImpactLoading.set(true);
