@@ -39,8 +39,10 @@ labels. These are corrected findings rather than a blanket manual pass; only
 explicitly successful retests are accepted. Automated tests were added but
 not executed. Phase 9 requires the full regression suites, browser/UAT,
 PostgreSQL concurrency and rollback checks, independent security review and
-all outstanding build/system checks. AUTH-001 remains unresolved and outside
-Phase 3F.
+all outstanding build/system checks. AUTH-001 is an approved Accepted Risk,
+not a Phase 3F or Phase 9 remediation item; its privileged-workflow
+consequences and unchanged Django Admin boundary are recorded in the security
+guides.
 
 Status: Implemented in the Phase 3F.6 CRM integration; automated tests and
 browser/UAT verification remain deferred to Phase 9 — Final Hardening.

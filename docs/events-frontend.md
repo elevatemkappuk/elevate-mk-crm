@@ -58,9 +58,10 @@ are corrected findings, not a blanket manual pass; only explicitly successful
 retests are accepted. Automated tests were added but not executed. Phase 9
 requires full CRM/API/Community regression suites, browser/UAT, PostgreSQL
 concurrency and rollback verification, independent OWASP review, and all
-outstanding Angular/TypeScript/system checks. AUTH-001 and the documented
-Django Admin Membership-ending governance limitation remain outside this
-phase; the CRM does not modify Django Admin.
+outstanding Angular/TypeScript/system checks. AUTH-001 is an approved Accepted
+Risk and is not a Phase 9 remediation item; its privileged-workflow
+consequences and unchanged Django Admin boundary remain documented. The CRM
+does not modify Django Admin.
 
 ## Implemented frontend surface
 
