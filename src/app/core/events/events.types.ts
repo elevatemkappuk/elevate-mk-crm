@@ -79,6 +79,31 @@ export interface EventRegistrationConfig {
   capacity: number | null; registration_open_at: string | null; registration_close_at: string | null;
   cancellation_deadline: string | null; is_paused: boolean; revision: number;
 }
+export interface RegistrationEligibilityImpactParticipant {
+  participation_id: number;
+  person: { id: number; display_name: string };
+  registration_method: string;
+  registration_status: string;
+  ticket_status: string;
+  cancellation_reasons: string[];
+}
+export interface RegistrationEligibilityImpactPreview {
+  event_id: number;
+  base_revision: number;
+  proposed_policy: Record<string, boolean>;
+  affected_count: number;
+  affected: RegistrationEligibilityImpactParticipant[];
+  impact_token: string;
+  expires_in: number;
+}
+export interface RegistrationEligibilityImpactConfirmation {
+  event_id: number;
+  config_revision: number;
+  affected_count: number;
+  cancelled_count: number;
+  tickets_revoked: number;
+  notifications_queued: number;
+}
 export interface EventTicketReference { public_id: string; status: string; effective_status?: string; is_current: boolean; effective_valid: boolean; invalidity_reasons: string[]; recorded_reason?: string | null; created_at: string; replaced_at: string | null; revoked_at: string | null; }
 export interface EventNotificationHistory { notification_id: number; notification_kind: string; status: string; resource_version: number | null; ticket_reference: string | null; created_at: string; processing_started_at: string | null; provider_accepted_at: string | null; completed_at: string | null; available_at: string | null; attempts: number; max_attempts: number; failure_category: string | null; }
 export interface EventParticipationActionEligibility { allowed: boolean; message: string | null; }

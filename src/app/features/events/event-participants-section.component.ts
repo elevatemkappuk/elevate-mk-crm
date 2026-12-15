@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { parseApiValidationError } from '../../core/http/api-validation';
-import { EventParticipantsResponse, EventParticipationRecord, EventRecord, EventRegistrationConfig } from '../../core/events/events.types';
+import { EventParticipantsResponse, EventParticipationRecord, EventRecord, EventRegistrationConfig, RegistrationEligibilityImpactPreview } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { PersonDirectoryItem, PersonListItem } from '../../core/people/people.types';
@@ -18,6 +19,7 @@ import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.component';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
+import { EligibilityImpactReviewDialogComponent } from './eligibility-impact-review-dialog.component';
 
 type ParticipationDialogAction = 'cancel' | 'override-cancel' | 'reconfirm' | 'replace-ticket' | 'rejoin';
 type OverrideDialogField = 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused';
@@ -25,7 +27,7 @@ const DEFAULT_PARTICIPANT_PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent, EligibilityImpactReviewDialogComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
@@ -101,6 +103,10 @@ export class EventParticipantsSectionComponent {
   readonly pausedDraft = signal(false);
   readonly settingsDraftDirty = signal(false);
   readonly settingsDraftError = signal<string | null>(null);
+  readonly eligibilityImpactPreview = signal<RegistrationEligibilityImpactPreview | null>(null);
+  readonly eligibilityImpactLoading = signal(false);
+  readonly eligibilityImpactConfirming = signal(false);
+  readonly eligibilityImpactError = signal<string | null>(null);
   readonly visibleSettingsDraftError = computed(() => {
     const message = this.settingsDraftError();
     return message?.startsWith('Capacity cannot be lower than') ? null : message;
@@ -116,6 +122,9 @@ export class EventParticipantsSectionComponent {
   private settingsDraftInitialising = false;
   private lastEventRefreshKey: string | null = null;
   private personSearchRequestId = 0;
+  private eligibilityImpactRequestId = 0;
+  private pendingEligibilityPolicy: Record<string, boolean> | null = null;
+  private pendingEligibilityRevision: number | null = null;
 
   constructor() {
     effect(() => {
@@ -143,8 +152,21 @@ export class EventParticipantsSectionComponent {
   saveConfig(values: Partial<EventRegistrationConfig>, closeDrawerOnSuccess = false): void {
     const current = this.config();
     this.configSaving.set(true); this.configError.set(null);
-    this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { this.config.set(value.config); this.configSaving.set(false); this.settingsDraftDirty.set(false); this.settingsDraftError.set(null); this.loadSettingsDraft(value.config); this.activityChanged.emit(); this.toast.success(closeDrawerOnSuccess ? 'Registration settings updated successfully.' : 'Registration settings saved'); if (closeDrawerOnSuccess) { this.settingsDrawerOpen.set(false); this.load(); this.loadConfig(); } }, error: error => { const parsed = parseApiValidationError(error); this.configError.set(null); this.settingsDraftError.set(parsed.summary ?? parsed.message); this.applySettingsApiErrors(parsed.fields); this.configSaving.set(false); } });
+    this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { this.config.set(value.config); this.configSaving.set(false); this.settingsDraftDirty.set(false); this.settingsDraftError.set(null); this.loadSettingsDraft(value.config); this.activityChanged.emit(); this.toast.success(closeDrawerOnSuccess ? 'Registration settings updated successfully.' : 'Registration settings saved'); if (closeDrawerOnSuccess) { this.settingsDrawerOpen.set(false); this.load(); this.loadConfig(); } }, error: error => { this.configSaving.set(false); if (this.isEligibilityImpactRequired(error) && current?.revision !== undefined && values.eligibility_policy) { this.requestEligibilityImpactPreview(values.eligibility_policy, current.revision); return; } const parsed = parseApiValidationError(error); this.configError.set(null); this.settingsDraftError.set(parsed.summary ?? parsed.message); this.applySettingsApiErrors(parsed.fields); } });
   }
+  private isEligibilityImpactRequired(error: unknown): boolean { return error instanceof HttpErrorResponse && error.status === 409 && !!error.error && typeof error.error === 'object' && (error.error as Record<string, unknown>)['eligibility_impact'] === 'eligibility_impact_confirmation_required'; }
+  private requestEligibilityImpactPreview(policy: Record<string, boolean>, revision: number): void {
+    if (!this.access.hasCapability('EVENTS_EDIT') || !this.access.hasCapability('EVENTS_PARTICIPATION_READ')) { this.settingsDraftError.set('You do not have permission to review registration eligibility impact.'); return; }
+    const eventId = this.resolvedEventId(); const requestId = ++this.eligibilityImpactRequestId; this.pendingEligibilityPolicy = { ...policy }; this.pendingEligibilityRevision = revision; this.eligibilityImpactPreview.set(null); this.eligibilityImpactError.set(null); this.eligibilityImpactLoading.set(true);
+    this.service.previewRegistrationEligibilityImpact(eventId, { expected_revision: revision, eligibility_policy: policy }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: preview => { if (requestId !== this.eligibilityImpactRequestId || eventId !== this.resolvedEventId() || preview.event_id !== eventId) return; this.eligibilityImpactPreview.set(preview); this.eligibilityImpactLoading.set(false); }, error: error => { if (requestId !== this.eligibilityImpactRequestId || eventId !== this.resolvedEventId()) return; const parsed = parseApiValidationError(error); this.eligibilityImpactLoading.set(false); this.eligibilityImpactError.set(parsed.summary ?? parsed.message); this.settingsDraftError.set(parsed.summary ?? parsed.message); } });
+  }
+  confirmEligibilityImpact(): void {
+    const preview = this.eligibilityImpactPreview(); const policy = this.pendingEligibilityPolicy; const revision = this.pendingEligibilityRevision; if (!preview || !policy || revision === null || this.eligibilityImpactConfirming() || !this.access.hasCapability('EVENTS_EDIT') || !this.access.hasCapability('EVENTS_PARTICIPATION_READ')) return;
+    const eventId = this.resolvedEventId(); const requestId = this.eligibilityImpactRequestId; this.eligibilityImpactConfirming.set(true); this.eligibilityImpactError.set(null);
+    this.service.confirmRegistrationEligibilityImpact(eventId, { expected_revision: revision, eligibility_policy: policy, impact_token: preview.impact_token, confirm: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: result => { if (requestId !== this.eligibilityImpactRequestId || eventId !== this.resolvedEventId() || result.event_id !== eventId) return; this.clearEligibilityImpact(); this.eligibilityImpactConfirming.set(false); this.settingsDraftDirty.set(false); this.settingsDrawerOpen.set(false); this.activityChanged.emit(); this.load(); this.loadConfig(); this.toast.success('Registration eligibility updated', `${result.cancelled_count} registration${result.cancelled_count === 1 ? '' : 's'} cancelled and affected ticket notifications queued.`); }, error: error => { if (requestId !== this.eligibilityImpactRequestId || eventId !== this.resolvedEventId()) return; this.eligibilityImpactConfirming.set(false); const parsed = parseApiValidationError(error); if (error instanceof HttpErrorResponse && error.status === 409) { this.clearEligibilityImpact(); this.settingsDraftError.set('The preview expired or the Event changed. Review a fresh impact preview before confirming.'); this.requestEligibilityImpactPreview(policy, this.config()?.revision ?? revision); } else { this.eligibilityImpactError.set(parsed.summary ?? parsed.message); } } });
+  }
+  closeEligibilityImpact(): void { if (!this.eligibilityImpactConfirming()) this.clearEligibilityImpact(); }
+  private clearEligibilityImpact(): void { this.eligibilityImpactRequestId++; this.eligibilityImpactPreview.set(null); this.eligibilityImpactLoading.set(false); this.eligibilityImpactConfirming.set(false); this.eligibilityImpactError.set(null); this.pendingEligibilityPolicy = null; this.pendingEligibilityRevision = null; }
   initializeNativeRegistration(): void { if (this.canInitializeNativeRegistration()) this.saveConfig({}); }
   overrideRestriction(field: 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused', value: string | boolean | null): void {
     if (!this.canOverride() || this.overrideSaving() || this.dialogBusy()) return;

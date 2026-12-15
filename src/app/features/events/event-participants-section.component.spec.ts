@@ -54,6 +54,36 @@ describe('EventParticipantsSectionComponent', () => {
     expect(authorizedComponent.participantSearchEmptyMessage()).toBe('Try another name or email address, or create a new Contact.');
   });
 
+  it('opens a backend impact preview after the ordinary save requires confirmation', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.config.set({ registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 });
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: 'eligibility_impact_confirmation_required' } })));
+    const preview = { event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 1, affected: [{ participation_id: 9, person: { id: 2, display_name: 'A. Example' }, registration_method: 'NATIVE', registration_status: 'CONFIRMED', ticket_status: 'ISSUED', cancellation_reasons: ['ACTIVE_MEMBERSHIP_REQUIRED'] }], impact_token: 'temporary-test-token', expires_in: 900 };
+    vi.spyOn(service, 'previewRegistrationEligibilityImpact').mockReturnValue(of(preview));
+    component.saveConfig({ eligibility_policy: preview.proposed_policy }, true);
+    expect(component.eligibilityImpactPreview()).toEqual(preview);
+    expect(component.eligibilityImpactConfirming()).toBe(false);
+  });
+
+  it('requires explicit confirmation and refreshes authoritative data after applying an impact preview', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.config.set({ registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 });
+    const preview = { event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 1, affected: [], impact_token: 'temporary-test-token', expires_in: 900 };
+    vi.spyOn(service, 'previewRegistrationEligibilityImpact').mockReturnValue(of(preview));
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: 'eligibility_impact_confirmation_required' } })));
+    vi.spyOn(service, 'confirmRegistrationEligibilityImpact').mockReturnValue(of({ event_id: 7, config_revision: 5, affected_count: 1, cancelled_count: 1, tickets_revoked: 1, notifications_queued: 1 }));
+    vi.spyOn(service, 'participants').mockReturnValue(of({ count: 0, next: null, previous: null, results: [], summary: { total_going: 0, occupied_capacity: 0, capacity: 20, remaining_capacity: 20, pending_reconfirmations: 0 } }));
+    vi.spyOn(service, 'getRegistration').mockReturnValue(of({ event_id: 7, config: component.config() }));
+    component.saveConfig({ eligibility_policy: preview.proposed_policy }, true);
+    component.confirmEligibilityImpact();
+    expect(service.confirmRegistrationEligibilityImpact).toHaveBeenCalledWith(7, expect.objectContaining({ impact_token: 'temporary-test-token', confirm: true }));
+    expect(component.eligibilityImpactPreview()).toBeNull();
+  });
+
   it('does not expose native lifecycle actions for historical participation', () => {
     const item = { id: 1, event_id: 7, person: { id: 4, first_name: 'Historic', last_name: 'Person', primary_email: null }, status: 'REGISTERED', registration_lifecycle: null, registration_method: null, registration_version: 0, reconfirmation_version: 0, reconfirmation_deadline: null, registered_at: null, ticket: null };
     expect(fixture.componentInstance.isNativeParticipation(item)).toBe(false);

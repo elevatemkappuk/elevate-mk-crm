@@ -1,5 +1,30 @@
 # Events V1 — Staff CRM frontend
 
+## Eligibility-impact review (Phase 3F.6)
+
+The Event Participants registration-settings drawer first attempts the ordinary
+registration configuration `PATCH`. When the API returns
+`eligibility_impact_confirmation_required`, the CRM requests a backend-owned
+impact preview from `POST /events/{event_id}/registration/eligibility-impact/preview/`.
+The preview displays the proposed policy, affected count, privacy-safe participant
+names, registration and ticket statuses, and backend-provided cancellation reasons.
+
+Staff must explicitly confirm in the review drawer before the CRM calls
+`POST /events/{event_id}/registration/eligibility-impact/confirm/`. The signed
+impact token is held only in component memory and is cleared on dismissal,
+success, Event change, or a stale/expired response. The CRM never calculates
+eligibility impact or confirms a refreshed preview automatically. Successful
+confirmation reloads the authoritative registration configuration and participant
+projection and reports the cancellation/notification outcome through the shared
+ToastService.
+
+The preview and confirmation actions require the existing `EVENTS_EDIT` and
+`EVENTS_PARTICIPATION_READ` capabilities; backend authorization remains
+authoritative. Contact details and restricted personal information are not
+rendered. Automated frontend tests were added for the workflow but remain
+unexecuted under the pre-Phase-9 testing policy; browser/UAT verification is
+outstanding.
+
 Status: **Implemented; H7 final-hardening evidence reconciled.** The current
 frontend suite passed **885/885**, with zero failures or skipped tests; the
 application and specification TypeScript checks, production build, and diff
