@@ -20,5 +20,27 @@ authorization. The workflow uses the existing `EVENTS_EDIT` and
 `EVENTS_PARTICIPATION_READ` permissions. After confirmation, the CRM reloads the
 Event's authoritative registration and participation data.
 
+## Phase 3F functional acceptance record
+
+The Phase 3F CRM source also reflects the governed Membership-ending and
+policy-specific ticket rules supplied by the API. Membership ending cancels
+applicable members-only native participation, revokes current tickets,
+releases reserved capacity, queues cancellation work and preserves audit and
+history; non-member-eligible participation is preserved. Membership
+reactivation does not restore cancelled participation. Django Admin is
+unchanged and its lifecycle bypass remains a documented deferred limitation.
+
+Manual verification identified and source corrections addressed the Contact
+eligibility-impact bypass, stale preview/digest handling, redundant Person
+Type reason, status/reason presentation, compact responsive review layout,
+settings cancel/discard behavior, stale configuration warning, paired
+date/time validation, publication validation feedback and participant source
+labels. These are corrected findings rather than a blanket manual pass; only
+explicitly successful retests are accepted. Automated tests were added but
+not executed. Phase 9 requires the full regression suites, browser/UAT,
+PostgreSQL concurrency and rollback checks, independent security review and
+all outstanding build/system checks. AUTH-001 remains unresolved and outside
+Phase 3F.
+
 Status: Implemented in the Phase 3F.6 CRM integration; automated tests and
 browser/UAT verification remain deferred to Phase 9 — Final Hardening.
