@@ -84,6 +84,87 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.eligibilityImpactPreview()).toBeNull();
   });
 
+  it('warns and refreshes the authoritative configuration when confirmation meets a stale revision', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    const toast = TestBed.inject(ToastService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    const currentConfig = { registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 } as any;
+    const latestConfig = { ...currentConfig, revision: 5 };
+    const oldPreview = { event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 1, affected: [], impact_token: 'stale-token', expires_in: 900 };
+    const freshPreview = { ...oldPreview, base_revision: 5, impact_token: 'fresh-token' };
+    component.config.set(currentConfig);
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: ['eligibility_impact_confirmation_required'] } })));
+    vi.spyOn(service, 'previewRegistrationEligibilityImpact').mockReturnValueOnce(of(oldPreview)).mockReturnValueOnce(of(freshPreview));
+    vi.spyOn(service, 'confirmRegistrationEligibilityImpact').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { revision: ['The registration configuration changed; refresh and retry.'] } })));
+    vi.spyOn(service, 'getRegistration').mockReturnValue(of({ event_id: 7, config: latestConfig }));
+    const warning = vi.spyOn(toast, 'warning');
+
+    component.saveConfig({ eligibility_policy: oldPreview.proposed_policy }, true);
+    component.confirmEligibilityImpact();
+
+    expect(warning).toHaveBeenCalledWith('Registration settings have changed. Review the latest settings and try again.');
+    expect(service.getRegistration).not.toHaveBeenCalled();
+    expect(service.confirmRegistrationEligibilityImpact).toHaveBeenCalledTimes(1);
+    expect(component.config()?.revision).toBe(4);
+    expect(component.registrationConfigStale()).toBe(true);
+    expect(component.eligibilityImpactStale()).toBe(true);
+    expect(component.eligibilityImpactPreview()?.impact_token).toBe('');
+    expect(component.eligibilityImpactConfirming()).toBe(false);
+
+    component.refreshEligibilityImpact();
+
+    expect(service.getRegistration).toHaveBeenCalledWith(7);
+    expect(service.previewRegistrationEligibilityImpact).toHaveBeenLastCalledWith(7, { expected_revision: 5, eligibility_policy: oldPreview.proposed_policy });
+    expect(component.config()?.revision).toBe(5);
+    expect(component.registrationConfigStale()).toBe(false);
+    expect(component.eligibilityImpactPreview()?.impact_token).toBe('fresh-token');
+    expect(component.eligibilityImpactStale()).toBe(false);
+  });
+
+  it('uses specific warning messages for expired and changed-participant previews', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    const toast = TestBed.inject(ToastService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    const config = { registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 } as any;
+    const preview = { event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 1, affected: [], impact_token: 'temporary-token', expires_in: 900 };
+    component.config.set(config);
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: ['eligibility_impact_confirmation_required'] } })));
+    vi.spyOn(service, 'previewRegistrationEligibilityImpact').mockReturnValue(of(preview));
+    vi.spyOn(service, 'getRegistration').mockReturnValue(of({ event_id: 7, config }));
+    const confirm = vi.spyOn(service, 'confirmRegistrationEligibilityImpact');
+    const warning = vi.spyOn(toast, 'warning');
+
+    confirm.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: ['The eligibility impact preview has expired.'] } })));
+    component.saveConfig({ eligibility_policy: preview.proposed_policy }, true);
+    component.confirmEligibilityImpact();
+    expect(warning).toHaveBeenCalledWith('This impact preview has expired. Review a fresh preview before confirming.');
+    component.refreshEligibilityImpact();
+
+    confirm.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { eligibility_impact: ['The affected registrations changed; review the impact again.'] } })));
+    component.confirmEligibilityImpact();
+    expect(warning).toHaveBeenCalledWith('The affected registrations changed. Review a fresh impact preview before confirming.');
+  });
+
+  it('reloads the latest settings and clears the stale configuration warning without saving', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    const config = { registration_method: 'NATIVE', eligibility_policy: {}, capacity: 20, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 } as any;
+    component.config.set(config);
+    component.registrationConfigStale.set(true);
+    component.settingsDraftDirty.set(true);
+    vi.spyOn(service, 'getRegistration').mockReturnValue(of({ event_id: 7, config: { ...config, revision: 5 } }));
+    const update = vi.spyOn(service, 'updateRegistration');
+
+    component.reloadRegistrationSettings();
+
+    expect(component.registrationConfigStale()).toBe(false);
+    expect(component.settingsDraftDirty()).toBe(false);
+    expect(component.config()?.revision).toBe(5);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('does not expose native lifecycle actions for historical participation', () => {
     const item = { id: 1, event_id: 7, person: { id: 4, first_name: 'Historic', last_name: 'Person', primary_email: null }, status: 'REGISTERED', registration_lifecycle: null, registration_method: null, registration_version: 0, reconfirmation_version: 0, reconfirmation_deadline: null, registered_at: null, ticket: null };
     expect(fixture.componentInstance.isNativeParticipation(item)).toBe(false);
@@ -782,6 +863,37 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.settingsDraftDirty()).toBe(false);
     expect(component.load).toHaveBeenCalled();
     expect(component.loadConfig).toHaveBeenCalled();
+  });
+
+  it('explicitly cancels the settings draft without opening discard confirmation or calling the API', () => {
+    const component = fixture.componentInstance;
+    const settings = { registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: 10, is_paused: false, eligibility_policy: { require_active_membership: false }, revision: 4 } as any;
+    component.config.set(settings);
+    component.openSettingsDrawer();
+    component.setEligibility('require_active_membership', true);
+    const service = (component as any).service;
+    const update = vi.spyOn(service, 'updateRegistration');
+
+    component.cancelSettingsDrawer();
+
+    expect(component.settingsDrawerOpen()).toBe(false);
+    expect(component.settingsDraftDirty()).toBe(false);
+    expect(component.eligibilityDraft()['require_active_membership']).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('discards the settings draft when the drawer discard event closes it', () => {
+    const component = fixture.componentInstance;
+    const settings = { registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: 10, is_paused: false, eligibility_policy: { require_active_membership: false }, revision: 4 } as any;
+    component.config.set(settings);
+    component.openSettingsDrawer();
+    component.setEligibility('require_active_membership', true);
+
+    component.closeSettingsDrawer();
+
+    expect(component.settingsDrawerOpen()).toBe(false);
+    expect(component.settingsDraftDirty()).toBe(false);
+    expect(component.eligibilityDraft()['require_active_membership']).toBe(false);
   });
 
   it('builds contextual participation confirmation dialogs with explicit consequences', () => {

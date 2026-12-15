@@ -8,8 +8,11 @@ import { RegistrationEligibilityImpactPreview } from '../../core/events/events.t
 export class EligibilityImpactReviewDialogComponent {
   readonly preview = input.required<RegistrationEligibilityImpactPreview>();
   readonly busy = input(false);
+  readonly stale = input(false);
+  readonly refreshing = input(false);
   readonly error = input<string | null>(null);
   readonly confirmed = output<void>();
+  readonly refreshRequested = output<void>();
   readonly closed = output<void>();
   policyLabel(key: string): string { return { require_community_access: 'Community access required', require_active_membership: 'Active membership required', require_usable_email: 'Usable email required' }[key] ?? key; }
   lifecycleLabel(value: string | null): string { return value ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) : 'Unknown'; }
