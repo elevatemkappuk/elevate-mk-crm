@@ -1,5 +1,13 @@
 # Events business guide
 
+## Phase 3H attendee discovery
+
+The approved attendee-discovery requirements are recorded in
+[events-phase-3h.md](events-phase-3h.md). Confirmed counts are independent of
+individual consent, while visible identities remain subject to directory and
+attendance visibility plus CRM restrictions. This behavior is approved but not
+implemented.
+
 ## Eligibility changes and affected registrations
 
 Changing an Event's registration eligibility can affect people who are already
