@@ -655,6 +655,23 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.searchPeople).toHaveBeenCalledWith('Helen');
   });
 
+  it('collapses the Person search and renders the selected Person card', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.addDrawerOpen.set(true);
+    component.personResults.set([{ id: 4, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any]);
+    component.selectedPerson.set({ id: 4, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.participant-registration-form-card')).not.toBeNull();
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.participant-person-search')).display).toBe('none');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.person-results')).display).toBe('none');
+    expect(fixture.nativeElement.querySelector('.crm-selected-resource-card')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.crm-selected-resource-card strong')?.textContent).toContain('Helen Amoako');
+    expect(fixture.nativeElement.querySelector('.crm-selected-resource-card__indicator')?.textContent).toContain('✓');
+    expect(fixture.nativeElement.querySelector('.selected-person-change')?.textContent).toContain('Change');
+  });
+
   it('resets transient search state when the Add Participant drawer opens', () => {
     const component = fixture.componentInstance;
     component.personQuery.set('Helen');

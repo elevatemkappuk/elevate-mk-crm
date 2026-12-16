@@ -102,6 +102,11 @@
 .crm-switch:focus-visible { outline: 2px solid var(--crm-focus, #176b83); outline-offset: 3px; border-radius: .25rem; }
 .person-results { display: grid; gap: .25rem; }
 .participant-registration-drawer { display: flex; flex-direction: column; gap: var(--crm-space-4); min-height: 0; }
+.participant-registration-form-card { display: grid; gap: var(--crm-space-4); padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-info-surface); }
+.participant-registration-form-card:has(.selected-person-summary) .participant-person-search,
+.participant-registration-form-card:has(.selected-person-summary) .person-results,
+.participant-registration-form-card:has(.selected-person-summary) .participant-search-empty,
+.participant-registration-form-card:has(.selected-person-summary) .participant-search-guidance { display: none; }
 .participant-person-search { width: 100%; min-width: 0; }
 .participant-person-search__label { display: block; margin-bottom: var(--crm-space-2); }
 .participant-person-search .search-field { position: relative; }
@@ -126,13 +131,12 @@
 .person-result__reason { color: var(--crm-text-secondary, #667085); }
 .participant-person-search .crm-control[type='search']::-webkit-search-cancel-button { appearance: none; width: 0; height: 0; }
 .create-contact-button { justify-self: start; }
-.selected-person-summary { display: grid; gap: var(--crm-space-3); padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-lg); background: var(--crm-surface); }
+.selected-person-summary { gap: var(--crm-space-3); padding: 0; border: 0; background: transparent; }
+.selected-person-content { display: grid; flex: 1 1 auto; min-width: 0; gap: var(--crm-space-3); }
 .selected-person-header, .selected-person-identity { display: flex; align-items: center; gap: var(--crm-space-3); }
 .selected-person-header { justify-content: space-between; align-items: flex-start; }
 .selected-person-identity > div { display: grid; gap: .2rem; min-width: 0; }
 .selected-person-summary h3, .participant-eligibility h4 { margin: 0; font-size: var(--crm-font-sm); font-weight: var(--crm-weight-medium); color: var(--crm-text-secondary); }
-.selected-person-summary strong { color: var(--crm-text-strong); }
-.selected-person-summary small { color: var(--crm-text-secondary); overflow-wrap: anywhere; }
 .selected-person-change { flex: none; }
 .participant-eligibility { display: grid; gap: var(--crm-space-2); padding: var(--crm-space-3); border-radius: var(--crm-radius-md); }
 .participant-eligibility p, .participant-eligibility ul { margin: 0; }
@@ -141,7 +145,6 @@
 .participant-eligibility--success { background: var(--crm-success-surface); }
 .registration-justification { display: grid; gap: var(--crm-space-2); }
 .registration-justification .crm-help { margin: 0; }
-.selected-person-summary small { color: var(--crm-text-secondary, #667085); }
 .selected-person { font-weight: 600; }
 .advanced-overrides { display: grid; gap: .75rem; }
 .advanced-overrides summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; cursor: pointer; font-weight: 600; list-style: none; }

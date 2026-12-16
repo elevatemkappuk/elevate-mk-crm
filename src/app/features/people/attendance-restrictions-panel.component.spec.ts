@@ -37,8 +37,44 @@ describe('AttendanceRestrictionsPanelComponent', () => {
     expect(service).toHaveBeenCalledWith(12, { event_id: 44, reason: 'Safeguarding concern' });
   });
 
+  it('creates an All Events restriction without a manual Event identifier', () => {
+    const service = vi.spyOn(people, 'createAttendanceRestriction').mockReturnValue(of({} as any));
+    fixture.componentInstance.scopeMode.set('all');
+    fixture.componentInstance.reason.set('Safeguarding concern');
+    fixture.componentInstance.create();
+    expect(service).toHaveBeenCalledWith(12, { event_id: null, reason: 'Safeguarding concern' });
+  });
+
+  it('does not submit a Specific Event restriction until an Event is selected', () => {
+    const service = vi.spyOn(people, 'createAttendanceRestriction').mockReturnValue(of({} as any));
+    fixture.componentInstance.scopeMode.set('event');
+    fixture.componentInstance.reason.set('Safeguarding concern');
+    fixture.componentInstance.create();
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it('collapses the Event picker after selection without losing the reason draft', () => {
+    const event = { id: 44, name: 'Community breakfast', start_at: '2026-12-20T10:00:00Z', status: 'SCHEDULED', publication_status: 'PUBLISHED' } as any;
+    fixture.componentInstance.scopeMode.set('event');
+    fixture.componentInstance.reason.set('Safeguarding concern');
+    fixture.componentInstance.eventResults.set([event]);
+    fixture.componentInstance.selectEvent(event);
+    expect(fixture.componentInstance.selectedEvent()?.id).toBe(44);
+    fixture.componentInstance.clearEventSelection();
+    expect(fixture.componentInstance.selectedEventId()).toBeNull();
+    expect(fixture.componentInstance.reason()).toBe('Safeguarding concern');
+  });
+
+  it('uses filter-specific empty-state copy', () => {
+    expect(fixture.componentInstance.emptyStateMessage()).toBe('No active restrictions.');
+    fixture.componentInstance.status.set('removed');
+    expect(fixture.componentInstance.emptyStateMessage()).toBe('No removed restrictions.');
+    fixture.componentInstance.status.set('all');
+    expect(fixture.componentInstance.emptyStateMessage()).toBe('No restriction history.');
+  });
+
   it('requires a reason before removing an active restriction', () => {
-    fixture.componentInstance.requestRemoval({ id: 3, person_id: 12, event_id: null, active: true, reason: 'Reason', imposed_by: null, imposed_at: '', removal_reason: null, removed_by: null, removed_at: null });
+    fixture.componentInstance.requestRemoval({ id: 3, person_id: 12, event_id: null, event_name: null, active: true, reason: 'Reason', imposed_by: null, imposed_at: '', removal_reason: null, removed_by: null, removed_at: null });
     fixture.componentInstance.remove();
     expect(fixture.componentInstance.removal()).not.toBeNull();
   });

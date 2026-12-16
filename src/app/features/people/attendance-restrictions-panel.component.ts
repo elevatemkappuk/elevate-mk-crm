@@ -4,8 +4,11 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { AuthService } from '../../core/auth/auth.service';
 import { isCrmAdmin } from '../../core/auth/auth-access';
+import { EventsService } from '../../core/events/events.service';
+import { EventDirectoryQuery, EventRecord } from '../../core/events/events.types';
 import { AttendanceRestriction, AttendanceRestrictionStatus } from '../../core/people/people.types';
 import { PeopleService } from '../../core/people/people.service';
+import { CrmDrawerComponent } from '../../shared/ui/crm-drawer.component';
 import { ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { StateMessageComponent } from '../../shared/ui/state-message.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
@@ -13,7 +16,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-attendance-restrictions-panel',
-  imports: [CommonModule, ConfirmationDialogComponent, StateMessageComponent, StatusBadgeComponent],
+  imports: [CommonModule, ConfirmationDialogComponent, CrmDrawerComponent, StateMessageComponent, StatusBadgeComponent],
   templateUrl: './attendance-restrictions-panel.component.html',
   styleUrl: './attendance-restrictions-panel.component.css',
 })
@@ -22,6 +25,7 @@ export class AttendanceRestrictionsPanelComponent {
   readonly contextEventId = input<number | null>(null);
   readonly auth = inject(AuthService);
   private readonly people = inject(PeopleService);
+  private readonly events = inject(EventsService);
   private readonly toast = inject(ToastService);
   readonly canManage = computed(() => isCrmAdmin(this.auth.currentUser()));
   readonly status = signal<AttendanceRestrictionStatus>('active');
@@ -31,11 +35,19 @@ export class AttendanceRestrictionsPanelComponent {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly reason = signal('');
-  readonly scopeEventId = signal('');
+  readonly scopeMode = signal<'all' | 'event'>('all');
+  readonly eventSearch = signal('');
+  readonly eventResults = signal<EventRecord[]>([]);
+  readonly eventSearchLoading = signal(false);
+  readonly eventSearchCompleted = signal(false);
+  readonly eventSearchError = signal<string | null>(null);
+  readonly selectedEventId = signal<number | null>(null);
+  readonly addOpen = signal(false);
   readonly saving = signal(false);
   readonly removal = signal<AttendanceRestriction | null>(null);
   readonly removalReason = signal('');
   readonly visibleRestrictions = computed(() => this.data()?.results ?? []);
+  readonly selectedEvent = computed(() => this.eventResults().find(event => event.id === this.selectedEventId()) ?? null);
 
   constructor() { effect(() => { const id = this.personId(); if (id > 0 && this.canManage()) this.load(); }); }
 
@@ -51,16 +63,62 @@ export class AttendanceRestrictionsPanelComponent {
   setStatus(value: AttendanceRestrictionStatus): void { this.status.set(value); this.page.set(1); this.load(); }
   previousPage(): void { if (this.page() > 1) { this.page.update(value => value - 1); this.load(); } }
   nextPage(): void { if (this.data()?.next) { this.page.update(value => value + 1); this.load(); } }
+  emptyStateMessage(): string {
+    return this.status() === 'active' ? 'No active restrictions.' : this.status() === 'removed' ? 'No removed restrictions.' : 'No restriction history.';
+  }
+
+  openAdd(): void {
+    if (!this.canManage()) return;
+    this.reason.set('');
+    this.scopeMode.set(this.contextEventId() === null ? 'all' : 'event');
+    this.selectedEventId.set(this.contextEventId());
+    this.eventSearch.set('');
+    this.eventResults.set([]);
+    this.eventSearchCompleted.set(false);
+    this.eventSearchError.set(null);
+    this.addOpen.set(true);
+  }
+
+  closeAdd(): void { if (!this.saving()) this.addOpen.set(false); }
+
+  searchEvents(value: string): void {
+    this.eventSearch.set(value);
+    this.selectedEventId.set(null);
+    const query = value.trim();
+    this.eventSearchCompleted.set(false);
+    this.eventSearchError.set(null);
+    if (!query) { this.eventResults.set([]); return; }
+    this.eventSearchLoading.set(true);
+    const request: EventDirectoryQuery = {
+      q: query, status: '', publication_status: '', format: '', visibility: '', category: null,
+      series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25,
+    };
+    this.events.list(request).subscribe({
+      next: response => { this.eventResults.set(response.results); this.eventSearchCompleted.set(true); this.eventSearchLoading.set(false); },
+      error: () => { this.eventResults.set([]); this.eventSearchCompleted.set(true); this.eventSearchError.set('Events could not be searched right now.'); this.eventSearchLoading.set(false); },
+    });
+  }
+
+  selectEvent(event: EventRecord): void {
+    this.selectedEventId.set(event.id);
+  }
+
+  clearEventSelection(): void {
+    this.selectedEventId.set(null);
+  }
+
+  eventStatusLabel(event: EventRecord): string {
+    return event.status === 'CANCELLED' ? 'Cancelled' : event.status === 'COMPLETED' ? 'Completed' : event.publication_status === 'PUBLISHED' ? 'Published' : 'Unpublished';
+  }
 
   create(): void {
     const reason = this.reason().trim();
     const contextEventId = this.contextEventId();
-    const rawEventId = contextEventId === null ? this.scopeEventId().trim() : String(contextEventId);
-    const eventId = rawEventId ? Number(rawEventId) : null;
-    if (!this.canManage() || !reason || (rawEventId && (!Number.isInteger(eventId) || eventId! <= 0)) || this.saving()) return;
+    const eventId = contextEventId ?? (this.scopeMode() === 'event' ? this.selectedEventId() : null);
+    if (!this.canManage() || !reason || (this.scopeMode() === 'event' && !eventId) || this.saving()) return;
     this.saving.set(true);
     this.people.createAttendanceRestriction(this.personId(), { event_id: eventId, reason }).subscribe({
-      next: () => { this.saving.set(false); this.reason.set(''); if (contextEventId === null) this.scopeEventId.set(''); this.toast.success('Attendance restriction added.'); this.load(); },
+      next: () => { this.saving.set(false); this.addOpen.set(false); this.reason.set(''); this.toast.success('Attendance restriction added.'); this.load(); },
       error: error => { this.saving.set(false); this.toast.error(this.messageFor(error, 'Attendance restriction could not be added.')); },
     });
   }
@@ -78,7 +136,7 @@ export class AttendanceRestrictionsPanelComponent {
     });
   }
 
-  scopeLabel(item: AttendanceRestriction): string { return item.event_id === null ? 'All Events' : `Event ${item.event_id}`; }
+  scopeLabel(item: AttendanceRestriction): string { return item.event_id === null ? 'All Events' : item.event_name || `Event ${item.event_id}`; }
   private messageFor(error: unknown, fallback: string): string {
     if (error instanceof HttpErrorResponse && error.status === 403) return 'You need CRM Admin access to manage attendance restrictions.';
     if (error instanceof HttpErrorResponse && error.status === 404) return 'The Person or Event restriction target could not be found.';

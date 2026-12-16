@@ -358,6 +358,7 @@ export interface AttendanceRestriction {
   id: number;
   person_id: number;
   event_id: number | null;
+  event_name: string | null;
   active: boolean;
   reason: string;
   imposed_by: AttendanceRestrictionActor | null;
