@@ -352,6 +352,21 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
+export type AttendanceRestrictionStatus = 'active' | 'removed' | 'all';
+export interface AttendanceRestrictionActor { id: number; email: string; name: string; }
+export interface AttendanceRestriction {
+  id: number;
+  person_id: number;
+  event_id: number | null;
+  active: boolean;
+  reason: string;
+  imposed_by: AttendanceRestrictionActor | null;
+  imposed_at: string;
+  removal_reason: string | null;
+  removed_by: AttendanceRestrictionActor | null;
+  removed_at: string | null;
+}
+
 export type PersonRelationshipFilter = 'CONTACT' | 'ACTIVE_MEMBER' | 'FORMER_MEMBER';
 
 export interface PeopleDirectoryQuery {

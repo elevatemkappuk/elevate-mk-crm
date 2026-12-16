@@ -955,4 +955,15 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.participationDialogReasonLabel()).toBe('Reason for reconfirmation');
     expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for reconfirming this participation.');
   });
+
+  it('uses the revisioned attendee-discovery API without changing registration state', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: false, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    const update = vi.spyOn(service, 'updateAttendeeDiscovery').mockReturnValue(of({ event_id: 7, is_enabled: true, revision: 4, updated_at: '2026-12-16T12:01:00Z' }));
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: true, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    component.updateAttendeeDiscovery();
+    expect(update).toHaveBeenCalledWith(7, { is_enabled: true, revision: 3 });
+  });
 });

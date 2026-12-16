@@ -47,6 +47,7 @@ import { PersonProfileHeaderComponent } from './person-profile-header.component'
 import { redactOverviewAfterAccessLoss } from '../../core/people/person-privacy';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { PersonEventsSectionComponent } from './person-events-section.component';
+import { AttendanceRestrictionsPanelComponent } from './attendance-restrictions-panel.component';
 import { ConfirmationCompactContext, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 
 type ProfessionalProfileFormMode = 'create' | 'edit' | null;
@@ -85,6 +86,7 @@ interface AssignSkillFormValue {
     PersonWritePageComponent,
     FieldErrorComponent,
     PersonEventsSectionComponent,
+    AttendanceRestrictionsPanelComponent,
     ConfirmationDialogComponent,
   ],
   templateUrl: './person-detail-page.component.html',
@@ -95,7 +97,7 @@ export class PersonDetailPageComponent {
   readonly activeTab = signal('overview');
   readonly profileTabs = computed(() => [
     { id: 'overview', label: 'Overview' }, { id: 'membership', label: 'Membership' },
-    { id: 'events', label: 'Events' },
+    { id: 'events', label: 'Events' }, { id: 'attendance', label: 'Attendance visibility' },
     ...(this.canAccessInternalNotes() ? [{ id: 'notes', label: 'Notes' }] : []),
     ...(this.canAccessAuditHistory() ? [{ id: 'history', label: 'History' }] : []),
     ...(this.canAccessPrivacyAudit() ? [{ id: 'privacy', label: 'Privacy Audit' }] : []),

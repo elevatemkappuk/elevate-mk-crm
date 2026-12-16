@@ -4,7 +4,7 @@ import { Component, DestroyRef, computed, effect, inject, input, output, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { parseApiValidationError } from '../../core/http/api-validation';
-import { EventParticipantsResponse, EventParticipationRecord, EventRecord, EventRegistrationConfig, RegistrationEligibilityImpactPreview } from '../../core/events/events.types';
+import { EventAttendeeDiscoveryConfig, EventParticipantsResponse, EventParticipationRecord, EventRecord, EventRegistrationConfig, RegistrationEligibilityImpactPreview } from '../../core/events/events.types';
 import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { PersonDirectoryItem, PersonListItem } from '../../core/people/people.types';
@@ -21,6 +21,7 @@ import { CrmDatePickerComponent } from '../../shared/ui/crm-date-picker.componen
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { ConfirmationContextItem, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 import { EligibilityImpactReviewDialogComponent } from './eligibility-impact-review-dialog.component';
+import { AttendanceRestrictionsPanelComponent } from '../people/attendance-restrictions-panel.component';
 
 type ParticipationDialogAction = 'cancel' | 'override-cancel' | 'reconfirm' | 'replace-ticket' | 'rejoin';
 type OverrideDialogField = 'registration_open_at' | 'registration_close_at' | 'cancellation_deadline' | 'is_paused';
@@ -28,7 +29,7 @@ const DEFAULT_PARTICIPANT_PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-event-participants-section',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent, EligibilityImpactReviewDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, StateMessageComponent, StatusBadgeComponent, TicketHistoryComponent, CrmDrawerComponent, CrmDatePickerComponent, FieldErrorComponent, AddPersonDrawerComponent, ConfirmationDialogComponent, EligibilityImpactReviewDialogComponent, AttendanceRestrictionsPanelComponent],
   templateUrl: './event-participants-section.component.html',
   styleUrl: './event-participants-section.component.css',
 })
@@ -63,6 +64,11 @@ export class EventParticipantsSectionComponent {
   readonly registrationConfigStale = signal(false);
   readonly configSaving = signal(false);
   readonly configError = signal<string | null>(null);
+  readonly attendeeDiscoveryConfig = signal<EventAttendeeDiscoveryConfig | null>(null);
+  readonly attendeeDiscoveryLoading = signal(false);
+  readonly attendeeDiscoverySaving = signal(false);
+  readonly attendeeDiscoveryError = signal<string | null>(null);
+  readonly attendeeDiscoveryStale = signal(false);
   readonly personQuery = signal('');
   readonly personResults = signal<PersonDirectoryItem[]>([]);
   readonly personSearchLoading = signal(false);
@@ -152,6 +158,31 @@ export class EventParticipantsSectionComponent {
   loadConfig(): void {
     this.configLoading.set(true);
     this.service.getRegistration(this.resolvedEventId()).subscribe({ next: value => { this.config.set(value.config); this.registrationConfigStale.set(false); this.configLoading.set(false); }, error: () => { this.configError.set('Registration settings could not be loaded.'); this.configLoading.set(false); } });
+    this.loadAttendeeDiscovery();
+  }
+  loadAttendeeDiscovery(): void {
+    this.attendeeDiscoveryLoading.set(true);
+    this.attendeeDiscoveryError.set(null);
+    this.service.getAttendeeDiscovery(this.resolvedEventId()).subscribe({
+      next: value => { this.attendeeDiscoveryConfig.set(value); this.attendeeDiscoveryStale.set(false); this.attendeeDiscoveryLoading.set(false); },
+      error: error => { this.attendeeDiscoveryLoading.set(false); this.attendeeDiscoveryError.set(this.attendeeDiscoveryMessage(error)); },
+    });
+  }
+  updateAttendeeDiscovery(): void {
+    const current = this.attendeeDiscoveryConfig();
+    if (!current || this.attendeeDiscoverySaving() || this.attendeeDiscoveryStale() || !this.access.hasCapability('EVENTS_EDIT')) return;
+    this.attendeeDiscoverySaving.set(true);
+    this.attendeeDiscoveryError.set(null);
+    this.service.updateAttendeeDiscovery(this.resolvedEventId(), { is_enabled: current.is_enabled, revision: current.revision }).subscribe({
+      next: value => { this.attendeeDiscoveryConfig.set(value); this.attendeeDiscoverySaving.set(false); this.toast.success('Attendee discovery settings saved.'); },
+      error: error => { this.attendeeDiscoverySaving.set(false); if (error instanceof HttpErrorResponse && error.status === 409) { this.attendeeDiscoveryStale.set(true); this.attendeeDiscoveryError.set('Attendee discovery settings changed. Reload the latest setting before saving.'); } else this.attendeeDiscoveryError.set(this.attendeeDiscoveryMessage(error)); },
+    });
+  }
+  private attendeeDiscoveryMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 403) return 'You do not have permission to manage attendee discovery.';
+    if (error instanceof HttpErrorResponse && error.status === 404) return 'Attendee discovery settings are unavailable for this Event.';
+    const parsed = parseApiValidationError(error);
+    return parsed.summary ?? parsed.message ?? 'Attendee discovery settings could not be loaded.';
   }
   saveConfig(values: Partial<EventRegistrationConfig>, closeDrawerOnSuccess = false): void {
     if (this.registrationConfigStale()) return;
@@ -350,7 +381,7 @@ export class EventParticipantsSectionComponent {
     });
   }
   closeAddDrawer(): void { if (!this.addBusy()) this.addDrawerOpen.set(false); }
-  openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
+  openSettingsDrawer(): void { this.configError.set(null); this.settingsDraftError.set(null); this.loadAttendeeDiscovery(); if (this.config()) this.loadSettingsDraft(this.config()!); this.settingsDrawerOpen.set(true); }
   closeSettingsDrawer(): void { this.discardSettingsDraftAndClose(); }
   cancelSettingsDrawer(): void { this.discardSettingsDraftAndClose(); }
   private discardSettingsDraftAndClose(): void {

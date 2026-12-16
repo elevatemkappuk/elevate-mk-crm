@@ -169,6 +169,16 @@ Do not add source-specific identity resolution or authoritative-import rules to 
 
 ## Extension Rules
 
+## Attendance visibility restrictions
+
+Person profiles expose the Phase 3H CRM Admin attendance-restriction panel.
+It uses the person-centric API with active, removed and all-history filters,
+server-side pagination, required reasons and explicit removal confirmation.
+An Event participant context reuses the same panel with the current Event
+preselected. These controls are separate from member preferences, account
+access and registration lifecycle operations; backend CRM Admin authorization
+remains authoritative.
+
 When extending this UI:
 
 - Keep directory query state in the URL and backend filtering on the server.

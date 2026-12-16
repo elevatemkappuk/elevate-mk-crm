@@ -79,6 +79,12 @@ export interface EventRegistrationConfig {
   capacity: number | null; registration_open_at: string | null; registration_close_at: string | null;
   cancellation_deadline: string | null; is_paused: boolean; revision: number;
 }
+export interface EventAttendeeDiscoveryConfig {
+  event_id: number;
+  is_enabled: boolean;
+  revision: number;
+  updated_at: string;
+}
 export interface RegistrationEligibilityImpactParticipant {
   participation_id: number;
   person: { id: number; display_name: string };

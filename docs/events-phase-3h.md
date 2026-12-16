@@ -1,7 +1,7 @@
 # Events Phase 3H - CRM Attendee Discovery
 
-Status: **API Phase 3H.5 implemented; CRM attendee-discovery UI and management
-workflows remain pending.** The API document
+Status: **API Phase 3H.7–3H.8 implemented; CRM Phase 3H.9 attendee-discovery
+and restriction management UI implemented at source level.** The API document
 [EVENTS_PHASE_3H](../../elevate-mk-api/docs/EVENTS_PHASE_3H.md) is the
 authoritative contract.
 
@@ -20,7 +20,12 @@ authoritative contract.
 
 The existing Participants workspace remains the staff operational surface and
 continues to use its existing CRM capability and privacy controls. Community
-attendee discovery must not reuse staff participant projections.
+attendee discovery must not reuse staff participant projections. Event settings
+now consume the revisioned attendee-discovery GET/PATCH API and explicitly
+explain that disabling discovery does not affect tickets, registrations or
+capacity. Person profiles and participant context use one shared restriction
+panel for CRM Admin-only global/Event-scoped restriction history and reasoned
+creation/removal.
 
 ## Member and Event behavior
 
@@ -45,7 +50,8 @@ projections, throttling, private/no-store caching and authorization. The CRM
 must not calculate counts, apply privacy rules or expose contact details,
 internal identifiers, tickets or credentials.
 
-Phase 3H is not implemented in this repository. Required future verification
+Phase 3H frontend functionality is source-level implemented in this repository;
+automated tests and browser verification remain deferred. Required future verification
 includes authorization and privacy regression coverage, audit attribution,
 pagination/search isolation, PostgreSQL concurrency checks and browser/UAT.
 AUTH-001 remains an accepted risk and Django Admin remains unchanged.

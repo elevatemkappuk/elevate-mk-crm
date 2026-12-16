@@ -1,0 +1,13 @@
+:host { display: block; }
+.restriction-panel, .restriction-create, .restriction-list { display: grid; gap: var(--crm-space-4); }
+.restriction-create { padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface-subtle); }
+.restriction-create h3, .restriction-create p, .restriction-item p { margin: 0; }
+.restriction-toolbar { display: flex; flex-wrap: wrap; gap: var(--crm-space-2); }
+.restriction-item { display: grid; gap: var(--crm-space-2); padding: var(--crm-space-4); border: 1px solid var(--crm-border); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
+.restriction-item__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--crm-space-3); }
+.restriction-item__heading div { display: grid; gap: var(--crm-space-1); min-width: 0; }
+.restriction-item small { color: var(--crm-text-muted); overflow-wrap: anywhere; }
+.restriction-removal { display: grid; gap: var(--crm-space-1); padding-top: var(--crm-space-2); border-top: 1px solid var(--crm-border); }
+.restriction-scope { margin: 0; color: var(--crm-text-secondary); }
+textarea { resize: vertical; min-height: 4rem; }
+@media (max-width: 42.5rem) { .restriction-item__heading { flex-direction: column; } }
