@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { AuthService } from '../../core/auth/auth.service';
 import { isCrmAdmin } from '../../core/auth/auth-access';
@@ -23,6 +23,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 export class AttendanceRestrictionsPanelComponent {
   readonly personId = input.required<number>();
   readonly contextEventId = input<number | null>(null);
+  readonly changed = output<void>();
   readonly auth = inject(AuthService);
   private readonly people = inject(PeopleService);
   private readonly events = inject(EventsService);
@@ -119,7 +120,7 @@ export class AttendanceRestrictionsPanelComponent {
     if (!this.canManage() || !reason || (this.scopeMode() === 'event' && !eventId) || this.saving()) return;
     this.saving.set(true);
     this.people.createAttendanceRestriction(this.personId(), { event_id: eventId, reason }).subscribe({
-      next: () => { this.saving.set(false); this.addOpen.set(false); this.reason.set(''); this.toast.success('Attendance restriction added.'); this.load(); },
+      next: () => { this.saving.set(false); this.addOpen.set(false); this.reason.set(''); this.toast.success('Attendance restriction added.'); this.load(); this.changed.emit(); },
       error: error => { this.saving.set(false); this.toast.error(this.messageFor(error, 'Attendance restriction could not be added.')); },
     });
   }
@@ -132,7 +133,7 @@ export class AttendanceRestrictionsPanelComponent {
     if (!item || !reason || this.saving()) return;
     this.saving.set(true);
     this.people.removeAttendanceRestriction(this.personId(), item.id, { reason }).subscribe({
-      next: () => { this.saving.set(false); this.removal.set(null); this.toast.success('Attendance restriction removed.'); this.load(); },
+      next: () => { this.saving.set(false); this.removal.set(null); this.toast.success('Attendance restriction removed.'); this.load(); this.changed.emit(); },
       error: error => { this.saving.set(false); this.toast.error(this.messageFor(error, 'Attendance restriction could not be removed.')); },
     });
   }

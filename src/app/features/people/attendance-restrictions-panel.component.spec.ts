@@ -45,6 +45,16 @@ describe('AttendanceRestrictionsPanelComponent', () => {
     expect(service).toHaveBeenCalledWith(12, { event_id: null, reason: 'Safeguarding concern' });
   });
 
+  it('emits a change notification after a restriction is created', () => {
+    vi.spyOn(people, 'createAttendanceRestriction').mockReturnValue(of({} as any));
+    const changed = vi.spyOn(fixture.componentInstance.changed, 'emit');
+    fixture.componentInstance.reason.set('Safeguarding concern');
+
+    fixture.componentInstance.create();
+
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
   it('does not submit a Specific Event restriction until an Event is selected', () => {
     const service = vi.spyOn(people, 'createAttendanceRestriction').mockReturnValue(of({} as any));
     fixture.componentInstance.scopeMode.set('event');
@@ -77,6 +87,18 @@ describe('AttendanceRestrictionsPanelComponent', () => {
     fixture.componentInstance.requestRemoval({ id: 3, person_id: 12, event_id: null, event_name: null, active: true, reason: 'Reason', imposed_by: null, imposed_at: '', removal_reason: null, removed_by: null, removed_at: null });
     fixture.componentInstance.remove();
     expect(fixture.componentInstance.removal()).not.toBeNull();
+  });
+
+  it('emits a change notification after a restriction is removed', () => {
+    vi.spyOn(people, 'removeAttendanceRestriction').mockReturnValue(of({} as any));
+    const changed = vi.spyOn(fixture.componentInstance.changed, 'emit');
+    const item = { id: 3, person_id: 12, event_id: null, event_name: null, active: true, reason: 'Reason', imposed_by: null, imposed_at: '', removal_reason: null, removed_by: null, removed_at: null };
+    fixture.componentInstance.requestRemoval(item);
+    fixture.componentInstance.removalReason.set('No longer required');
+
+    fixture.componentInstance.remove();
+
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 
   it('shows restriction pagination metadata and uses the administrator email fallback', () => {

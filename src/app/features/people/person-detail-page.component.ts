@@ -112,6 +112,10 @@ export class PersonDetailPageComponent {
     this.editPersonOpen.set(false);
   }
 
+  attendanceRestrictionChanged(): void {
+    this.personAuditRefreshToken.update(value => value + 1);
+  }
+
   marketingPreferenceChanged(preference: MarketingPreference): void {
     this.overview.update(overview => overview ? { ...overview, marketing_preference: preference } : overview);
   }
@@ -143,6 +147,7 @@ export class PersonDetailPageComponent {
   readonly personLifecycleSubmitting = signal(false);
   readonly personLifecycleErrorMessage = signal<string | null>(null);
   readonly personEventsRefreshToken = signal(0);
+  readonly personAuditRefreshToken = signal(0);
   readonly industries = signal<Industry[]>([]);
   readonly industriesLoaded = signal(false);
   readonly industriesLoading = signal(false);

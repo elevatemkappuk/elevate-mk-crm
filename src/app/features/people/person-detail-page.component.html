@@ -567,7 +567,7 @@
         </section>
         @if (canManageAttendanceRestrictions()) { <section [hidden]="selectedTab() !== 'attendance'" aria-label="Attendance visibility">
             <app-crm-section-card>
-            <app-attendance-restrictions-panel [personId]="person()!.id" />
+            <app-attendance-restrictions-panel [personId]="person()!.id" (changed)="attendanceRestrictionChanged()" />
           </app-crm-section-card>
         </section> }
         @if (canShowInternalNotes()) {
@@ -578,7 +578,7 @@
         @if (canAccessAuditHistory()) {
           <section class="history-panel" [hidden]="selectedTab() !== 'history'" aria-label="History">
             <details class="record-metadata"><summary>Record information</summary><app-detail-list [items]="recordInformation()" /></details>
-            <app-person-audit-history-section [personId]="person()!.id" />
+            <app-person-audit-history-section [personId]="person()!.id" [refreshToken]="personAuditRefreshToken()" />
           </section>
         }
         @if (canAccessPrivacyAudit()) {
