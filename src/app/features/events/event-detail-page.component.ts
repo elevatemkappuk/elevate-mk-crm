@@ -7,6 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { StaffAccessService } from '../../core/auth/staff-access.service';
+import { parseApiValidationError } from '../../core/http/api-validation';
 import { EventsService } from '../../core/events/events.service';
 import { EventActivity, EventActivityCategory, EventMedia, EventRecord, EventStatus, LocationFreshness, PublicationSchedule } from '../../core/events/events.types';
 import { downloadProtectedMedia } from '../../core/media/download-protected-media';
@@ -77,6 +78,7 @@ export class EventDetailPageComponent implements OnDestroy {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly operationError = signal<string | null>(null);
+  readonly publicationError = signal<string | null>(null);
   readonly locationNavigationUrl = signal<string | null>(null);
   readonly locationFreshness = signal<LocationFreshness | null>(null);
   readonly returnContext: EventReturnContext | null = readEventReturnContext(this.route.snapshot.queryParamMap);
@@ -400,7 +402,7 @@ export class EventDetailPageComponent implements OnDestroy {
   }
 
   requestAction(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | null>): void {
-    this.confirmAction.set(action); this.confirmReason.set(''); this.confirmOpen.set(true);
+    this.confirmAction.set(action); this.confirmReason.set(''); this.publicationError.set(null); this.confirmOpen.set(true);
   }
   requestReschedule(): void { if (this.canReschedule()) this.rescheduleOpen.set(true); }
   rescheduleSaved(event: EventRecord): void { this.rescheduleOpen.set(false); this.event.set(event); this.markActivityStale(); this.load(); }
@@ -412,7 +414,7 @@ export class EventDetailPageComponent implements OnDestroy {
   confirm(): void {
     const action = this.confirmAction();
     if (!action || this.confirmBusy() || !this.canConfirmAction(action)) { this.finishConfirmation(); return; }
-    this.confirmBusy.set(true); this.operationError.set(null);
+    this.confirmBusy.set(true); this.operationError.set(null); this.publicationError.set(null);
     if (action === 'removeMedia') {
       const mediaId = this.confirmMediaId();
       if (!mediaId) return this.finishConfirmation();
@@ -434,11 +436,20 @@ export class EventDetailPageComponent implements OnDestroy {
     }
     this.service.transition(this.id, action, this.confirmReason().trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: event => { this.event.set(event); this.finishConfirmation(); this.toast.success(this.actionSuccessTitle(action)); this.load(); },
-      error: () => { this.toast.error('Event action failed', 'The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false); },
+      error: error => {
+        if (action === 'publish') {
+          this.publicationError.set(this.publicationValidationMessage(error));
+          this.confirmBusy.set(false);
+          return;
+        }
+        this.toast.error('Event action failed', 'The lifecycle action could not be completed. Check the current event state and your permissions.'); this.confirmBusy.set(false);
+      },
     });
   }
 
   cancelConfirmation(): void { if (!this.confirmBusy()) this.finishConfirmation(); }
+  publicationWarning(): string | null { return this.confirmAction() === 'publish' ? this.publicationError() : null; }
+  editEventFromPublicationWarning(): void { this.finishConfirmation(); void this.router.navigate(['/events', this.id, 'edit'], { queryParams: this.returnQueryParams() }); }
 
   submitSchedule(): void {
     if (!this.canPublish() || this.scheduleForm.invalid || this.saving()) { this.scheduleForm.markAllAsTouched(); return; }
@@ -565,6 +576,7 @@ export class EventDetailPageComponent implements OnDestroy {
   scheduleStatusTone(status: PublicationSchedule['status']): StatusBadgeTone { return status === 'COMPLETED' ? 'success' : status === 'FAILED' ? 'error' : status === 'CANCELLED' ? 'muted' : status === 'PROCESSING' ? 'info' : 'warning'; }
   actionTitle(): string {
     const action = this.confirmAction();
+    if (action === 'publish' && this.publicationError()) return 'Event cannot be published';
     if (action === 'removeMedia') {
       const purpose = this.confirmedMedia()?.purpose;
       return purpose === 'COVER' ? 'Remove cover image?' : purpose === 'RESOURCE' ? 'Remove resource?' : 'Remove gallery media?';
@@ -574,6 +586,11 @@ export class EventDetailPageComponent implements OnDestroy {
   actionConfirmLabel(): string { return this.confirmAction() === 'removeMedia' ? 'Remove media' : this.actionTitle(); }
   actionMessage(): string {
     const action = this.confirmAction();
+    if (action === 'publish' && this.publicationError()) {
+      return this.publicationError() === 'Add a location to this event before publishing.'
+        ? 'Add a location to this event before publishing.'
+        : 'Review the Event details and correct the publication requirements before trying again.';
+    }
     if (action === 'removeMedia') {
       const item = this.confirmedMedia();
       const name = item ? this.mediaDisplayName(item) : 'this media item';
@@ -588,7 +605,15 @@ export class EventDetailPageComponent implements OnDestroy {
   requireReason(): boolean { return ['cancel', 'postpone', 'reinstate'].includes(this.confirmAction() ?? ''); }
   confirmVariant(): 'primary' | 'destructive' | 'caution' { const action = this.confirmAction(); return action === 'delete' || action === 'cancel' || action === 'removeMedia' ? 'destructive' : action === 'archive' ? 'caution' : 'primary'; }
 
-  private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); }
+  private finishConfirmation(): void { this.confirmOpen.set(false); this.confirmBusy.set(false); this.confirmAction.set(null); this.confirmMediaId.set(null); this.confirmScheduleId.set(null); this.confirmReason.set(''); this.publicationError.set(null); }
+  private publicationValidationMessage(error: unknown): string {
+    const body = error instanceof HttpErrorResponse ? error.error : null;
+    const locationMessages = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>)['location_source'] : null;
+    const locationText = Array.isArray(locationMessages) ? locationMessages.filter(value => typeof value === 'string').join(' ') : typeof locationMessages === 'string' ? locationMessages : '';
+    if (locationText.toLowerCase().includes('structured location')) return 'Add a location to this event before publishing.';
+    const parsed = parseApiValidationError(error, 'Review the Event details and correct the highlighted publication requirements.');
+    return parsed.message;
+  }
   private actionSuccessTitle(action: Exclude<ConfirmAction, 'removeMedia' | 'cancelSchedule' | 'delete' | null>): string { return ({ publish: 'Event published', unpublish: 'Event unpublished', cancel: 'Event cancelled', postpone: 'Event postponed', reinstate: 'Event reinstated', archive: 'Event archived', restore: 'Event restored' } as Record<typeof action, string>)[action]; }
   private toDraft(item: EventMedia): EventMediaDraft { return { title: item.title, caption: item.caption, alt_text: item.alt_text, access_mode: item.access_mode, display_order: item.display_order }; }
   private isDeletableDraft(item: EventRecord | null): boolean { return !!item && item.deletion_eligible === true; }

@@ -1,5 +1,31 @@
 # Railway deployment
 
+## Phase 3G.2 hardening evidence — 2026-12-15
+
+The complete CRM unit suite was executed after the current working-tree
+corrections: **160 test files and 1,205 tests passed, with 0 failures and 0
+skips**. The initial run identified three non-production regressions: two
+out-of-date Event UI assertions and one standalone component spec that created
+an Angular signal-input component outside an injection context. The fixes were
+limited to those test fixtures/spec setup; no application behavior, API
+contract, authorization rule or capability boundary changed.
+
+Application and specification TypeScript checks passed, dependency consistency
+was verified with the installed lockfile-resolved tree, and the Angular
+production build passed. The build continues to report existing component CSS
+budget warnings; these are warnings below the configured error threshold and
+are not release-blocking defects for this stage. No browser or staging
+verification was performed.
+
+The independent OWASP CRM review identified and the remediation added
+capability guards to all five People routes (`PERSON_DEMOGRAPHIC_READ`) and all
+three Marketing routes (`PERSON_CONTACT_READ`). The reassessment resolved the
+CRM route-boundary finding with no new CRM security blocker. These guards are
+defense in depth; backend authorization, ownership and privacy projection
+enforcement remain required and are outside this repository stage. AUTH-001
+remains an accepted risk; Django Admin and backend behavior are outside this
+repository scope.
+
 ## H7 final-hardening evidence
 
 The supplied H7 acceptance evidence records the current CRM baseline as 123
@@ -13,6 +39,25 @@ SSR/server target, so Railway should build the browser bundle and serve the
 static files with `serve`.
 
 Configure the Railway service root as `elevate-mk-crm`.
+
+## Phase 3G.4 cross-application acceptance — 2026-12-15
+
+The CRM contract review found no frontend/API mismatch in the final Event,
+Membership, ticket, session, CSRF, or login-throttle surfaces. The CRM Phase
+3G.2 baseline remains 160 test files and 1,206 tests passed, with application
+and specification TypeScript checks and the production build passing. The
+existing CSS budget warnings remain non-blocking. `npm audit --json` reported
+zero known vulnerabilities.
+
+The backend remains authoritative for authentication, capability checks,
+ownership, eligibility, ticket validity, and stale-revision handling. CRM does
+not implement throttle enforcement or authorization locally; production
+acceptance still requires the API's shared throttle storage, gateway abuse
+controls, HSTS, worker/Brevo verification, approved feature flags, and
+authenticated staging/browser checks.
+
+AUTH-001 remains an accepted risk. Django Admin and backend behavior were not
+changed by this frontend review.
 
 ## CRM testing and regression acceptance
 

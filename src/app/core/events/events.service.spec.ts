@@ -40,6 +40,23 @@ describe('EventsService', () => {
     request.flush({ count: 1, next: null, previous: null, results: [{ id: 13, record_type: 'COMMUNITY', first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' }] });
   });
 
+  it('posts the eligibility impact preview contract', () => {
+    service.previewRegistrationEligibilityImpact(7, { expected_revision: 4, eligibility_policy: { require_active_membership: true } }).subscribe();
+    const request = http.expectOne(`${apiBaseUrl}/events/7/registration/eligibility-impact/preview/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ expected_revision: 4, eligibility_policy: { require_active_membership: true } });
+    request.flush({ event_id: 7, base_revision: 4, proposed_policy: { require_active_membership: true }, affected_count: 0, affected: [], impact_token: 'temporary-test-token', expires_in: 900 });
+  });
+
+  it('posts the explicit eligibility impact confirmation contract', () => {
+    service.confirmRegistrationEligibilityImpact(7, { expected_revision: 4, eligibility_policy: { require_active_membership: true }, impact_token: 'temporary-test-token', confirm: true }).subscribe();
+    const request = http.expectOne(`${apiBaseUrl}/events/7/registration/eligibility-impact/confirm/`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.confirm).toBe(true);
+    expect(request.request.body.impact_token).toBe('temporary-test-token');
+    request.flush({ event_id: 7, config_revision: 5, affected_count: 2, cancelled_count: 2, tickets_revoked: 2, notifications_queued: 2 });
+  });
+
   it('serializes participant search and all server-side filters together', () => {
     service.participants(7, { q: 'Helen', page: 2, page_size: 25, lifecycle: 'CONFIRMED', registration_method: 'STAFF', ticket_status: 'VALID' }).subscribe();
     const request = http.expectOne(request => request.url === `${apiBaseUrl}/events/7/participants/`);

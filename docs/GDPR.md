@@ -9,6 +9,20 @@ this guide. Broader Angular/backend suites, migration/concurrency validation,
 browser UAT for this remediation, and cross-repository deployment behavior
 remain unverified.
 
+## Approved security decision: AUTH-001 risk acceptance
+
+AUTH-001 is an explicit stakeholder **Accepted Risk**, not a remediated
+finding. The existing Django superuser capability bypass and unrestricted
+privileged Django Admin functionality are preserved. Privileged operations may
+bypass governed lifecycle, notification and audit workflows, with potential
+state, notification and audit inconsistencies.
+
+Non-superuser staff roles, capabilities, ownership checks, backend
+authorization, audit controls and database integrity constraints remain
+unchanged. AUTH-001 remediation and Django Admin lifecycle governance are
+removed from the Phase 9 remediation backlog. Historical findings remain for
+traceability; this current disposition governs release acceptance.
+
 ## Purpose and boundary
 
 The Angular Staff CRM presents CRM workflows, but Django remains authoritative
@@ -808,7 +822,8 @@ The final CRM suite result is **484/484** and the Angular build completed with
 the existing NG8107 warning. Browser/runtime compatibility, export/audit checks,
 migration verification and independent final acceptance remain required. The documented
 15-scenario manual UAT result remains reported user evidence, with one
-historical-campaign scenario waived pending automated coverage. AUTH-001,
+historical-campaign scenario waived pending automated coverage. AUTH-001 is an
+approved Accepted Risk and is removed from the Phase 9 remediation backlog;
 AUTH-002, GOV-003, GOV-005, uncovered GOV-006 paths and trusted-provenance
 hardening remain open or activation dependencies. The application-level actor,
 Admin privacy-mutation, and trusted-provenance corrections reviewed in the

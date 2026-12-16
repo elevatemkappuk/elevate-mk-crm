@@ -1,14 +1,67 @@
 # Events V1 — Staff CRM frontend
 
-Status: **Implemented; H7 final-hardening evidence reconciled.** The current
-frontend suite passed **885/885**, with zero failures or skipped tests; the
-application and specification TypeScript checks, production build, and diff
-check also passed. This document records source and historical build evidence
-for the current committed Events workspace; no commit or
-deployment is implied.
+## Eligibility-impact review (Phase 3F.6)
+
+The Event Participants registration-settings drawer first attempts the ordinary
+registration configuration `PATCH`. When the API returns
+`eligibility_impact_confirmation_required`, the CRM requests a backend-owned
+impact preview from `POST /events/{event_id}/registration/eligibility-impact/preview/`.
+The preview displays the proposed policy, affected count, privacy-safe participant
+names, registration and ticket statuses, and backend-provided cancellation reasons.
+
+Staff must explicitly confirm in the review drawer before the CRM calls
+`POST /events/{event_id}/registration/eligibility-impact/confirm/`. The signed
+impact token is held only in component memory and is cleared on dismissal,
+success, Event change, or a stale/expired response. The CRM never calculates
+eligibility impact or confirms a refreshed preview automatically. Successful
+confirmation reloads the authoritative registration configuration and participant
+projection and reports the cancellation/notification outcome through the shared
+ToastService.
+
+The preview and confirmation actions require the existing `EVENTS_EDIT` and
+`EVENTS_PARTICIPATION_READ` capabilities; backend authorization remains
+authoritative. Contact details and restricted personal information are not
+rendered. Automated frontend tests were added for the workflow but remain
+unexecuted under the pre-Phase-9 testing policy; browser/UAT verification is
+outstanding.
+
+Status: **Implemented/source-inspected.** Historical H7 evidence records a
+frontend suite result of **885/885** and prior application/specification
+TypeScript, production-build and diff checks; that historical evidence is not
+Phase 3F acceptance. Phase 3F automated tests were added but not executed in
+this stage, and browser/UAT, independent security review and any outstanding
+build checks remain Phase 9 gates. No commit or deployment is implied.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
 records the CRM client surface and its current integration limits.
+
+## Phase 3F functional acceptance record
+
+The CRM source implements the registration eligibility-impact workflow:
+ordinary settings updates that affect existing native registrations are
+blocked by the API, the drawer presents a privacy-safe preview, and only an
+explicit confirmation applies cancellation, ticket revocation, capacity
+release, notification-job creation and audit effects. Stale or expired
+previews remain in the drawer with an amber warning; the token and outdated
+participant data are discarded, and staff must refresh and explicitly confirm
+again. Cancel and Discard changes close without mutation. Existing registration
+settings, paired date/time validation, publication validation feedback and
+friendly participant source/status labels use the shared CRM presentation
+patterns.
+
+Manual verification identified and source corrections addressed the Contact
+eligibility-impact bypass, preview digest mismatch, redundant Person Type
+reason, status/reason presentation, compact responsive impact list, stale
+configuration warning, settings cancel/discard behavior, date/time validation,
+publication validation feedback and Community/Staff participant labels. These
+are corrected findings, not a blanket manual pass; only explicitly successful
+retests are accepted. Automated tests were added but not executed. Phase 9
+requires full CRM/API/Community regression suites, browser/UAT, PostgreSQL
+concurrency and rollback verification, independent OWASP review, and all
+outstanding Angular/TypeScript/system checks. AUTH-001 is an approved Accepted
+Risk and is not a Phase 9 remediation item; its privileged-workflow
+consequences and unchanged Django Admin boundary remain documented. The CRM
+does not modify Django Admin.
 
 ## Implemented frontend surface
 

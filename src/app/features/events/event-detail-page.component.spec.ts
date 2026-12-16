@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -23,6 +24,7 @@ describe('EventDetailPageComponent', () => {
     mediaPreviewData: ReturnType<typeof vi.fn<EventsService['mediaPreviewData']>>;
     locationNavigation: ReturnType<typeof vi.fn<EventsService['locationNavigation']>>;
     locationFreshness: ReturnType<typeof vi.fn<EventsService['locationFreshness']>>;
+    transition: ReturnType<typeof vi.fn<EventsService['transition']>>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let routeTab: string | null;
@@ -47,6 +49,7 @@ describe('EventDetailPageComponent', () => {
       mediaPreviewData: vi.fn<EventsService['mediaPreviewData']>(() => of(new ArrayBuffer(4))),
       locationNavigation: vi.fn<EventsService['locationNavigation']>(() => of({ available: false, url: null, source: 'none' })),
       locationFreshness: vi.fn<EventsService['locationFreshness']>(() => of({ record_id: 5, eligible: false, changed: false, general_changed: false, restricted_changed: null })),
+      transition: vi.fn<EventsService['transition']>(() => of({ id: 5, status: 'PUBLISHED', publication_status: 'PUBLISHED' } as unknown as EventRecord)),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
@@ -228,6 +231,64 @@ describe('EventDetailPageComponent', () => {
       { label: 'Date and time', value: expect.stringContaining('2030') },
       { label: 'Visibility', value: 'Members only' },
     ]);
+  });
+
+  it('keeps publication confirmation open and shows actionable location validation feedback', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED', tag_names: [] } as unknown as EventRecord);
+    page.requestAction('publish');
+    events.transition.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: { location_source: ['A structured location is required before publication.'] },
+    })));
+
+    page.confirm();
+
+    expect(page.confirmOpen()).toBe(true);
+    expect(page.confirmBusy()).toBe(false);
+    expect(page.actionTitle()).toBe('Event cannot be published');
+    expect(page.actionMessage()).toBe('Add a location to this event before publishing.');
+    expect(page.publicationWarning()).toBe('Add a location to this event before publishing.');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('renders the publication warning panel and keeps the edit action available', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED', tag_names: [] } as unknown as EventRecord);
+    page.requestAction('publish');
+    page.publicationError.set('Add a location to this event before publishing.');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.confirmation-warning')?.textContent).toContain('Event cannot be published');
+    expect(fixture.nativeElement.querySelector('.confirmation-warning-action')?.textContent).toContain('Edit event');
+  });
+
+  it('preserves other array-form publication validation messages without using location-specific copy', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED' } as EventRecord);
+    page.requestAction('publish');
+    events.transition.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: { visibility: ['Choose a valid publication visibility.'] },
+    })));
+
+    page.confirm();
+
+    expect(page.publicationWarning()).toBe('Choose a valid publication visibility.');
+    expect(page.actionMessage()).toBe('Review the Event details and correct the publication requirements before trying again.');
+    expect(page.confirmOpen()).toBe(true);
+  });
+
+  it('prevents duplicate publication submissions while the first request is busy', () => {
+    const page = fixture.componentInstance;
+    page.event.set({ id: 5, status: 'SCHEDULED', is_archived: false, publication_status: 'UNPUBLISHED' } as EventRecord);
+    page.requestAction('publish');
+    events.transition.mockReturnValue(NEVER);
+
+    page.confirm();
+    page.confirm();
+
+    expect(events.transition).toHaveBeenCalledTimes(1);
   });
 
   it('maps governed lifecycle actions to the shared confirmation variants', () => {

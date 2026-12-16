@@ -73,14 +73,17 @@ export const routes: Routes = [
       { path: 'event-series/:id', canActivate: [capabilityGuard], data: { requiredCapabilities: ['EVENTS_READ'] }, loadComponent: () => import('./features/events/event-series-detail-page.component').then(module => module.EventSeriesDetailPageComponent) },
       {
         path: 'marketing/audience-preview',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_CONTACT_READ'] },
         loadComponent: () => import('./features/marketing/audience-preview-page.component').then((module) => module.AudiencePreviewPageComponent),
       },
       {
         path: 'marketing/campaigns',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_CONTACT_READ'] },
         loadComponent: () => import('./features/marketing/campaigns-page.component').then((module) => module.CampaignsPageComponent),
       },
       {
         path: 'marketing/campaigns/:id',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_CONTACT_READ'] },
         loadComponent: () => import('./features/marketing/campaign-detail-page.component').then((module) => module.CampaignDetailPageComponent),
       },
       {
@@ -95,25 +98,27 @@ export const routes: Routes = [
       },
       {
         path: 'people',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_DEMOGRAPHIC_READ'] },
         loadComponent: () => import('./features/people/people-page.component').then((module) => module.PeoplePageComponent),
       },
       {
         path: 'people/new/member',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_DEMOGRAPHIC_READ'], mode: 'member' },
         loadComponent: () => import('./features/people/person-write-page.component').then((module) => module.PersonWritePageComponent),
-        data: { mode: 'member' },
       },
       {
         path: 'people/new/contact',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_DEMOGRAPHIC_READ'], mode: 'contact' },
         loadComponent: () => import('./features/people/person-write-page.component').then((module) => module.PersonWritePageComponent),
-        data: { mode: 'contact' },
       },
       {
         path: 'people/:id/edit',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_DEMOGRAPHIC_READ'], mode: 'edit' },
         loadComponent: () => import('./features/people/person-write-page.component').then((module) => module.PersonWritePageComponent),
-        data: { mode: 'edit' },
       },
       {
         path: 'people/:id',
+        canActivate: [capabilityGuard], data: { requiredCapabilities: ['PERSON_DEMOGRAPHIC_READ'] },
         loadComponent: () => import('./features/people/person-detail-page.component').then((module) => module.PersonDetailPageComponent),
       },
       {
