@@ -1,10 +1,11 @@
 # Events V1 — Staff CRM frontend
 
-Phase 3H attendee-discovery requirements and the planned CRM configuration
-boundary are documented in [events-phase-3h.md](events-phase-3h.md). The CRM
-must use `EVENTS_EDIT` for Event-level restrictions and the CRM Admin boundary
-for individual visibility restrictions. The API preview and attendee-list
-endpoints are implemented; CRM attendee-discovery UI remains pending.
+Phase 3H attendee-discovery requirements and the CRM configuration boundary
+are documented in [events-phase-3h.md](events-phase-3h.md). The CRM uses
+`EVENTS_EDIT` for Event-level configuration and the CRM Admin boundary for
+individual visibility restrictions. The API preview and attendee-list
+endpoints and the CRM attendee-discovery configuration UI are implemented at
+source level.
 
 ## Eligibility-impact review (Phase 3F.6)
 
@@ -31,7 +32,12 @@ rendered. Automated frontend tests were added for the workflow but remain
 unexecuted under the pre-Phase-9 testing policy; browser/UAT verification is
 outstanding.
 
-Status: **Implemented/source-inspected.** Historical H7 evidence records a
+Status: **Implemented/source-inspected.** Phase 3H.9 manual CRM acceptance
+verified the Participation settings workflow, including the compact attendee
+discovery section, independent saves, revision-conflict handling, reload
+feedback and draft preservation. The focused component specification passed
+88/88 tests; application/specification TypeScript checks, the production build
+and `git diff --check` also passed. Historical H7 evidence records a
 frontend suite result of **885/885** and prior application/specification
 TypeScript, production-build and diff checks; that historical evidence is not
 Phase 3F acceptance. Phase 3F automated tests were added but not executed in

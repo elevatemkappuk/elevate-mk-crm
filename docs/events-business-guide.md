@@ -5,8 +5,11 @@
 The approved attendee-discovery requirements are recorded in
 [events-phase-3h.md](events-phase-3h.md). Confirmed counts are independent of
 individual consent, while visible identities remain subject to directory and
-attendance visibility plus CRM restrictions. This behavior is approved but not
-implemented.
+attendance visibility plus CRM restrictions. The API policy and CRM
+configuration surface are implemented. The Participation settings drawer
+exposes Event-level discovery configuration and preserves independent
+revisioned saves without changing registration, capacity or ticket state;
+Community attendee-detail UI remains outside this CRM milestone.
 
 ## Eligibility changes and affected registrations
 
