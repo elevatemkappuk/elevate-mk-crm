@@ -843,7 +843,13 @@ remain unverified.
 ## Phase 3E staff participation workspace
 
 The Event detail workspace now exposes a Participants tab through the existing
-query-tab navigation. It consumes the capability-gated staff participation API,
+query-tab navigation. The Participants workspace opens a single scrollable
+Participation settings drawer. A compact Community attendee visibility section
+appears directly below Registration status. Registration and attendee discovery
+keep independent drafts, revisions and API requests while sharing one footer;
+only changed settings are submitted, successful partial saves are retained, and
+the drawer remains open when another save fails. It consumes the capability-gated
+staff participation API,
 shows Total Going separately from occupied capacity, and renders opaque ticket
 references with effective validity only. Registration settings, Person search,
 staff registration, rejoin, cancellation, reconfirmation, resend, replacement,

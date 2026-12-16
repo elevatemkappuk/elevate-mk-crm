@@ -20,8 +20,13 @@ authoritative contract.
 
 The existing Participants workspace remains the staff operational surface and
 continues to use its existing CRM capability and privacy controls. Community
-attendee discovery must not reuse staff participant projections. Event settings
-now consume the revisioned attendee-discovery GET/PATCH API and explicitly
+attendee discovery must not reuse staff participant projections. The CRM
+Participation settings drawer presents a single scrollable form with a compact
+Community attendee visibility section directly below Registration status.
+Registration and attendee discovery retain independent drafts and revisioned
+saves; the shared footer submits only changed configurations, preserves
+successful partial saves, and never silently discards a dirty draft. Event settings now consume the revisioned
+attendee-discovery GET/PATCH API and explicitly
 explain that disabling discovery does not affect tickets, registrations or
 capacity. Person profiles and participant context use one shared restriction
 panel for CRM Admin-only global/Event-scoped restriction history and reasoned
