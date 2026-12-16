@@ -3,7 +3,8 @@
 Phase 3H attendee-discovery requirements and the planned CRM configuration
 boundary are documented in [events-phase-3h.md](events-phase-3h.md). The CRM
 must use `EVENTS_EDIT` for Event-level restrictions and the CRM Admin boundary
-for individual visibility restrictions; implementation is not started.
+for individual visibility restrictions. The API preview and attendee-list
+endpoints are implemented; CRM attendee-discovery UI remains pending.
 
 ## Eligibility-impact review (Phase 3F.6)
 

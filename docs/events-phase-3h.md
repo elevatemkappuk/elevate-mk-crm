@@ -1,7 +1,8 @@
 # Events Phase 3H - CRM Attendee Discovery
 
-Status: **Approved requirements; CRM implementation not started.** The API
-document [EVENTS_PHASE_3H](../../elevate-mk-api/docs/EVENTS_PHASE_3H.md) is the
+Status: **API Phase 3H.5 implemented; CRM attendee-discovery UI and management
+workflows remain pending.** The API document
+[EVENTS_PHASE_3H](../../elevate-mk-api/docs/EVENTS_PHASE_3H.md) is the
 authoritative contract.
 
 ## CRM responsibilities
