@@ -545,7 +545,7 @@ two-page PDF supplied through the Event binary loader (`200 application/pdf`).
 The first-render defect was reproduced: the conditional template had not created
 the canvas when `renderCurrentPage()` ran, leaving a blank default 300×150 canvas.
 Keeping the render targets mounted corrects this lifecycle issue. Main and
-independent QA exercised `scripts/pdf-runtime-investigation.cjs` against the
+independent QA exercised `scripts/pdf-media-delivery-browser-check.cjs` against the
 running CRM with intercepted synthetic API responses. First page, next/previous,
 zoom, close/reopen, failure/retry, and Event Series rendered painted PDF pixels.
 This evidence does not establish real authentication or storage-CORS correctness.
@@ -643,7 +643,7 @@ mocked signed-storage scenarios for Event and Event Series: PDF page rendering,
 text selection, page navigation, zoom increase from fit, resize/fullscreen
 alignment, retry with a fresh grant, byte-identical download, open-in-new-tab
 Blob navigation, and abort on close. Source of the repeatable scenarios:
-[`pdf-runtime-investigation.cjs`](../scripts/pdf-runtime-investigation.cjs).
+[`pdf-media-delivery-browser-check.cjs`](../scripts/pdf-media-delivery-browser-check.cjs).
 These checks exercise synthetic responses, not actual S3 delivery.
 Actual S3 browser delivery remains **Blocked by missing
 `Access-Control-Allow-Origin`**. `GetBucketCors` returned `AccessDenied`, so
