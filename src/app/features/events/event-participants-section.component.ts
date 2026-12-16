@@ -125,7 +125,15 @@ export class EventParticipantsSectionComponent {
   readonly eligibilityImpactError = signal<string | null>(null);
   readonly visibleSettingsDraftError = computed(() => {
     const message = this.settingsDraftError();
+    if (this.registrationConfigStale()) return null;
     return message?.startsWith('Capacity cannot be lower than') ? null : message;
+  });
+  readonly visibleConfigError = computed(() => this.registrationConfigStale() ? null : this.configError());
+  readonly visibleAttendeeDiscoveryError = computed(() => this.attendeeDiscoveryStale() ? null : this.attendeeDiscoveryError());
+  readonly settingsConflictMessage = computed(() => {
+    if (this.registrationConfigStale()) return 'Registration settings have changed. Reload the latest settings before continuing.';
+    if (this.attendeeDiscoveryStale()) return 'Attendee discovery settings have changed. Reload the latest setting before continuing.';
+    return null;
   });
   readonly advancedOverridesOpen = signal(false);
   readonly participationDialog = signal<{ item: EventParticipationRecord; action: ParticipationDialogAction } | null>(null);
@@ -213,13 +221,19 @@ export class EventParticipantsSectionComponent {
     if (this.registrationConfigStale()) return;
     const current = this.config();
     this.configSaving.set(true); this.configError.set(null);
-    this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { const saveDiscovery = this.saveAttendeeDiscoveryAfterRegistration; this.saveAttendeeDiscoveryAfterRegistration = false; this.config.set(value.config); this.configSaving.set(false); this.settingsDraftDirty.set(false); this.settingsDraftError.set(null); this.loadSettingsDraft(value.config); this.activityChanged.emit(); if (saveDiscovery) { this.updateAttendeeDiscovery(true, true); return; } this.toast.success(closeDrawerOnSuccess ? 'Registration settings updated successfully.' : 'Registration settings saved'); if (closeDrawerOnSuccess) { this.settingsDrawerOpen.set(false); this.load(); this.loadConfig(); } }, error: error => { this.configSaving.set(false); if (this.isEligibilityImpactRequired(error) && current?.revision !== undefined && values.eligibility_policy) { this.requestEligibilityImpactPreview(values.eligibility_policy, current.revision); return; } const parsed = parseApiValidationError(error); this.configError.set(null); this.settingsDraftError.set(parsed.summary ?? parsed.message); this.applySettingsApiErrors(parsed.fields); } });
+    this.service.updateRegistration(this.resolvedEventId(), { ...values, expected_revision: current?.revision }).subscribe({ next: value => { const saveDiscovery = this.saveAttendeeDiscoveryAfterRegistration; this.saveAttendeeDiscoveryAfterRegistration = false; this.config.set(value.config); this.configSaving.set(false); this.settingsDraftDirty.set(false); this.settingsDraftError.set(null); this.loadSettingsDraft(value.config); this.activityChanged.emit(); if (saveDiscovery) { this.updateAttendeeDiscovery(true, true); return; } this.toast.success(closeDrawerOnSuccess ? 'Registration settings updated successfully.' : 'Registration settings saved'); if (closeDrawerOnSuccess) { this.settingsDrawerOpen.set(false); this.load(); this.loadConfig(); } }, error: error => { this.configSaving.set(false); if (this.isEligibilityImpactRequired(error) && current?.revision !== undefined && values.eligibility_policy) { this.requestEligibilityImpactPreview(values.eligibility_policy, current.revision); return; } const parsed = parseApiValidationError(error); if (this.isRegistrationRevisionConflict(error)) { const message = 'Registration settings have changed. Reload the latest settings before continuing.'; this.registrationConfigStale.set(true); this.configError.set(message); this.settingsDraftError.set(message); return; } this.configError.set(null); this.settingsDraftError.set(parsed.summary ?? parsed.message); this.applySettingsApiErrors(parsed.fields); } });
   }
   private isEligibilityImpactRequired(error: unknown): boolean {
     if (!(error instanceof HttpErrorResponse) || error.status !== 409 || !error.error || typeof error.error !== 'object') return false;
     const value = (error.error as Record<string, unknown>)['eligibility_impact'];
     return value === 'eligibility_impact_confirmation_required'
       || (Array.isArray(value) && value.includes('eligibility_impact_confirmation_required'));
+  }
+  private isRegistrationRevisionConflict(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 409 || !error.error || typeof error.error !== 'object') return false;
+    const body = error.error as Record<string, unknown>;
+    if ('eligibility_impact' in body) return false;
+    return 'revision' in body || Object.values(body).some(value => (Array.isArray(value) ? value : [value]).some(item => typeof item === 'string' && item.toLowerCase().includes('registration configuration changed')));
   }
   private requestEligibilityImpactPreview(policy: Record<string, boolean>, revision: number, preserveStaleDrawer = false): void {
     if (!this.access.hasCapability('EVENTS_EDIT') || !this.access.hasCapability('EVENTS_PARTICIPATION_READ')) { this.settingsDraftError.set('You do not have permission to review registration eligibility impact.'); return; }
@@ -315,6 +329,11 @@ export class EventParticipantsSectionComponent {
         this.configError.set('Registration settings could not be reloaded. Try again.');
       },
     });
+  }
+  reloadParticipationSettings(): void {
+    if (this.configLoading() || this.configSaving() || this.attendeeDiscoverySaving() || this.overrideSaving()) return;
+    if (this.registrationConfigStale()) this.reloadRegistrationSettings();
+    if (this.attendeeDiscoveryStale()) this.loadAttendeeDiscovery();
   }
   private policiesEqual(left: Record<string, boolean> | null | undefined, right: Record<string, boolean> | null | undefined): boolean {
     const keys = [...new Set([...Object.keys(left ?? {}), ...Object.keys(right ?? {})])];
@@ -431,6 +450,7 @@ export class EventParticipantsSectionComponent {
   setCapacityValue(value: string): void { if (this.eventCancelled()) return; const next = value.trim() ? Number(value) : null; this.capacityValue.set(next); this.capacityControl.setValue(next, { emitEvent: false }); this.settingsDraftError.set(null); this.clearSettingsFieldError(this.capacityControl); this.syncCapacityValidationError(); this.markSettingsDraftDirty(); }
   hasValidFiniteCapacity(): boolean { const capacity = this.capacityValue(); return capacity !== null && Number.isInteger(capacity) && capacity >= 1 && !this.capacityValidationMessage(); }
   minimumPermittedCapacityLabel(): string { const value = this.minimumPermittedCapacity(); return `${value} ${value === 1 ? 'place' : 'places'}`; }
+  capacityPlacesLabel(value: number): string { return `${value} ${value === 1 ? 'place' : 'places'}`; }
   setEligibility(key: string, value: boolean): void { if (this.eventCancelled()) return; this.eligibilityDraft.update(policy => ({ ...policy, [key]: value })); this.markSettingsDraftDirty(); }
   setPaused(value: boolean): void { if (this.eventCancelled()) return; this.pausedDraft.set(value); this.markSettingsDraftDirty(); }
   saveSettings(): void {
@@ -443,8 +463,21 @@ export class EventParticipantsSectionComponent {
     const cancellation = this.combineSettingDateTime(this.cancellationDate.value, this.cancellationTime());
     const validation = this.validateSettingsDraft(opening, closing, cancellation);
     if (validation) { this.settingsDraftError.set(validation); return; }
+    const current = this.config();
+    const registrationChanges: Partial<EventRegistrationConfig> = {};
+    const nextCapacity = this.capacityMode() === 'LIMITED' ? this.capacityValue() : null;
+    if (nextCapacity !== current?.capacity) registrationChanges.capacity = nextCapacity;
+    if (opening !== current?.registration_open_at) registrationChanges.registration_open_at = opening;
+    if (closing !== current?.registration_close_at) registrationChanges.registration_close_at = closing;
+    if (cancellation !== current?.cancellation_deadline) registrationChanges.cancellation_deadline = cancellation;
+    if (this.pausedDraft() !== current?.is_paused) registrationChanges.is_paused = this.pausedDraft();
+    if (!this.policiesEqual(this.eligibilityDraft(), current?.eligibility_policy)) registrationChanges.eligibility_policy = this.eligibilityDraft();
+    const registrationChanged = Object.keys(registrationChanges).length > 0;
+    this.settingsDraftDirty.set(registrationChanged);
     this.saveAttendeeDiscoveryAfterRegistration = this.attendeeDiscoveryDirty();
-    this.saveConfig({ capacity: this.capacityMode() === 'LIMITED' ? this.capacityValue() : null, registration_open_at: opening, registration_close_at: closing, cancellation_deadline: cancellation, is_paused: this.pausedDraft(), eligibility_policy: this.eligibilityDraft() }, true);
+    if (registrationChanged) this.saveConfig(registrationChanges, true);
+    else if (this.attendeeDiscoveryDirty()) this.updateAttendeeDiscovery(true);
+    else this.settingsDrawerOpen.set(false);
   }
   validateSettingsDraft(opening: string | null, closing: string | null, cancellation: string | null): string | null {
     this.clearSettingsValidationErrors();
