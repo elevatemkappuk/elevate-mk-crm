@@ -7,7 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 
-import { canManagePeople, hasStaffCrmAccess, hasStaffRole } from '../../core/auth/auth-access';
+import { canManagePeople, hasStaffCrmAccess, hasStaffRole, isCrmAdmin } from '../../core/auth/auth-access';
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { formatForbiddenError } from '../../core/http/forbidden-error';
@@ -97,8 +97,9 @@ export class PersonDetailPageComponent {
   readonly activeTab = signal('overview');
   readonly profileTabs = computed(() => [
     { id: 'overview', label: 'Overview' }, { id: 'membership', label: 'Membership' },
-    { id: 'events', label: 'Events' }, { id: 'attendance', label: 'Attendance visibility' },
-    ...(this.canAccessInternalNotes() ? [{ id: 'notes', label: 'Notes' }] : []),
+    { id: 'events', label: 'Events' },
+    ...(this.canShowInternalNotes() ? [{ id: 'notes', label: 'Notes' }] : []),
+    ...(this.canManageAttendanceRestrictions() ? [{ id: 'attendance', label: 'Attendance visibility' }] : []),
     ...(this.canAccessAuditHistory() ? [{ id: 'history', label: 'History' }] : []),
     ...(this.canAccessPrivacyAudit() ? [{ id: 'privacy', label: 'Privacy Audit' }] : []),
   ]);
@@ -266,6 +267,13 @@ export class PersonDetailPageComponent {
     const currentUser = this.auth.currentUser();
 
     return hasStaffRole(currentUser, 'CRM_ADMIN') || hasStaffRole(currentUser, 'CRM_MANAGER');
+  });
+  readonly canShowInternalNotes = computed(() => {
+    const recordType = this.person()?.record_type;
+    return this.canAccessInternalNotes() && recordType !== 'STAFF' && recordType !== 'TECHNICAL';
+  });
+  readonly canManageAttendanceRestrictions = computed(() => {
+    return isCrmAdmin(this.auth.currentUser()) && this.person()?.community_profile_exists === true;
   });
   readonly canMutateInternalNotes = computed(() => {
     const person = this.person();

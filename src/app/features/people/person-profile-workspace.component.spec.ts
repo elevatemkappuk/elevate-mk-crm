@@ -35,6 +35,7 @@ describe('Person profile workspace', () => {
   const currentUser = signal({ staff_roles: ['CRM_MANAGER'] });
   let service: {
     getPersonOverview: ReturnType<typeof vi.fn>; getPersonNotes: ReturnType<typeof vi.fn>;
+    getAttendanceRestrictions: ReturnType<typeof vi.fn>;
     getPersonAuditHistory: ReturnType<typeof vi.fn>; getIndustries: ReturnType<typeof vi.fn>;
     getPersonBrevoIntegration: ReturnType<typeof vi.fn>;
     updatePerson: ReturnType<typeof vi.fn>; updateProfessionalProfile: ReturnType<typeof vi.fn>;
@@ -53,6 +54,7 @@ describe('Person profile workspace', () => {
     update = new Subject<PersonListItem>();
     service = {
       getPersonOverview: vi.fn(() => of(overview)), getPersonNotes: vi.fn(() => of(empty)),
+      getAttendanceRestrictions: vi.fn(() => of(empty)),
       getPersonAuditHistory: vi.fn(() => of(empty)), getIndustries: vi.fn(() => of([])),
       getPersonBrevoIntegration: vi.fn(() => of({
         provider: 'BREVO',
@@ -110,6 +112,27 @@ describe('Person profile workspace', () => {
     expect(service.getPersonOverview).toHaveBeenCalledOnce();
   });
 
+  it('hides attendance visibility and does not request restrictions without a Community profile', async () => {
+    const host = await render('/people/11#attendance');
+
+    expect(host.querySelector('.profile-nav a[href$="#attendance"]')).toBeNull();
+    expect(host.querySelector('[aria-label="Attendance visibility"]')).toBeNull();
+  });
+
+  it('keeps attendance visibility available for a former Member with a Community profile', async () => {
+    currentUser.set({ staff_roles: ['CRM_ADMIN'] });
+    service.getPersonOverview.mockReturnValue(of({
+      ...overview,
+      person: { ...overview.person, community_profile_exists: true },
+      relationship: { type: 'FORMER_MEMBER', label: 'Former Member' },
+      membership: { id: 8, status: 'FORMER', joined_at: '2024-04-12', ended_at: '2026-08-15', membership_source: 'STAFF', created_at: '2024-04-12T00:00:00Z', updated_at: '2026-08-15T00:00:00Z' },
+    } as PersonOverview));
+    const host = await render('/people/11#attendance');
+
+    expect(host.querySelector('.profile-nav a[href$="#attendance"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Attendance visibility"]')).not.toBeNull();
+  });
+
   it.each(['CRM_ADMIN', 'CRM_MANAGER', 'CRM_VIEWER'])('preserves %s Notes and management permissions', async role => {
     currentUser.set({ staff_roles: [role] });
     const host = await render('/people/11#notes');
@@ -120,6 +143,15 @@ describe('Person profile workspace', () => {
     expect(service.getPersonNotes).toHaveBeenCalledTimes(manage ? 1 : 0);
     expect(!!host.querySelector('app-person-audit-history-section')).toBe(true);
     expect(host.querySelector('.profile-nav [aria-current]')?.textContent).toBe(manage ? 'Notes' : 'Overview');
+  });
+
+  it('does not request Notes for a Staff Person outside the backend Notes domain', async () => {
+    service.getPersonOverview.mockReturnValue(of({ ...overview, person: { ...overview.person, record_type: 'STAFF' } } as PersonOverview));
+    const host = await render('/people/11#notes');
+
+    expect(host.querySelector('app-person-notes-section')).toBeNull();
+    expect(host.querySelector('.profile-nav [aria-current]')?.textContent).toContain('Overview');
+    expect(service.getPersonNotes).not.toHaveBeenCalled();
   });
 
   it('uses the shared drawer, closes on safe Escape, and restores Edit person focus', async () => {

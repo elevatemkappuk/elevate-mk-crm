@@ -565,13 +565,13 @@
         <section [hidden]="selectedTab() !== 'events'" aria-label="Events">
           <app-person-events-section [personId]="person()!.id" [personName]="(person()!.first_name + ' ' + person()!.last_name).trim()" [refreshToken]="personEventsRefreshToken()" />
         </section>
-          <section [hidden]="selectedTab() !== 'attendance'" aria-label="Attendance visibility">
+        @if (canManageAttendanceRestrictions()) { <section [hidden]="selectedTab() !== 'attendance'" aria-label="Attendance visibility">
             <app-crm-section-card title="Attendance visibility restrictions">
             <p class="crm-help">Manage who can see this person's Event attendance in Community.</p>
             <app-attendance-restrictions-panel [personId]="person()!.id" />
           </app-crm-section-card>
-        </section>
-        @if (canAccessInternalNotes()) {
+        </section> }
+        @if (canShowInternalNotes()) {
           <section [hidden]="selectedTab() !== 'notes'" aria-label="Notes">
             <app-person-notes-section [personId]="person()!.id" [canMutateInternalNotes]="canMutateInternalNotes()" />
           </section>

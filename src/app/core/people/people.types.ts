@@ -32,6 +32,7 @@ export interface PersonListItem {
   archived_at: string | null;
   created_at: string;
   updated_at: string;
+  community_profile_exists?: boolean;
   privacy?: PersonPrivacyIndicators;
 }
 
@@ -44,6 +45,7 @@ export interface PersonDirectoryItem extends PersonListItem {
   job_title: string | null;
   relationship: PersonRelationship['type'];
   community_account_status: CommunityAccountStatus;
+  community_profile_exists?: boolean;
   registration_eligibility?: {
     allowed: boolean;
     lifecycle: string | null;
