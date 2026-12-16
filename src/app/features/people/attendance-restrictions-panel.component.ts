@@ -47,6 +47,7 @@ export class AttendanceRestrictionsPanelComponent {
   readonly removal = signal<AttendanceRestriction | null>(null);
   readonly removalReason = signal('');
   readonly visibleRestrictions = computed(() => this.data()?.results ?? []);
+  readonly totalPages = computed(() => Math.max(1, Math.ceil((this.data()?.count ?? 0) / this.pageSize)));
   readonly selectedEvent = computed(() => this.eventResults().find(event => event.id === this.selectedEventId()) ?? null);
 
   constructor() { effect(() => { const id = this.personId(); if (id > 0 && this.canManage()) this.load(); }); }
@@ -137,6 +138,7 @@ export class AttendanceRestrictionsPanelComponent {
   }
 
   scopeLabel(item: AttendanceRestriction): string { return item.event_id === null ? 'All Events' : item.event_name || `Event ${item.event_id}`; }
+  actorLabel(actor: AttendanceRestriction['imposed_by']): string { return actor?.name || actor?.email || 'Unavailable'; }
   private messageFor(error: unknown, fallback: string): string {
     if (error instanceof HttpErrorResponse && error.status === 403) return 'You need CRM Admin access to manage attendance restrictions.';
     if (error instanceof HttpErrorResponse && error.status === 404) return 'The Person or Event restriction target could not be found.';

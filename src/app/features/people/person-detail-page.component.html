@@ -566,8 +566,7 @@
           <app-person-events-section [personId]="person()!.id" [personName]="(person()!.first_name + ' ' + person()!.last_name).trim()" [refreshToken]="personEventsRefreshToken()" />
         </section>
         @if (canManageAttendanceRestrictions()) { <section [hidden]="selectedTab() !== 'attendance'" aria-label="Attendance visibility">
-            <app-crm-section-card title="Attendance visibility restrictions">
-            <p class="crm-help">Manage who can see this person's Event attendance in Community.</p>
+            <app-crm-section-card>
             <app-attendance-restrictions-panel [personId]="person()!.id" />
           </app-crm-section-card>
         </section> }

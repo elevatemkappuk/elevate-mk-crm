@@ -78,4 +78,15 @@ describe('AttendanceRestrictionsPanelComponent', () => {
     fixture.componentInstance.remove();
     expect(fixture.componentInstance.removal()).not.toBeNull();
   });
+
+  it('shows restriction pagination metadata and uses the administrator email fallback', () => {
+    fixture.componentInstance.data.set({
+      count: 26,
+      next: '/api/v1/people/12/attendance-restrictions/?page=2',
+      previous: null,
+      results: [],
+    });
+    expect(fixture.componentInstance.totalPages()).toBe(2);
+    expect(fixture.componentInstance.actorLabel({ id: 7, email: 'administrator@example.com', name: '' })).toBe('administrator@example.com');
+  });
 });
