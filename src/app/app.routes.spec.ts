@@ -126,6 +126,13 @@ describe('app routes', () => {
     expect(childPaths).not.toContain('events');
   });
 
+  it('lands CRM staff on the dashboard instead of capability-gated People', () => {
+    const crmShell = routes.find(route => route.path === '' && route.children?.some(child => child.path === 'dashboard'));
+    const defaultChild = crmShell?.children?.find(child => child.path === '' && child.pathMatch === 'full');
+
+    expect(defaultChild?.redirectTo).toBe('dashboard');
+  });
+
   it('guards People and Marketing routes with their privacy capabilities', () => {
     const crmShell = routes.find(route => route.path === '' && route.children?.some(child => child.path === 'dashboard'));
     const peopleRoutes = crmShell?.children?.filter(route => route.path?.startsWith('people')) ?? [];
@@ -195,20 +202,30 @@ describe('app routes', () => {
     });
   }
 
+  function expectDefaultDashboardRequest() {
+    return httpTesting.expectOne('http://localhost:8000/api/v1/dashboard/');
+  }
+
   function expectPersonOverviewRequest(personId: number) {
     return httpTesting.expectOne(`http://localhost:8000/api/v1/people/${personId}/overview/`);
   }
 
-  it('redirects the CRM root to people for authenticated staff', async () => {
+  it('redirects the CRM root to the dashboard for authenticated staff', async () => {
     auth.setUser(managerUser);
 
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/');
 
-    expectDefaultPeopleRequest().flush({ count: 0, next: null, previous: null, results: [] });
+    expectDefaultDashboardRequest().flush({
+      overview: { total_people: 0, active_members: 0, contacts: 0, former_members: 0 },
+      growth: { people_by_month: [], members_by_month: [] },
+      community_profile: { top_locations: [], top_industries: [], age_ranges: [] },
+      marketing: { active_campaigns: 0, ready_in_brevo: 0, needs_attention: 0 },
+      attention: { imports_needing_review: 0, archived_people: 0, campaigns_needing_attention: 0 },
+    });
 
-    expect(router.url).toBe('/people');
-    expect(harness.routeNativeElement?.textContent).toContain('Search');
+    expect(router.url).toBe('/dashboard');
+    expect(harness.routeNativeElement?.textContent).toContain('Dashboard');
   });
 
   it('allows people for CRM admin', async () => {
