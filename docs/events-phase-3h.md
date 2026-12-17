@@ -1,7 +1,13 @@
 # Events Phase 3H - CRM Attendee Discovery
 
+Checkpoint note: Phase 3H CRM attendee-discovery and restriction-management
+functionality is implemented. Manual functional acceptance for this checkpoint
+was reported successful; automated tests were added but not executed under the
+repository's pre-Phase-9 testing policy. Browser/UAT, independent security and
+concurrency acceptance remain deferred.
+
 Status: **API Phase 3H.7–3H.8 implemented; CRM Phase 3H.9 attendee-discovery
-and restriction management UI implemented at source level.** The API document
+and restriction management UI implemented.** The API document
 [EVENTS_PHASE_3H](../../elevate-mk-api/docs/EVENTS_PHASE_3H.md) is the
 authoritative contract.
 
@@ -44,7 +50,9 @@ pass directory visibility, attendance visibility, per-Event preferences and
 staff restrictions. Pending reconfirmations, cancelled registrations,
 external/Eventbrite records and cancelled Events are excluded.
 
-Event discovery is enabled by default. There is no independent feature flag.
+Event discovery is enabled by default. Attendance visibility is enabled by
+default for new Community profiles; explicit member opt-outs and ambiguous
+legacy false values remain preserved. There is no independent feature flag.
 Existing personal Phase 3F behavior remains unchanged when native registration
 is disabled.
 
@@ -55,7 +63,7 @@ projections, throttling, private/no-store caching and authorization. The CRM
 must not calculate counts, apply privacy rules or expose contact details,
 internal identifiers, tickets or credentials.
 
-Phase 3H frontend functionality is source-level implemented in this repository;
+Phase 3H frontend functionality is implemented in this repository;
 automated tests and browser verification remain deferred. Required future verification
 includes authorization and privacy regression coverage, audit attribution,
 pagination/search isolation, PostgreSQL concurrency checks and browser/UAT.

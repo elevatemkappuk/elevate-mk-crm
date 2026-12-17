@@ -1,12 +1,17 @@
 # Events business guide
 
+Phase 3H checkpoint: attendee-discovery integration is implemented and manual
+functional acceptance was reported successful. Automated tests and browser/UAT
+verification remain deferred to Phase 9 — Final Hardening.
+
 ## Phase 3H attendee discovery
 
 The approved attendee-discovery requirements are recorded in
 [events-phase-3h.md](events-phase-3h.md). Confirmed counts are independent of
 individual consent, while visible identities remain subject to directory and
 attendance visibility plus CRM restrictions. The API policy and CRM
-configuration surface are implemented. The Participation settings drawer
+configuration surface are implemented. New Community profiles are attendance
+visible by default; explicit opt-outs remain respected. The Participation settings drawer
 exposes Event-level discovery configuration and preserves independent
 revisioned saves without changing registration, capacity or ticket state;
 Community attendee-detail UI remains outside this CRM milestone.
