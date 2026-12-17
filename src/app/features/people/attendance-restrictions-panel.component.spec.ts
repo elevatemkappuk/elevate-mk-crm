@@ -2,16 +2,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { API_CONFIG } from '../../core/http/api-config';
 import { AuthService } from '../../core/auth/auth.service';
+import { EventsService } from '../../core/events/events.service';
 import { PeopleService } from '../../core/people/people.service';
 import { AttendanceRestrictionsPanelComponent } from './attendance-restrictions-panel.component';
 
 describe('AttendanceRestrictionsPanelComponent', () => {
   let fixture: ComponentFixture<AttendanceRestrictionsPanelComponent>;
   let people: PeopleService;
+  let events: EventsService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -23,6 +25,7 @@ describe('AttendanceRestrictionsPanelComponent', () => {
       ],
     }).compileComponents();
     people = TestBed.inject(PeopleService);
+    events = TestBed.inject(EventsService);
     vi.spyOn(people, 'getAttendanceRestrictions').mockReturnValue(of({ count: 0, next: null, previous: null, results: [] }));
     fixture = TestBed.createComponent(AttendanceRestrictionsPanelComponent);
     fixture.componentRef.setInput('personId', 12);
@@ -110,5 +113,32 @@ describe('AttendanceRestrictionsPanelComponent', () => {
     });
     expect(fixture.componentInstance.totalPages()).toBe(2);
     expect(fixture.componentInstance.actorLabel({ id: 7, email: 'administrator@example.com', name: '' })).toBe('administrator@example.com');
+  });
+
+  it('ignores an older Event search response after a newer search begins', () => {
+    const older = new Subject<any>();
+    const newer = new Subject<any>();
+    vi.spyOn(events, 'list').mockReturnValueOnce(older).mockReturnValueOnce(newer);
+
+    fixture.componentInstance.searchEvents('old');
+    fixture.componentInstance.searchEvents('new');
+    older.next({ results: [{ id: 1, name: 'Old Event' }] });
+    newer.next({ results: [{ id: 2, name: 'New Event' }] });
+
+    expect(fixture.componentInstance.eventResults().map(event => event.id)).toEqual([2]);
+    expect(fixture.componentInstance.selectedEventId()).toBeNull();
+  });
+
+  it('clears the loading state when a pending Event search is cleared', () => {
+    const pending = new Subject<any>();
+    vi.spyOn(events, 'list').mockReturnValue(pending);
+
+    fixture.componentInstance.searchEvents('old');
+    expect(fixture.componentInstance.eventSearchLoading()).toBe(true);
+    fixture.componentInstance.searchEvents('');
+
+    expect(fixture.componentInstance.eventSearchLoading()).toBe(false);
+    pending.next({ results: [{ id: 1, name: 'Old Event' }] });
+    expect(fixture.componentInstance.eventResults()).toEqual([]);
   });
 });

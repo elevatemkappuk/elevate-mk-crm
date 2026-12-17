@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { parseApiValidationError } from '../../core/http/api-validation';
 import { AuthService } from '../../core/auth/auth.service';
 import { isCrmAdmin } from '../../core/auth/auth-access';
@@ -50,8 +51,12 @@ export class AttendanceRestrictionsPanelComponent {
   readonly visibleRestrictions = computed(() => this.data()?.results ?? []);
   readonly totalPages = computed(() => Math.max(1, Math.ceil((this.data()?.count ?? 0) / this.pageSize)));
   readonly selectedEvent = computed(() => this.eventResults().find(event => event.id === this.selectedEventId()) ?? null);
+  private eventSearchSubscription?: Subscription;
+  private eventSearchSequence = 0;
 
   constructor() { effect(() => { const id = this.personId(); if (id > 0 && this.canManage()) this.load(); }); }
+
+  ngOnDestroy(): void { this.eventSearchSubscription?.unsubscribe(); }
 
   load(): void {
     this.loading.set(true);
@@ -84,24 +89,29 @@ export class AttendanceRestrictionsPanelComponent {
   closeAdd(): void { if (!this.saving()) this.addOpen.set(false); }
 
   searchEvents(value: string): void {
+    const sequence = ++this.eventSearchSequence;
+    this.eventSearchSubscription?.unsubscribe();
     this.eventSearch.set(value);
     this.selectedEventId.set(null);
     const query = value.trim();
     this.eventSearchCompleted.set(false);
     this.eventSearchError.set(null);
-    if (!query) { this.eventResults.set([]); return; }
+    if (!query) { this.eventResults.set([]); this.eventSearchLoading.set(false); return; }
     this.eventSearchLoading.set(true);
     const request: EventDirectoryQuery = {
       q: query, status: '', publication_status: '', format: '', visibility: '', category: null,
       series: null, from_date: '', to_date: '', ordering: 'start_at', page: 1, page_size: 25,
     };
-    this.events.list(request).subscribe({
-      next: response => { this.eventResults.set(response.results); this.eventSearchCompleted.set(true); this.eventSearchLoading.set(false); },
-      error: () => { this.eventResults.set([]); this.eventSearchCompleted.set(true); this.eventSearchError.set('Events could not be searched right now.'); this.eventSearchLoading.set(false); },
+    this.eventSearchSubscription = this.events.list(request).subscribe({
+      next: response => { if (sequence !== this.eventSearchSequence) return; this.eventResults.set(response.results); this.eventSearchCompleted.set(true); this.eventSearchLoading.set(false); },
+      error: () => { if (sequence !== this.eventSearchSequence) return; this.eventResults.set([]); this.eventSearchCompleted.set(true); this.eventSearchError.set('Events could not be searched right now.'); this.eventSearchLoading.set(false); },
     });
   }
 
   selectEvent(event: EventRecord): void {
+    ++this.eventSearchSequence;
+    this.eventSearchSubscription?.unsubscribe();
+    this.eventSearchLoading.set(false);
     this.selectedEventId.set(event.id);
   }
 
