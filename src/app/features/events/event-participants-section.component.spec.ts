@@ -165,6 +165,49 @@ describe('EventParticipantsSectionComponent', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('keeps the registration draft and disables saving after a registration revision conflict', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    const config = { registration_method: 'NATIVE', eligibility_policy: {}, capacity: 10, registration_open_at: null, registration_close_at: null, cancellation_deadline: null, is_paused: false, revision: 4 } as any;
+    component.config.set(config);
+    component.settingsDrawerOpen.set(true);
+    component.settingsDraftDirty.set(true);
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { revision: ['The registration configuration changed; refresh and retry.'] } })));
+
+    component.saveConfig({ capacity: 12 }, true);
+
+    expect(component.registrationConfigStale()).toBe(true);
+    expect(component.settingsDraftError()).toBe('Registration settings have changed. Reload the latest settings before continuing.');
+    expect(component.settingsConflictMessage()).toContain('Registration settings have changed');
+    expect(component.settingsDrawerOpen()).toBe(true);
+  });
+
+  it('renders exactly one footer warning for each revision conflict type', () => {
+    const component = fixture.componentInstance;
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: 10, is_paused: false, eligibility_policy: {}, revision: 4 } as any);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: true, revision: 2, updated_at: '2026-12-16T12:00:00Z' });
+    component.settingsDrawerOpen.set(true);
+
+    component.registrationConfigStale.set(true);
+    component.configError.set('Registration settings have changed. Reload the latest settings before continuing.');
+    component.settingsDraftError.set('Registration settings have changed. Reload the latest settings before continuing.');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
+
+    component.registrationConfigStale.set(false);
+    component.configError.set(null);
+    component.settingsDraftError.set(null);
+    component.attendeeDiscoveryStale.set(true);
+    component.attendeeDiscoveryError.set('Attendee discovery settings changed. Reload the latest setting before saving.');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
+  });
+
+  it('uses singular wording for one occupied place', () => {
+    expect(fixture.componentInstance.capacityPlacesLabel(1)).toBe('1 place');
+    expect(fixture.componentInstance.capacityPlacesLabel(2)).toBe('2 places');
+  });
+
   it('does not expose native lifecycle actions for historical participation', () => {
     const item = { id: 1, event_id: 7, person: { id: 4, first_name: 'Historic', last_name: 'Person', primary_email: null }, status: 'REGISTERED', registration_lifecycle: null, registration_method: null, registration_version: 0, reconfirmation_version: 0, reconfirmation_deadline: null, registered_at: null, ticket: null };
     expect(fixture.componentInstance.isNativeParticipation(item)).toBe(false);
@@ -655,6 +698,23 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.searchPeople).toHaveBeenCalledWith('Helen');
   });
 
+  it('collapses the Person search and renders the selected Person card', () => {
+    const component = fixture.componentInstance;
+    component.active.set(true);
+    component.addDrawerOpen.set(true);
+    component.personResults.set([{ id: 4, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any]);
+    component.selectedPerson.set({ id: 4, first_name: 'Helen', last_name: 'Amoako', primary_email: 'helen@example.test', relationship: 'ACTIVE_MEMBER', community_account_status: 'ACTIVE' } as any);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.participant-registration-form-card')).not.toBeNull();
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.participant-person-search')).display).toBe('none');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.person-results')).display).toBe('none');
+    expect(fixture.nativeElement.querySelector('.crm-selected-resource-card')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.crm-selected-resource-card strong')?.textContent).toContain('Helen Amoako');
+    expect(fixture.nativeElement.querySelector('.crm-selected-resource-card__indicator')?.textContent).toContain('✓');
+    expect(fixture.nativeElement.querySelector('.selected-person-change')?.textContent).toContain('Change');
+  });
+
   it('resets transient search state when the Add Participant drawer opens', () => {
     const component = fixture.componentInstance;
     component.personQuery.set('Helen');
@@ -841,12 +901,12 @@ describe('EventParticipantsSectionComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Save Changes');
   });
 
-  it('uses context-sensitive Registration Settings drawer descriptions', () => {
+  it('uses context-sensitive Participation Settings drawer descriptions', () => {
     const component = fixture.componentInstance;
     vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
-    expect(component.registrationSettingsDescription()).toBe('Configure capacity and when registration is available.');
+    expect(component.registrationSettingsDescription()).toBe('Configure registration and attendee discovery.');
     fixture.componentRef.setInput('event', { id: 7, status: 'CANCELLED' } as any);
-    expect(component.registrationSettingsDescription()).toBe('View capacity and registration settings.');
+    expect(component.registrationSettingsDescription()).toBe('View participation settings.');
   });
 
   it('uses human-readable configuration override titles and messages', () => {
@@ -935,6 +995,83 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.eligibilityDraft()['require_active_membership']).toBe(false);
   });
 
+  it('keeps attendee discovery as an independent draft in the shared settings form', () => {
+    const component = fixture.componentInstance;
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: 10, is_paused: false, eligibility_policy: {}, revision: 4 } as any);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: true, revision: 2, updated_at: '2026-12-16T12:00:00Z' });
+    component.attendeeDiscoveryDraft.set(false);
+    expect(component.attendeeDiscoveryDirty()).toBe(true);
+    expect(component.participationSettingsDirty()).toBe(true);
+  });
+
+  it('saves changed registration and attendee discovery settings independently', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.settingsDrawerOpen.set(true);
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: 10, is_paused: false, eligibility_policy: {}, revision: 4 } as any);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: false, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    component.attendeeDiscoveryDraft.set(true);
+    component.settingsDraftDirty.set(true);
+    const registrationUpdate = vi.spyOn(service, 'updateRegistration').mockReturnValue(of({ event_id: 7, config: { registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: 10, is_paused: false, eligibility_policy: {}, revision: 5 } }));
+    const discoveryUpdate = vi.spyOn(service, 'updateAttendeeDiscovery').mockReturnValue(of({ event_id: 7, is_enabled: true, revision: 4, updated_at: '2026-12-16T12:01:00Z' }));
+
+    component.saveSettings();
+
+    expect(registrationUpdate).toHaveBeenCalled();
+    expect(discoveryUpdate).toHaveBeenCalledWith(7, { is_enabled: true, revision: 3 });
+    expect(component.settingsDrawerOpen()).toBe(false);
+  });
+
+  it('saves attendee discovery using its own draft and revision', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: false, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    component.attendeeDiscoveryDraft.set(true);
+    const update = vi.spyOn(service, 'updateAttendeeDiscovery').mockReturnValue(of({ event_id: 7, is_enabled: true, revision: 4, updated_at: '2026-12-16T12:01:00Z' }));
+    component.updateAttendeeDiscovery();
+    expect(update).toHaveBeenCalledWith(7, { is_enabled: true, revision: 3 });
+  });
+
+  it('does not submit registration when only attendee discovery changed', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.settingsDrawerOpen.set(true);
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 4 } as any);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: false, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    component.attendeeDiscoveryDraft.set(true);
+    const registrationUpdate = vi.spyOn(service, 'updateRegistration');
+    const discoveryUpdate = vi.spyOn(service, 'updateAttendeeDiscovery').mockReturnValue(of({ event_id: 7, is_enabled: true, revision: 4, updated_at: '2026-12-16T12:01:00Z' }));
+
+    component.saveSettings();
+
+    expect(registrationUpdate).not.toHaveBeenCalled();
+    expect(discoveryUpdate).toHaveBeenCalledWith(7, { is_enabled: true, revision: 3 });
+  });
+
+  it('keeps the drawer open and preserves discovery draft when the second save fails', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.settingsDrawerOpen.set(true);
+    component.config.set({ registration_method: 'NATIVE', registration_open_at: null, registration_close_at: null, cancellation_deadline: null, capacity: null, is_paused: false, eligibility_policy: {}, revision: 4 } as any);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: false, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    component.attendeeDiscoveryDraft.set(true);
+    component.capacityMode.set('LIMITED');
+    component.capacityValue.set(10);
+    vi.spyOn(service, 'updateRegistration').mockReturnValue(of({ event_id: 7, config: { ...component.config()!, capacity: 10, revision: 5 } }));
+    vi.spyOn(service, 'updateAttendeeDiscovery').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { revision: ['The attendee discovery configuration changed.'] } })));
+
+    component.saveSettings();
+
+    expect(component.settingsDrawerOpen()).toBe(true);
+    expect(component.settingsDraftDirty()).toBe(false);
+    expect(component.attendeeDiscoveryDirty()).toBe(true);
+    expect(component.attendeeDiscoveryStale()).toBe(true);
+  });
+
   it('builds contextual participation confirmation dialogs with explicit consequences', () => {
     const component = fixture.componentInstance;
     const item = { id: 41, event_id: 7, person: { first_name: 'Helen', last_name: 'Amoako' }, registration_lifecycle: 'REGISTERED', registration_method: 'NATIVE', ticket: { effective_valid: true } } as any;
@@ -954,5 +1091,16 @@ describe('EventParticipantsSectionComponent', () => {
     expect(component.participationDialogMessage()).toContain('registration timestamp and reserved place will remain unchanged');
     expect(component.participationDialogReasonLabel()).toBe('Reason for reconfirmation');
     expect(component.participationDialogReasonPlaceholder()).toBe('Enter the reason for reconfirming this participation.');
+  });
+
+  it('uses the revisioned attendee-discovery API without changing registration state', () => {
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(EventsService);
+    vi.spyOn(component.access, 'hasCapability').mockReturnValue(true);
+    component.attendeeDiscoveryConfig.set({ event_id: 7, is_enabled: false, revision: 3, updated_at: '2026-12-16T12:00:00Z' });
+    component.attendeeDiscoveryDraft.set(true);
+    const update = vi.spyOn(service, 'updateAttendeeDiscovery').mockReturnValue(of({ event_id: 7, is_enabled: true, revision: 4, updated_at: '2026-12-16T12:01:00Z' }));
+    component.updateAttendeeDiscovery();
+    expect(update).toHaveBeenCalledWith(7, { is_enabled: true, revision: 3 });
   });
 });

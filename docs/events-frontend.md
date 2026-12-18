@@ -1,5 +1,12 @@
 # Events V1 — Staff CRM frontend
 
+Phase 3H attendee-discovery requirements and the CRM configuration boundary
+are documented in [events-phase-3h.md](events-phase-3h.md). The CRM uses
+`EVENTS_EDIT` for Event-level configuration and the CRM Admin boundary for
+individual visibility restrictions. The API preview and attendee-list
+endpoints and the CRM attendee-discovery configuration UI are implemented at
+source level.
+
 ## Eligibility-impact review (Phase 3F.6)
 
 The Event Participants registration-settings drawer first attempts the ordinary
@@ -25,12 +32,14 @@ rendered. Automated frontend tests were added for the workflow but remain
 unexecuted under the pre-Phase-9 testing policy; browser/UAT verification is
 outstanding.
 
-Status: **Implemented/source-inspected.** Historical H7 evidence records a
-frontend suite result of **885/885** and prior application/specification
-TypeScript, production-build and diff checks; that historical evidence is not
-Phase 3F acceptance. Phase 3F automated tests were added but not executed in
-this stage, and browser/UAT, independent security review and any outstanding
-build checks remain Phase 9 gates. No commit or deployment is implied.
+Status: **Implemented and locally hardened.** Phase 3H.9 manual CRM
+acceptance verified the Participation settings workflow, including compact
+attendee discovery, independent saves, revision conflicts, reload feedback and
+draft preservation. The final CRM run passed **1,235/1,235** tests across 161
+spec files with zero failures/skips; application/specification TypeScript
+checks, the production build and `git diff --check` passed. Existing stylesheet
+budget warnings remain non-blocking. Browser/E2E, UAT and environment-specific
+deployment acceptance remain separate release gates.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
 records the CRM client surface and its current integration limits.
@@ -539,7 +548,7 @@ two-page PDF supplied through the Event binary loader (`200 application/pdf`).
 The first-render defect was reproduced: the conditional template had not created
 the canvas when `renderCurrentPage()` ran, leaving a blank default 300×150 canvas.
 Keeping the render targets mounted corrects this lifecycle issue. Main and
-independent QA exercised `scripts/pdf-runtime-investigation.cjs` against the
+independent QA exercised `scripts/pdf-media-delivery-browser-check.cjs` against the
 running CRM with intercepted synthetic API responses. First page, next/previous,
 zoom, close/reopen, failure/retry, and Event Series rendered painted PDF pixels.
 This evidence does not establish real authentication or storage-CORS correctness.
@@ -637,7 +646,7 @@ mocked signed-storage scenarios for Event and Event Series: PDF page rendering,
 text selection, page navigation, zoom increase from fit, resize/fullscreen
 alignment, retry with a fresh grant, byte-identical download, open-in-new-tab
 Blob navigation, and abort on close. Source of the repeatable scenarios:
-[`pdf-runtime-investigation.cjs`](../scripts/pdf-runtime-investigation.cjs).
+[`pdf-media-delivery-browser-check.cjs`](../scripts/pdf-media-delivery-browser-check.cjs).
 These checks exercise synthetic responses, not actual S3 delivery.
 Actual S3 browser delivery remains **Blocked by missing
 `Access-Control-Allow-Origin`**. `GetBucketCors` returned `AccessDenied`, so
@@ -837,7 +846,13 @@ remain unverified.
 ## Phase 3E staff participation workspace
 
 The Event detail workspace now exposes a Participants tab through the existing
-query-tab navigation. It consumes the capability-gated staff participation API,
+query-tab navigation. The Participants workspace opens a single scrollable
+Participation settings drawer. A compact Community attendee visibility section
+appears directly below Registration status. Registration and attendee discovery
+keep independent drafts, revisions and API requests while sharing one footer;
+only changed settings are submitted, successful partial saves are retained, and
+the drawer remains open when another save fails. It consumes the capability-gated
+staff participation API,
 shows Total Going separately from occupied capacity, and renders opaque ticket
 references with effective validity only. Registration settings, Person search,
 staff registration, rejoin, cancellation, reconfirmation, resend, replacement,

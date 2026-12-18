@@ -65,6 +65,8 @@ const KNOWN_AUDIT_LABELS: Record<string, string> = {
   PROFESSIONAL_PROFILE_CREATED: 'Professional profile created',
   PROFESSIONAL_PROFILE_UPDATED: 'Professional profile updated',
   COMMUNITY_ACCOUNT_ACTIVATED: 'Community account activated',
+  ATTENDANCE_RESTRICTION_IMPOSED: 'Attendance visibility restriction imposed',
+  ATTENDANCE_RESTRICTION_REMOVED: 'Attendance visibility restriction removed',
   MARKETING_PREFERENCE_OPTED_IN: 'Marketing preference opted in',
   MARKETING_PREFERENCE_OPTED_OUT: 'Marketing preference opted out',
   LEGAL_HOLD_PLACED: 'Legal hold placed',

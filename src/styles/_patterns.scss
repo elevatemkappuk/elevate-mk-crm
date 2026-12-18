@@ -150,6 +150,12 @@
 .crm-selection-card input { margin: .2rem 0 0; accent-color: var(--crm-shell-sidebar); }
 .crm-selection-card:focus-within { outline: 2px solid var(--crm-focus-ring); outline-offset: 2px; }
 
+.crm-selected-resource-card { display: flex; align-items: center; gap: var(--crm-space-3); padding: var(--crm-space-3); border: 1px solid var(--crm-action); border-radius: var(--crm-radius-md); background: var(--crm-surface); }
+.crm-selected-resource-card__indicator { display: grid; flex: 0 0 1.5rem; width: 1.5rem; height: 1.5rem; place-items: center; border-radius: 50%; background: var(--crm-action); color: var(--crm-on-action); font-weight: var(--crm-weight-bold); }
+.crm-selected-resource-card__content { display: grid; flex: 1 1 auto; min-width: 0; gap: .2rem; }
+.crm-selected-resource-card__content strong, .crm-selected-resource-card__content small { overflow-wrap: anywhere; }
+.crm-selected-resource-card__content small { color: var(--crm-text-muted); }
+
 .crm-control {
   display: block;
   width: 100%;
