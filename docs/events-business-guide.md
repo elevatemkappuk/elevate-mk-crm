@@ -1,8 +1,8 @@
 # Events business guide
 
-Phase 3H checkpoint: attendee-discovery integration is implemented and manual
-functional acceptance was reported successful. Automated tests and browser/UAT
-verification remain deferred to Phase 9 — Final Hardening.
+Phase 3H development and technical hardening are complete locally. Manual
+functional acceptance and final CRM regression evidence are recorded in the
+technical Phase 3H guide; this is not production deployment acceptance.
 
 ## Phase 3H attendee discovery
 
@@ -37,6 +37,15 @@ authorization. The workflow uses the existing `EVENTS_EDIT` and
 Event's authoritative registration and participation data.
 
 ## Phase 3F functional acceptance record
+
+## Phase 3H final development and hardening evidence
+
+The final local CRM regression run passed 1,235/1,235 tests with zero
+failures and zero skips. PostgreSQL concurrency/rollback evidence and the
+independent security assessment/re-review are recorded in the API authority
+document. Browser/E2E, UAT and environment-specific deployment acceptance
+remain release gates; AUTH-001 remains an accepted risk and Django Admin is
+unchanged.
 
 The Phase 3F CRM source also reflects the governed Membership-ending and
 policy-specific ticket rules supplied by the API. Membership ending cancels

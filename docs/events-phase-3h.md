@@ -1,10 +1,8 @@
 # Events Phase 3H - CRM Attendee Discovery
 
-Checkpoint note: Phase 3H CRM attendee-discovery and restriction-management
-functionality is implemented. Manual functional acceptance for this checkpoint
-was reported successful; automated tests were added but not executed under the
-repository's pre-Phase-9 testing policy. Browser/UAT, independent security and
-concurrency acceptance remain deferred.
+Status: **Phase 3H CRM development and technical hardening complete.** Manual
+functional acceptance and final local regression evidence are recorded below.
+This document does not represent production deployment acceptance.
 
 Status: **API Phase 3H.7–3H.8 implemented; CRM Phase 3H.9 attendee-discovery
 and restriction management UI implemented.** The API document
@@ -40,9 +38,10 @@ creation/removal.
 
 ## Member and Event behavior
 
-Event detail will eventually show the backend-authoritative confirmed attendee
-count and a preview of visible avatars. A dedicated attendee page will provide
-privacy-filtered, paginated search by name, job title and company.
+Community Event detail shows the backend-authoritative attendee count and
+preview; the dedicated Community page provides privacy-filtered, paginated
+search by name, job title and company. CRM configures the Event-level setting
+and restrictions but does not calculate or expose Community projections.
 
 Confirmed counts include hidden identities and Staff-created native
 registrations, including anonymous non-members. Lists show only identities that
@@ -63,8 +62,16 @@ projections, throttling, private/no-store caching and authorization. The CRM
 must not calculate counts, apply privacy rules or expose contact details,
 internal identifiers, tickets or credentials.
 
-Phase 3H frontend functionality is implemented in this repository;
-automated tests and browser verification remain deferred. Required future verification
-includes authorization and privacy regression coverage, audit attribution,
-pagination/search isolation, PostgreSQL concurrency checks and browser/UAT.
-AUTH-001 remains an accepted risk and Django Admin remains unchanged.
+Phase 3H frontend functionality is implemented in this repository. The final
+local CRM regression run passed 1,235/1,235 tests across 161 spec files with
+zero failures and zero skips in 20.29 seconds. Application/specification
+TypeScript checks, the production build and `git diff --check` passed. Existing
+component stylesheet budget diagnostics remain non-blocking warnings.
+
+The API's PostgreSQL concurrency/rollback evidence and independent security
+assessment/re-review completed without an unresolved Phase 3H blocker. Browser/
+E2E and UAT, environment-specific deployment acceptance, production cache,
+throttle and CSRF verification, gateway, HSTS and notification-provider checks
+remain release gates. Existing Angular bundle/stylesheet warnings and Windows
+execution limitations remain recorded. AUTH-001 remains an accepted risk and
+Django Admin remains unchanged.

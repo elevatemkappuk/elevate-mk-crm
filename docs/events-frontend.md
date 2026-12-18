@@ -32,17 +32,14 @@ rendered. Automated frontend tests were added for the workflow but remain
 unexecuted under the pre-Phase-9 testing policy; browser/UAT verification is
 outstanding.
 
-Status: **Implemented/source-inspected.** Phase 3H.9 manual CRM acceptance
-verified the Participation settings workflow, including the compact attendee
-discovery section, independent saves, revision-conflict handling, reload
-feedback and draft preservation. The focused component specification passed
-88/88 tests; application/specification TypeScript checks, the production build
-and `git diff --check` also passed. Historical H7 evidence records a
-frontend suite result of **885/885** and prior application/specification
-TypeScript, production-build and diff checks; that historical evidence is not
-Phase 3F acceptance. Phase 3F automated tests were added but not executed in
-this stage, and browser/UAT, independent security review and any outstanding
-build checks remain Phase 9 gates. No commit or deployment is implied.
+Status: **Implemented and locally hardened.** Phase 3H.9 manual CRM
+acceptance verified the Participation settings workflow, including compact
+attendee discovery, independent saves, revision conflicts, reload feedback and
+draft preservation. The final CRM run passed **1,235/1,235** tests across 161
+spec files with zero failures/skips; application/specification TypeScript
+checks, the production build and `git diff --check` passed. Existing stylesheet
+budget warnings remain non-blocking. Browser/E2E, UAT and environment-specific
+deployment acceptance remain separate release gates.
 The API contract and authorization rules are authoritative in
 [the API Events document](../../elevate-mk-api/docs/EVENTS.md). This document
 records the CRM client surface and its current integration limits.
