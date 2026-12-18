@@ -32,6 +32,7 @@ export interface PersonListItem {
   archived_at: string | null;
   created_at: string;
   updated_at: string;
+  community_profile_exists?: boolean;
   privacy?: PersonPrivacyIndicators;
 }
 
@@ -44,6 +45,7 @@ export interface PersonDirectoryItem extends PersonListItem {
   job_title: string | null;
   relationship: PersonRelationship['type'];
   community_account_status: CommunityAccountStatus;
+  community_profile_exists?: boolean;
   registration_eligibility?: {
     allowed: boolean;
     lifecycle: string | null;
@@ -350,6 +352,22 @@ export interface PaginatedResponse<T> {
   next: string | null;
   previous: string | null;
   results: T[];
+}
+
+export type AttendanceRestrictionStatus = 'active' | 'removed' | 'all';
+export interface AttendanceRestrictionActor { id: number; email: string; name: string; }
+export interface AttendanceRestriction {
+  id: number;
+  person_id: number;
+  event_id: number | null;
+  event_name: string | null;
+  active: boolean;
+  reason: string;
+  imposed_by: AttendanceRestrictionActor | null;
+  imposed_at: string;
+  removal_reason: string | null;
+  removed_by: AttendanceRestrictionActor | null;
+  removed_at: string | null;
 }
 
 export type PersonRelationshipFilter = 'CONTACT' | 'ACTIVE_MEMBER' | 'FORMER_MEMBER';

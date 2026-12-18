@@ -1,5 +1,21 @@
 # Events business guide
 
+Phase 3H development and technical hardening are complete locally. Manual
+functional acceptance and final CRM regression evidence are recorded in the
+technical Phase 3H guide; this is not production deployment acceptance.
+
+## Phase 3H attendee discovery
+
+The approved attendee-discovery requirements are recorded in
+[events-phase-3h.md](events-phase-3h.md). Confirmed counts are independent of
+individual consent, while visible identities remain subject to directory and
+attendance visibility plus CRM restrictions. The API policy and CRM
+configuration surface are implemented. New Community profiles are attendance
+visible by default; explicit opt-outs remain respected. The Participation settings drawer
+exposes Event-level discovery configuration and preserves independent
+revisioned saves without changing registration, capacity or ticket state;
+Community attendee-detail UI remains outside this CRM milestone.
+
 ## Eligibility changes and affected registrations
 
 Changing an Event's registration eligibility can affect people who are already
@@ -21,6 +37,15 @@ authorization. The workflow uses the existing `EVENTS_EDIT` and
 Event's authoritative registration and participation data.
 
 ## Phase 3F functional acceptance record
+
+## Phase 3H final development and hardening evidence
+
+The final local CRM regression run passed 1,235/1,235 tests with zero
+failures and zero skips. PostgreSQL concurrency/rollback evidence and the
+independent security assessment/re-review are recorded in the API authority
+document. Browser/E2E, UAT and environment-specific deployment acceptance
+remain release gates; AUTH-001 remains an accepted risk and Django Admin is
+unchanged.
 
 The Phase 3F CRM source also reflects the governed Membership-ending and
 policy-specific ticket rules supplied by the API. Membership ending cancels

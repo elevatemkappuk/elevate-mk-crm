@@ -7,7 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 
-import { canManagePeople, hasStaffCrmAccess, hasStaffRole } from '../../core/auth/auth-access';
+import { canManagePeople, hasStaffCrmAccess, hasStaffRole, isCrmAdmin } from '../../core/auth/auth-access';
 import { AuthService } from '../../core/auth/auth.service';
 import { StaffAccessService } from '../../core/auth/staff-access.service';
 import { formatForbiddenError } from '../../core/http/forbidden-error';
@@ -47,6 +47,7 @@ import { PersonProfileHeaderComponent } from './person-profile-header.component'
 import { redactOverviewAfterAccessLoss } from '../../core/people/person-privacy';
 import { FieldErrorComponent } from '../../shared/ui/field-error.component';
 import { PersonEventsSectionComponent } from './person-events-section.component';
+import { AttendanceRestrictionsPanelComponent } from './attendance-restrictions-panel.component';
 import { ConfirmationCompactContext, ConfirmationDialogComponent } from '../../shared/ui/confirmation-dialog.component';
 
 type ProfessionalProfileFormMode = 'create' | 'edit' | null;
@@ -85,6 +86,7 @@ interface AssignSkillFormValue {
     PersonWritePageComponent,
     FieldErrorComponent,
     PersonEventsSectionComponent,
+    AttendanceRestrictionsPanelComponent,
     ConfirmationDialogComponent,
   ],
   templateUrl: './person-detail-page.component.html',
@@ -96,7 +98,8 @@ export class PersonDetailPageComponent {
   readonly profileTabs = computed(() => [
     { id: 'overview', label: 'Overview' }, { id: 'membership', label: 'Membership' },
     { id: 'events', label: 'Events' },
-    ...(this.canAccessInternalNotes() ? [{ id: 'notes', label: 'Notes' }] : []),
+    ...(this.canShowInternalNotes() ? [{ id: 'notes', label: 'Notes' }] : []),
+    ...(this.canManageAttendanceRestrictions() ? [{ id: 'attendance', label: 'Attendance visibility' }] : []),
     ...(this.canAccessAuditHistory() ? [{ id: 'history', label: 'History' }] : []),
     ...(this.canAccessPrivacyAudit() ? [{ id: 'privacy', label: 'Privacy Audit' }] : []),
   ]);
@@ -107,6 +110,10 @@ export class PersonDetailPageComponent {
   personSaved(person: PersonListItem): void {
     this.overview.update(overview => overview ? { ...overview, person } : overview);
     this.editPersonOpen.set(false);
+  }
+
+  attendanceRestrictionChanged(): void {
+    this.personAuditRefreshToken.update(value => value + 1);
   }
 
   marketingPreferenceChanged(preference: MarketingPreference): void {
@@ -140,6 +147,7 @@ export class PersonDetailPageComponent {
   readonly personLifecycleSubmitting = signal(false);
   readonly personLifecycleErrorMessage = signal<string | null>(null);
   readonly personEventsRefreshToken = signal(0);
+  readonly personAuditRefreshToken = signal(0);
   readonly industries = signal<Industry[]>([]);
   readonly industriesLoaded = signal(false);
   readonly industriesLoading = signal(false);
@@ -264,6 +272,13 @@ export class PersonDetailPageComponent {
     const currentUser = this.auth.currentUser();
 
     return hasStaffRole(currentUser, 'CRM_ADMIN') || hasStaffRole(currentUser, 'CRM_MANAGER');
+  });
+  readonly canShowInternalNotes = computed(() => {
+    const recordType = this.person()?.record_type;
+    return this.canAccessInternalNotes() && recordType !== 'STAFF' && recordType !== 'TECHNICAL';
+  });
+  readonly canManageAttendanceRestrictions = computed(() => {
+    return isCrmAdmin(this.auth.currentUser()) && this.person()?.community_profile_exists === true;
   });
   readonly canMutateInternalNotes = computed(() => {
     const person = this.person();

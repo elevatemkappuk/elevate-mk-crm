@@ -35,7 +35,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'people',
+        redirectTo: 'dashboard',
       },
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard-page.component').then(module => module.DashboardPageComponent) },
       { path: 'events', canActivate: [capabilityGuard], data: { requiredCapabilities: ['EVENTS_READ'] }, loadComponent: () => import('./features/events/events-page.component').then(module => module.EventsPageComponent) },

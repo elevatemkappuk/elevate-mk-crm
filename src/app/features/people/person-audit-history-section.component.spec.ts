@@ -346,4 +346,100 @@ describe('PersonAuditHistorySectionComponent', () => {
     expect(buttonLabels).not.toContain('Archive');
     expect(buttonLabels).not.toContain('Restore');
   });
+
+  it('renders attendance restriction actions with scope and reason details', () => {
+    const fixture = createComponent();
+
+    httpTesting.expectOne(`${apiBaseUrl}/people/12/audit-history/`).flush({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 11,
+          action: 'ATTENDANCE_RESTRICTION_REMOVED',
+          description: 'Attendance visibility restriction removed',
+          actor: { id: 2, email: 'admin@example.com' },
+          occurred_at: '2026-08-31T18:45:00Z',
+          entity_type: 'CommunityAttendanceVisibilityRestriction',
+          changes: {
+            scope: { from: 'Community breakfast', to: 'Community breakfast' },
+            reason: { from: 'Safeguarding concern', to: 'Restriction no longer required' },
+          },
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Attendance visibility restriction removed');
+    expect(text).toContain('Community breakfast');
+    expect(text).toContain('Restriction no longer required');
+    expect(text).toContain('admin@example.com');
+  });
+
+  it('renders restriction scope and reason as labelled values without a None prefix', () => {
+    const fixture = createComponent();
+
+    httpTesting.expectOne(`${apiBaseUrl}/people/12/audit-history/`).flush({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [{
+        id: 13,
+        action: 'ATTENDANCE_RESTRICTION_REMOVED',
+        description: 'Attendance visibility restriction removed',
+        actor: { id: 2, email: 'admin@example.com' },
+        occurred_at: '2026-08-31T18:45:00Z',
+        entity_type: 'CommunityAttendanceVisibilityRestriction',
+        changes: {
+          scope: { from: 'Community breakfast', to: 'Community breakfast' },
+          reason: { from: 'Original reason', to: 'Removal reason' },
+        },
+      }],
+    });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Scope');
+    expect(text).toContain('Community breakfast');
+    expect(text).toContain('Removal reason');
+    expect(text).not.toContain('None');
+  });
+
+  it('uses the backend description for legacy attendance restriction rows', () => {
+    const fixture = createComponent();
+
+    httpTesting.expectOne(`${apiBaseUrl}/people/12/audit-history/`).flush({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [{
+        id: 12,
+        action: 'PERSON_UPDATED',
+        description: 'Attendance visibility restriction imposed',
+        actor: { id: 2, email: 'admin@example.com' },
+        occurred_at: '2026-08-31T18:45:00Z',
+        entity_type: 'CommunityAttendanceVisibilityRestriction',
+        changes: { scope: { from: null, to: 'All Events' } },
+      }],
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Attendance visibility restriction imposed');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Person updated');
+  });
+
+  it('reloads page one when the parent invalidates audit history', () => {
+    const fixture = createComponent();
+    httpTesting.expectOne(`${apiBaseUrl}/people/12/audit-history/`).flush({ count: 0, next: null, previous: null, results: [] });
+
+    fixture.componentRef.setInput('refreshToken', 1);
+    fixture.detectChanges();
+
+    const refreshed = httpTesting.expectOne(`${apiBaseUrl}/people/12/audit-history/`);
+    expect(refreshed.request.method).toBe('GET');
+    refreshed.flush({ count: 1, next: null, previous: null, results: [] });
+    expect(fixture.componentInstance.count()).toBe(1);
+  });
 });

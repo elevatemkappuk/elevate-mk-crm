@@ -1,0 +1,59 @@
+<section class="restriction-panel" aria-live="polite">
+  <header class="restriction-heading"><div><h3>Attendance visibility restrictions</h3><p class="crm-help">Manage who can see this person's Event attendance in Community.</p></div>@if (canManage()) { <button class="crm-button crm-button--primary restriction-header__action" type="button" [disabled]="saving()" (click)="openAdd()">Add restriction</button> }</header>
+  <div class="restriction-tabs" role="tablist" aria-label="Restriction history filter">
+    <button type="button" role="tab" [attr.aria-selected]="status() === 'active'" [class.active]="status() === 'active'" (click)="setStatus('active')">Active</button>
+    <button type="button" role="tab" [attr.aria-selected]="status() === 'removed'" [class.active]="status() === 'removed'" (click)="setStatus('removed')">Removed</button>
+    <button type="button" role="tab" [attr.aria-selected]="status() === 'all'" [class.active]="status() === 'all'" (click)="setStatus('all')">All history</button>
+  </div>
+  @if (loading()) { <app-state-message title="Loading restrictions" message="Retrieving attendance restriction history..." /> }
+  @else if (error(); as message) { <app-state-message tone="error" title="Restrictions unavailable" [message]="message"><button class="crm-button crm-button--secondary" type="button" (click)="load()">Retry</button></app-state-message> }
+  @else if (!visibleRestrictions().length) { <p class="restriction-empty" role="status">{{ emptyStateMessage() }}</p> }
+  @else { <div class="restriction-results-meta" aria-live="polite"><strong>{{ data()?.count ?? 0 }} {{ (data()?.count ?? 0) === 1 ? 'restriction' : 'restrictions' }}</strong><span>Page {{ page() }} of {{ totalPages() }}</span></div><div class="crm-table-wrap"><table class="crm-table restriction-table" aria-label="Attendance restrictions"><caption class="visually-hidden">Attendance restriction history</caption><thead><tr><th scope="col">Scope</th><th scope="col">Reason</th><th scope="col">Imposed</th><th scope="col">Status</th><th scope="col" class="restriction-table__actions">Actions</th></tr></thead><tbody>@for (item of visibleRestrictions(); track item.id) { <tr><td><strong>{{ scopeLabel(item) }}</strong><small>{{ item.event_id === null ? 'Global restriction' : 'Event-specific restriction' }}</small></td><td><span>{{ item.reason }}</span>@if (!item.active) { <small>Removed: {{ item.removal_reason || 'Unavailable' }}</small><small>Removed by {{ actorLabel(item.removed_by) }}@if (item.removed_at) { · {{ item.removed_at | date:'mediumDate' }} {{ item.removed_at | date:'h:mm a' }} }</small> }</td><td><span>{{ item.imposed_at | date:'mediumDate' }}</span><small>{{ item.imposed_at | date:'h:mm a' }}</small><small>{{ actorLabel(item.imposed_by) }}</small></td><td><app-status-badge [label]="item.active ? 'Active' : 'Removed'" [tone]="item.active ? 'success' : 'neutral'" /></td><td class="restriction-table__actions">@if (item.active && canManage()) { <button class="icon-button icon-button--destructive" type="button" [disabled]="saving()" aria-label="Remove attendance restriction" title="Remove attendance restriction" (click)="requestRemoval(item)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></button> } @else { <span class="crm-help">—</span> }</td></tr> }</tbody></table></div><nav class="crm-pagination" aria-label="Restriction history pagination"><button class="crm-button crm-button--secondary" type="button" [disabled]="page() === 1" (click)="previousPage()">Previous</button><button class="crm-button crm-button--secondary" type="button" [disabled]="!data()?.next" (click)="nextPage()">Next</button></nav> }
+  @if (addOpen()) {
+    <app-crm-drawer title="Add attendance restriction" description="Hide this Person from Community attendee discovery." dialogId="attendance-restriction-create" [busy]="saving()" (closed)="closeAdd()">
+      <div class="restriction-create">
+        <p class="crm-help">Restrictions do not change registration, tickets or capacity.</p>
+        @if (contextEventId() === null) {
+          <fieldset class="restriction-scope-options">
+            <legend class="crm-label">Restriction scope</legend>
+            <label class="crm-radio"><input type="radio" name="restriction-scope" value="all" [checked]="scopeMode() === 'all'" (change)="scopeMode.set('all'); selectedEventId.set(null)" /> All Events</label>
+            <label class="crm-radio"><input type="radio" name="restriction-scope" value="event" [checked]="scopeMode() === 'event'" (change)="scopeMode.set('event')" /> Specific Event</label>
+          </fieldset>
+          @if (scopeMode() === 'event') {
+            <div class="restriction-event-picker">
+              @if (selectedEvent(); as event) {
+                <section class="crm-selected-resource-card" aria-label="Selected Event">
+                  <span class="crm-selected-resource-card__indicator" aria-hidden="true">✓</span>
+                  <span class="crm-selected-resource-card__content"><strong>{{ event.name }}</strong><small>{{ event.start_at | date:'mediumDate' }} · {{ eventStatusLabel(event) }}</small></span>
+                  <button class="crm-button crm-button--quiet" type="button" (click)="clearEventSelection()">Change</button>
+                </section>
+              } @else {
+                <label class="crm-label" for="restriction-event-search">Event <span aria-hidden="true">*</span></label>
+                <div class="search-field">
+                  <svg class="search-field__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
+                  <input id="restriction-event-search" class="crm-control" type="search" [value]="eventSearch()" (input)="searchEvents($any($event.target).value)" placeholder="Search Events by name" autocomplete="off" />
+                  @if (eventSearch()) { <button class="icon-button icon-button--neutral search-field__clear" type="button" aria-label="Clear Event search" (click)="searchEvents('')">&times;</button> }
+                </div>
+                @if (eventSearchLoading()) { <p class="crm-help" role="status">Searching Events...</p> }
+                @else if (eventSearchError(); as message) { <p class="crm-error" role="alert">{{ message }}</p> }
+                @else if (eventSearchCompleted() && !eventResults().length) { <p class="crm-help" role="status">No matching Events found.</p> }
+                @else if (eventResults().length) {
+                  <div class="event-results" aria-label="Event search results">
+                    @for (event of eventResults(); track event.id) {
+                      <button type="button" class="event-result" (click)="selectEvent(event)">
+                        <span class="event-result__content"><strong>{{ event.name }}</strong><small>{{ event.start_at | date:'mediumDate' }} · {{ eventStatusLabel(event) }}</small></span>
+                      </button>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          }
+        } @else { <p class="restriction-scope"><strong>Scope:</strong> Specific Event (current Event)</p> }
+        <label class="crm-label" for="restriction-reason">Reason <span aria-hidden="true">*</span><textarea id="restriction-reason" class="crm-control" rows="3" maxlength="4000" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea></label>
+      </div>
+      <footer drawerFooter class="crm-actions crm-actions--end"><button class="crm-button crm-button--quiet" type="button" [disabled]="saving()" (click)="closeAdd()">Cancel</button><button class="crm-button crm-button--primary" type="button" [disabled]="saving() || !reason().trim() || (scopeMode() === 'event' && !selectedEventId())" (click)="create()">{{ saving() ? 'Saving...' : 'Add restriction' }}</button></footer>
+    </app-crm-drawer>
+  }
+  @if (removal(); as item) { <app-confirmation-dialog [open]="true" title="Remove attendance restriction" [message]="'This will restore normal attendance visibility policy evaluation for ' + scopeLabel(item) + '.'" confirmLabel="Remove restriction" actionVariant="destructive" [busy]="saving()" [valid]="!!removalReason().trim()" [requireReason]="true" [reason]="removalReason()" reasonLabel="Removal reason" reasonPlaceholder="Explain why this restriction is no longer required." (reasonChanged)="removalReason.set($event)" (confirmed)="remove()" (cancelled)="closeRemoval()" /> }
+</section>

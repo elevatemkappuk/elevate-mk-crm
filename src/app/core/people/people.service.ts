@@ -35,6 +35,8 @@ import {
   TagSummary,
   UpdateInternalNoteRequest,
   UpdatePersonRequest,
+  AttendanceRestriction,
+  AttendanceRestrictionStatus,
 } from './people.types';
 
 @Injectable({ providedIn: 'root' })
@@ -92,6 +94,19 @@ export class PeopleService {
 
   getPerson(personId: number): Observable<PersonListItem> {
     return this.http.get<PersonListItem>(this.buildUrl(`/people/${personId}/`));
+  }
+
+  getAttendanceRestrictions(personId: number, status: AttendanceRestrictionStatus = 'active', page = 1, pageSize = 25): Observable<PaginatedResponse<AttendanceRestriction>> {
+    const params = new HttpParams().set('status', status).set('page', String(page)).set('page_size', String(pageSize));
+    return this.http.get<PaginatedResponse<AttendanceRestriction>>(this.buildUrl(`/people/${personId}/attendance-restrictions/`), { params });
+  }
+
+  createAttendanceRestriction(personId: number, payload: { event_id: number | null; reason: string }): Observable<AttendanceRestriction> {
+    return this.http.post<AttendanceRestriction>(this.buildUrl(`/people/${personId}/attendance-restrictions/`), payload);
+  }
+
+  removeAttendanceRestriction(personId: number, restrictionId: number, payload: { reason: string }): Observable<AttendanceRestriction> {
+    return this.http.post<AttendanceRestriction>(this.buildUrl(`/people/${personId}/attendance-restrictions/${restrictionId}/remove/`), payload);
   }
 
   getPersonOverview(personId: number): Observable<PersonOverview> {

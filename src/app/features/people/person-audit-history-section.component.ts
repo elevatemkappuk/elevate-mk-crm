@@ -21,6 +21,7 @@ interface RenderedAuditChange { label: string; from?: string; to?: string; }
 })
 export class PersonAuditHistorySectionComponent {
   readonly personId = input.required<number>();
+  readonly refreshToken = input(0);
   private readonly peopleService = inject(PeopleService);
   private readonly destroyRef = inject(DestroyRef);
   readonly events = signal<PersonAuditHistoryEvent[]>([]);
@@ -37,6 +38,7 @@ export class PersonAuditHistorySectionComponent {
   constructor() {
     effect(() => {
       const personId = this.personId();
+      this.refreshToken();
       untracked(() => { this.resetState(); this.loadPage(personId, 1); });
     }, { allowSignalWrites: true });
   }
@@ -56,11 +58,34 @@ export class PersonAuditHistorySectionComponent {
   actorLabel(event: PersonAuditHistoryEvent): string { return formatAuditActor(event.actor); }
 
   getRenderedChanges(event: PersonAuditHistoryEvent): RenderedAuditChange[] {
+    if (event.entity_type === 'CommunityAttendanceVisibilityRestriction') {
+      return this.getRestrictionChanges(event);
+    }
+
     const rows: RenderedAuditChange[] = [];
     for (const [fieldName, rawValue] of Object.entries(event.changes ?? {})) {
       const change = coerceAuditFieldChange(rawValue);
       if (!change || (change.changed === true && change.from === undefined && change.to === undefined)) continue;
       rows.push({ label: formatAuditFieldLabel(fieldName), from: formatAuditValue(change.from), to: formatAuditValue(change.to) });
+    }
+    return rows;
+  }
+
+  private getRestrictionChanges(event: PersonAuditHistoryEvent): RenderedAuditChange[] {
+    const rows: RenderedAuditChange[] = [];
+    const scope = coerceAuditFieldChange(event.changes?.['scope']);
+    const reason = coerceAuditFieldChange(event.changes?.['reason']);
+    const scopeValue = scope?.to ?? scope?.from;
+    const reasonValue = reason?.to ?? reason?.from;
+
+    if (scopeValue !== undefined) rows.push({ label: 'Scope', to: formatAuditValue(scopeValue) });
+    if (reasonValue !== undefined) {
+      rows.push({
+        label: event.action === 'ATTENDANCE_RESTRICTION_REMOVED' || event.description.includes('removed')
+          ? 'Removal reason'
+          : 'Reason',
+        to: formatAuditValue(reasonValue),
+      });
     }
     return rows;
   }
@@ -71,9 +96,14 @@ export class PersonAuditHistorySectionComponent {
       PERSON_RESTORED: 'Person restored', PROFESSIONAL_PROFILE_CREATED: 'Professional profile created',
       PROFESSIONAL_PROFILE_UPDATED: 'Professional profile updated', MEMBERSHIP_CREATED: 'Membership created',
       MEMBERSHIP_ENDED: 'Membership ended', COMMUNITY_ACCOUNT_ACTIVATED: 'Community account activated',
+      ATTENDANCE_RESTRICTION_IMPOSED: 'Attendance visibility restriction imposed',
+      ATTENDANCE_RESTRICTION_REMOVED: 'Attendance visibility restriction removed',
       MARKETING_PREFERENCE_OPTED_IN: 'Marketing preference opted in', MARKETING_PREFERENCE_OPTED_OUT: 'Marketing preference opted out',
       LEGAL_HOLD_PLACED: 'Legal hold placed', LEGAL_HOLD_RELEASED: 'Legal hold released',
     };
+    if (event.entity_type === 'CommunityAttendanceVisibilityRestriction' && event.description !== 'Person updated') {
+      return event.description;
+    }
     return titles[event.action] ?? formatAuditEventLabel(event.action, event.description);
   }
 
