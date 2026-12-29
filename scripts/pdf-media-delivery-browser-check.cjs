@@ -32,7 +32,7 @@ function syntheticPdf() {
     await new Promise(resolve => setTimeout(resolve, 1200));
   }
   const signedMode = process.argv.includes('--signed');
-  const storageOrigin = 'https://elevate-mk-app-dev-754601295167-eu-west-2-an.s3.eu-west-2.amazonaws.com';
+  const storageOrigin = process.env.MEDIA_STORAGE_ORIGIN || 'https://storage.example.test';
   console.log('DELIVERY SCENARIO', signedMode ? 'synthetic signed storage' : 'synthetic local API stream');
   await page.context().addCookies([
     { name: 'synthetic_crm_cookie', value: 'synthetic', url: 'http://localhost:8000' },

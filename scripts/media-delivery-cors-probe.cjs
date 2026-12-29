@@ -14,7 +14,8 @@ const { chromium } = require('playwright');
   ].join('; ');
   const output = execFileSync(path.join(apiDirectory, '.venv/Scripts/python.exe'), ['manage.py', 'shell', '-c', source], { cwd: apiDirectory, encoding: 'utf8', timeout: 20000 });
   const signedUrl = output.trim().split(/\r?\n/).at(-1);
-  const expectedOrigin = 'https://elevate-mk-app-dev-754601295167-eu-west-2-an.s3.eu-west-2.amazonaws.com';
+  const expectedOrigin = process.env.MEDIA_STORAGE_ORIGIN;
+  if (!expectedOrigin) throw new Error('MEDIA_STORAGE_ORIGIN is required for the signed-storage CORS probe');
   if (new URL(signedUrl).origin !== expectedOrigin) throw new Error('Unexpected storage origin');
   const browser = await chromium.launch({ headless: true });
   try {
