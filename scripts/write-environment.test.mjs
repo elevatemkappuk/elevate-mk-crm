@@ -28,6 +28,15 @@ test('generates only the explicitly configured exact storage origins', () => {
   assert.doesNotMatch(renderEnvironment('https://example.com/api/v1'), /elevate-mk-app-dev/);
 });
 
+test('preserves the approved Railway storage origin as an exact trust entry', () => {
+  const output = renderEnvironment(
+    'https://crm-api.staging.elevatemk.org/api/v1',
+    'https://stored-barrel-uooear2-pbw.t3.storageapi.dev',
+  );
+  assert.match(output, /mediaStorageOrigins: \["https:\/\/stored-barrel-uooear2-pbw\.t3\.storageapi\.dev"\]/);
+  assert.doesNotMatch(output, /\*/);
+});
+
 test('rejects unsafe or non-origin storage configuration without echoing it', () => {
   for (const origin of ['http://bucket.example', 'https://user:secret@bucket.example', 'https://bucket.example/', 'https://bucket.example/path', 'https://bucket.example?secret=value', 'https://bucket.example#fragment', '*.amazonaws.com']) {
     assert.throws(() => renderEnvironment('https://example.com/api/v1', origin), error => {

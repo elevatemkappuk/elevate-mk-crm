@@ -470,3 +470,24 @@ See the [Events evidence record](events-frontend.md#pdf-preview-runtime-investig
 for the clean focused API schema check and separate non-clean global schema
 result. The focused schema validation and Django check with zero issues are
 previously supplied evidence; this documentation update ran no code or tests.
+
+### Phase 4 Railway frontend compatibility note
+
+For the approved Phase 3 Railway staging bucket, the exact allowed storage
+origin is `https://stored-barrel-uooear2-pbw.t3.storageapi.dev`. This is
+compatible with the CRM's parsed-origin equality check and must be configured
+as one exact `MEDIA_STORAGE_ORIGINS` entry when the deployed value is
+confirmed. Do not substitute `https://t3.storageapi.dev`, a path, or a
+wildcard. The supplied Phase 3 console evidence verifies signed retrieval and
+private/no-store headers; authenticated CRM browser retrieval remains a Phase 9
+acceptance gate.
+
+### Phase 5D staging remediation (2026-12-29)
+
+Staging `MEDIA_STORAGE_ORIGINS` is now exactly
+`https://stored-barrel-uooear2-pbw.t3.storageapi.dev`. The previous legacy AWS
+value caused `ProtectedMediaService` to reject the signed URL returned by
+`document/access/` before the credential-free storage fetch, explaining a 200
+access response with no subsequent PDF request. Exact-origin validation,
+private storage, redirect rejection, and the 300-second protected-binary cap
+remain unchanged. No wildcard or storage credential was introduced.
